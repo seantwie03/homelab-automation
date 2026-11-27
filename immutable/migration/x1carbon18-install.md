@@ -51,19 +51,25 @@ Press `F1` at power-on for the BIOS setup. The BIOS stays at 1.59, because fwupd
 
 ## Install
 
-1. Connect the laptop to the docking station's Ethernet port. The installer
-   pulls the image over the network.
-2. Boot the USB stick. At the GRUB menu, highlight "Install Fedora", press
-   `e`, and append to the `linux` line:
+1. Connect the laptop to the docking station's Ethernet port. The installer downloads the kickstart and pulls the image over the network.
+2. Boot the USB stick. At the GRUB menu, highlight "Install Fedora 44", press `e`, and append to the `linux` line:
 
    ```text
-   inst.ks=https://raw.githubusercontent.com/seantwie03/homelab-automation/main/immutable/images/kickstart/x1carbon18.ks
+   inst.ks=https://raw.githubusercontent.com/seantwie03/homelab-automation/main/immutable/images/kickstart/x1carbon18.ks rd.systemd.debug_shell
    ```
 
    Press `Ctrl+X` to boot.
-3. Anaconda asks for the LUKS passphrase twice: "Please provide a default LUKS
-   passphrase for all devices you want to encrypt."
-4. The install wipes the system disk, pulls the image, and reboots.
+3. Approve the dock. It is a Thunderbolt device, and with the firmware's default security level it needs approval from `bolt`, which the installer does not run. Until then its Ethernet port does not exist, so the installer waits for a network that never comes up and, after a few minutes, repeats "It seems that the boot has failed" with "Reason unknown". `rd.systemd.debug_shell` starts a root shell on tty9: press `Ctrl+Alt+F9`, or `Ctrl+Alt+Fn+F9` without Fn Lock (`Fn+Esc`). Approve the device whose `authorized` is `0`:
+
+   ```sh
+   grep . /sys/bus/thunderbolt/devices/*/authorized
+   echo 1 > /sys/bus/thunderbolt/devices/0-1/authorized
+   ip -br addr    # the dock's interface has an address
+   ```
+
+   Press `Ctrl+Alt+F1` to return. The installer downloads the kickstart and goes on. The approval lasts until the reboot. The VM test never needs this, because `imgman` puts the kickstart in the initramfs.
+4. Anaconda asks for the LUKS passphrase twice: "Please provide a default LUKS passphrase for all devices you want to encrypt."
+5. The install wipes the system disk, pulls the image, and reboots.
 
 ## First boot
 
@@ -84,8 +90,18 @@ Press `F1` at power-on for the BIOS setup. The BIOS stays at 1.59, because fwupd
 4. In the Tailscale admin console, remove the old x1carbon18, so the new install gets the name `x1carbon18` instead of `x1carbon18-1`. Then authenticate it:
 
    ```sh
-   sudo tailscale up
+   sudo tailscale up --accept-routes --qr
    ```
+
+   `--qr` prints the sign-in URL as a QR code too, so a phone or another computer can sign in. A first `tailscale up` replaces the settings that the `tailscale` role made, and `--accept-routes` keeps the role's route acceptance, which lets the laptop reach the LAN through odroidh3plus's subnet route.
+
+5. Enroll the dock with `bolt`. It is already approved at first boot, but a new install's `bolt` has no record of it: `boltctl list` shows it with `stored: no`. Enroll it, so `bolt` approves it at every boot:
+
+   ```sh
+   boltctl enroll --policy auto <uuid>
+   ```
+
+   `stored:` then shows when it was enrolled. Shut down, power on, and check that `boltctl list` still shows the dock `authorized`.
 
 ## TPM2 + PIN (hardware)
 
@@ -98,12 +114,9 @@ sudo systemd-cryptenroll --tpm2-device=auto --tpm2-with-pin=yes --tpm2-pcrs=7 "$
 sudo systemd-cryptenroll --recovery-key "$disk"
 ```
 
-Store the recovery key in 1Password. Reboot: the boot should ask for the PIN,
-not the passphrase.
+Store the recovery key in 1Password. Reboot: the boot should ask for the PIN, not the passphrase.
 
-If it still asks for the passphrase, the image's initramfs did not try the
-TPM2 token. It never sees `/etc/crypttab`, so add the option on the kernel
-command line, keeping `discard`:
+If it still asks for the passphrase, the image's initramfs did not try the TPM2 token. It never sees `/etc/crypttab`, so add the option on the kernel command line, keeping `discard`:
 
 ```sh
 sudo rpm-ostree kargs --replace=rd.luks.options=discard=discard,tpm2-device=auto
