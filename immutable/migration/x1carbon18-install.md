@@ -74,8 +74,11 @@ Press `F1` at power-on for the BIOS setup. The BIOS stays at 1.59, because fwupd
 ## First boot
 
 1. Enter the LUKS passphrase at the boot prompt.
-2. Log in as `sean` with the bootstrap password, and change it at once with
-   `passwd`. The bootstrap hash is public in the kickstart.
+2. Change the bootstrap password before the first graphical login. The bootstrap hash is public in the kickstart. At the login screen, press `Ctrl+Alt+F3` for a text console, log in as `sean` with the bootstrap password, and run `passwd`. Then press `Ctrl+Alt+F1` to return to the login screen, and log in with the new password.
+
+   The first graphical login creates the `kdewallet` wallet with the password it was given, and every later login unlocks the wallet with the login password. `passwd` does not change the wallet's password, so changing the password after the first graphical login leaves the wallet locked behind the bootstrap password: Chrome then asks for it when it opens the wallet. To fix that, enter the bootstrap password, then in KDE Wallet Manager select `kdewallet`, choose Change Password, and set the login password. Keep Blowfish, because login cannot unlock a GPG wallet.
+
+   This order has not been tested on a fresh install yet.
 3. Run `ansible-pull` once; the timer takes over from then on:
 
    ```sh
