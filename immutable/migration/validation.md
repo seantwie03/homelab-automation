@@ -216,7 +216,7 @@ x1carbon18 was installed with the link, before this change, so it needs the migr
   imgman machine ssh x1carbon18 ausearch -m avc -ts boot
   ```
 
-- [ ] Migrate x1carbon18, in this order:
+- [x] Migrate x1carbon18, in this order. Done on 2026-11-28, upgrading to `:20261128-40a62cc`:
   1. Push `main` with this change, so `ansible-pull` clones the new `playbook_path`. Until step 3, the timer's runs fail at "wheel group can edit", because the checkout is not at the new path yet.
   2. Check that the old checkout holds nothing to keep: `git -C /opt/homelab-automation status --short` and `git -C /opt/homelab-automation log origin/main..` print nothing.
   3. Run the bootstrap command from the runbook's "First boot", with its `/var/lib/homelab-automation` paths. It clones a fresh checkout and rewrites `/etc/ansible-pull.conf`, the unit, and `/etc/gitconfig`'s `safe.directory`.

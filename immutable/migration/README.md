@@ -357,9 +357,7 @@ passes for desktop22 and desktop25; `vm_test.py`, `vm_test_tests.py`, and
   changes on the second run. `imgman test playbook x1carbon18` converges in
   6 seconds (9 changes) and reruns with no changes; the whole command takes
   12 seconds on a running VM.
-- [ ] Add the Fedora package of each collection a ported role needs to
-  `immutable/images/scripts/ansible.sh`, which starts with only
-  `ansible.posix`.
+- [x] Add the Fedora package of each collection a ported role needs to `immutable/images/scripts/ansible.sh`, which starts with only `ansible.posix`. x1carbon18's roles use only `ansible.posix.sysctl`, in `tailscale`. Later phases follow the same rule, "To add an Ansible collection" in `immutable/images/README.md`, as they port roles.
 - [x] Set the image URL in x1carbon18's `%pre` to
   `ghcr.io/seantwie03/workstation-kde:stable`. VM installs override it with
   `imgman.url`.
@@ -368,17 +366,8 @@ passes for desktop22 and desktop25; `vm_test.py`, `vm_test_tests.py`, and
   `ansible_pull` README's first-run command cloned the repository from
   GitHub and ran `immutable/x1carbon18.yml` with the overlay configuration,
   and `h test` then reran it with no changes.
-- [ ] Republish `:stable` from current `main`. The build it points to, `:20261106-7ad2330`, predates `tailscale` in `base.sh` and `scripts/onepassword.sh`, so the first `ansible-pull` after an install from it fails at `tailscaled.service`. On 2026-11-26, desktop25 built image `b4d828c6a407` from `99105cb`, on Kinoite 44.20261107.0, and `imgman test image x1carbon18` and `imgman test playbook x1carbon18` pass on it. Its push to `:20261126-99105cb` did not complete over a slow uplink: 60 of its 77 layers are new to GHCR, about 3.9 GB compressed. The image exists only in desktop25's local storage, so push from there; on another host, rebuild and retest first, which gives a new image ID and may pull a newer Kinoite base. Rerun the push, which skips layers already uploaded, then push `:stable` by image ID, so a rebuild that moves `localhost/workstation-kde` cannot change what `:stable` receives, and check that both tags report the same digest:
-
-  ```sh
-  podman push b4d828c6a407 ghcr.io/seantwie03/workstation-kde:20261126-99105cb
-  podman push b4d828c6a407 ghcr.io/seantwie03/workstation-kde:stable
-  skopeo inspect --format '{{.Digest}}' docker://ghcr.io/seantwie03/workstation-kde:20261126-99105cb
-  skopeo inspect --format '{{.Digest}}' docker://ghcr.io/seantwie03/workstation-kde:stable
-  ```
-
-- [ ] An install runbook, [x1carbon18-install.md](x1carbon18-install.md),
-  drafted from the VM rehearsals; its hardware steps are still unverified:
+- [x] Republish `:stable` from current `main`. On 2026-11-28, `:stable` and `:20261128-40a62cc` point to `sha256:79194d4c…`, built on Kinoite 44.20261128.0 with the base pinned by digest, after `imgman test image --all` passed. x1carbon18 upgraded to it.
+- [x] An install runbook, [x1carbon18-install.md](x1carbon18-install.md), drafted from the VM rehearsals. Its hardware steps ran on 2026-11-27 and 2026-11-28, and the runbook records what the hardware added: approving the Thunderbolt dock from the installer's debug shell, enrolling it with `bolt`, `tailscale up --accept-routes`, and changing the bootstrap password before the first graphical login, so the KDE wallet gets the final password. Its steps:
   - BIOS supervisor password, and Secure Boot on. If the install USB does not
     boot, enable "Allow Microsoft 3rd Party UEFI CA" in the BIOS.
   - Boot the install USB with the kickstart, wired through the docking
@@ -390,12 +379,9 @@ passes for desktop22 and desktop25; `vm_test.py`, `vm_test_tests.py`, and
   - Re-enroll after anything that changes PCR 7, such as a Secure Boot
     database update or toggling Secure Boot, unlocking once with the recovery
     key.
-- [ ] Confirm on the hardware that the image's initramfs finds the TPM2 token
-  in the LUKS2 header without `/etc/crypttab`. The initramfs is built into the
-  image, so nothing in the host's `/etc` reaches it; if it does not, add
-  `rd.luks.options=tpm2-device=auto` with `bootc`'s kernel arguments.
-- [ ] Capability test on the hardware: `mokutil --sb-state` reports Secure Boot
-  enabled, and boot asks for the PIN, not the passphrase.
+- [x] Confirm on the hardware that the image's initramfs finds the TPM2 token in the LUKS2 header without `/etc/crypttab`. The initramfs is built into the image, so nothing in the host's `/etc` reaches it; if it does not, add `rd.luks.options=tpm2-device=auto` with `bootc`'s kernel arguments. Confirmed on 2026-11-28: after enrollment, the boot asked for the PIN with no kernel argument added.
+- [x] Capability test on the hardware: `mokutil --sb-state` reports Secure Boot enabled, and boot asks for the PIN, not the passphrase. Passed on 2026-11-28.
+- [x] Upgrade and rollback on the hardware. On 2026-11-28, x1carbon18 upgraded from `:20261126-0574fd6` to `:20261128-40a62cc`, then `bootc rollback` booted the previous build and a second rollback returned to the new one. `/var/home` was intact after each switch. The previous build had its own layout back, with `/opt` linked to `/var/opt` and no Chrome, and its tmpfiles recreated `/var/opt/1Password`, which was removed again after returning.
 
 ### Phase 4: Runtime roles for x1carbon18
 

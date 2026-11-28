@@ -4,7 +4,7 @@ Installs x1carbon18 from `ghcr.io/seantwie03/workstation-kde:stable` with
 Secure Boot on and its disk encrypted with LUKS2, unlocked by TPM2 + PIN
 ([D8](../docs/architecture.md#d8-full-disk-encryption)).
 
-**Status:** draft. Every step up to the first boot runs in the x1carbon18 VM with `imgman`. Steps marked **(hardware)** have not run yet: the firmware settings and TPM enrollment.
+**Status:** every step ran on the hardware on 2026-11-27 and 2026-11-28, and every step up to the first boot also runs in the x1carbon18 VM with `imgman`. Changing the bootstrap password before the first graphical login (First boot, step 2) has not run on a fresh install yet.
 
 The install wipes the system disk, including the current Fedora install and its home directory. Nothing in that home directory needs a backup: everything worth keeping is on the NFS shares or GitHub.
 
@@ -119,7 +119,7 @@ sudo systemd-cryptenroll --recovery-key "$disk"
 
 Store the recovery key in 1Password. Reboot: the boot should ask for the PIN, not the passphrase.
 
-If it still asks for the passphrase, the image's initramfs did not try the TPM2 token. It never sees `/etc/crypttab`, so add the option on the kernel command line, keeping `discard`:
+On 2026-11-28 the boot asked for the PIN with nothing more. If it still asks for the passphrase, the image's initramfs did not try the TPM2 token. It never sees `/etc/crypttab`, so add the option on the kernel command line, keeping `discard`:
 
 ```sh
 sudo rpm-ostree kargs --replace=rd.luks.options=discard=discard,tpm2-device=auto
