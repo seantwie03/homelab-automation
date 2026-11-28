@@ -59,9 +59,7 @@ assume a role installs the package at runtime.
 
 ## Paths
 
-- Refer to the repository checkout through `playbook_path` and
-  `dotfiles_path`, never a literal path. Workstations keep it at
-  `/opt/homelab-automation`, but the server's location is still open.
+- Refer to the repository checkout through `playbook_path` and `dotfiles_path`, never a literal path. bootc hosts keep it at `/var/lib/homelab-automation`.
 
 ## Validation
 

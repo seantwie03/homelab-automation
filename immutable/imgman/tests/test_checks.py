@@ -3,7 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from imgman.checks import Checks, Guest, booted, check_image, layout_cases, upgrade_check_command
+from imgman.checks import (
+    Checks,
+    Guest,
+    app_cases,
+    booted,
+    check_image,
+    layout_cases,
+    upgrade_check_command,
+)
 from imgman.errors import StepFailed
 from imgman.hosts import Flavor, HostName
 from imgman.images import ImageId
@@ -90,7 +98,8 @@ def test_check_image_passes_a_healthy_vm(tmp_path: Path) -> None:
         inputs=INPUTS,
         encrypted=True,
     )
-    assert (checks.passed, checks.failed) == (len(layout_cases(encrypted=True)) + 3, 0)
+    expected = len(layout_cases(encrypted=True)) + len(app_cases()) + 3
+    assert (checks.passed, checks.failed) == (expected, 0)
 
 
 def test_check_image_shows_failed_units(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -31,6 +31,19 @@ LUKS_TEST = """\
 source=$(findmnt -no SOURCE /sysroot | sed 's/\\[.*//')
 cryptsetup status "$source" | grep -q 'type: *LUKS2'"""
 
+# Chrome aborts rather than run without its sandbox, so rendering a page as
+# sean, with JavaScript computing the body, shows that the install, its
+# libraries, and the sandbox work. The throwaway profile and HOME keep the
+# check out of sean's home directory.
+CHROME_TEST = """\
+profile=$(runuser -u sean -- mktemp -d)
+page=$(runuser -u sean -- env HOME="$profile" timeout 60 google-chrome-stable \\
+    --headless --disable-gpu --no-first-run --user-data-dir="$profile" \\
+    --dump-dom 'data:text/html,<script>document.write(6*7)</script>' 2>/dev/null)
+status=$?
+rm -rf "$profile"
+test "$status" = 0 && printf '%s\\n' "$page" | grep -q '<body>42</body>'"""
+
 
 @dataclass(slots=True)
 class Checks:
@@ -59,7 +72,10 @@ def layout_cases(*, encrypted: bool) -> list[Case]:
         ("/usr is read-only", "touch /usr/.imgman-test 2>&1 | grep -q 'Read-only file system'"),
         ("/etc is writable", "touch /etc/.imgman-test && rm /etc/.imgman-test"),
         ("/var is writable", "touch /var/.imgman-test && rm /var/.imgman-test"),
-        ("/opt links to /var/opt", 'test "$(readlink /opt)" = var/opt && test -d /opt/'),
+        (
+            "/opt is a read-only directory",
+            "test -d /opt && ! test -L /opt && touch /opt/.imgman-test 2>&1 | grep -q 'Read-only file system'",
+        ),
         ("/srv links to /var/srv", 'test "$(readlink /srv)" = var/srv && test -d /srv/'),
         (
             "/usr/local links to /var/usrlocal",
@@ -80,6 +96,11 @@ def layout_cases(*, encrypted: bool) -> list[Case]:
     if encrypted:
         cases.append(("the root file system is on a LUKS2 device", LUKS_TEST))
     return cases
+
+
+def app_cases() -> list[Case]:
+    """Returns the checks of the applications the image ships."""
+    return [("Google Chrome renders a page as sean", CHROME_TEST)]
 
 
 def upgrade_check_command() -> str:
@@ -155,7 +176,7 @@ def check_image(
         f"bootc status reports {expected_image} at the installed digest",
         lambda: booted(status) == (expected_image, inputs.digest),
     )
-    for description, command in layout_cases(encrypted=encrypted):
+    for description, command in [*layout_cases(encrypted=encrypted), *app_cases()]:
         checks.expect(description, partial(guest.succeeds, command))
     checks.expect(
         "bootc upgrade --check reaches the test registry",

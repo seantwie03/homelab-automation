@@ -3,7 +3,10 @@
 
 ARG FEDORA_MAJOR_VERSION=44
 
-FROM quay.io/fedora/fedora-kinoite:${FEDORA_MAJOR_VERSION}
+FROM quay.io/fedora/fedora-kinoite:${FEDORA_MAJOR_VERSION}@sha256:10c0b60f07695f36c8df68c8c43482b21f2b4ce50e62cb4bd8e98db298872300
+
+COPY scripts/opt.sh /tmp/scripts/
+RUN /tmp/scripts/opt.sh && rm -rf /tmp/scripts
 
 COPY scripts/ansible.sh /tmp/scripts/
 RUN /tmp/scripts/ansible.sh && rm -rf /tmp/scripts
@@ -17,6 +20,10 @@ RUN /tmp/scripts/updates.sh && rm -rf /tmp/scripts
 COPY keys/1password.asc /tmp/keys/
 COPY scripts/onepassword.sh /tmp/scripts/
 RUN /tmp/scripts/onepassword.sh && rm -rf /tmp/scripts /tmp/keys
+
+COPY keys/google.asc /tmp/keys/
+COPY scripts/google-chrome.sh /tmp/scripts/
+RUN /tmp/scripts/google-chrome.sh && rm -rf /tmp/scripts /tmp/keys
 
 # h manages this host's ansible-pull. Its settings come from
 # /etc/ansible-pull.conf, which the ansible_pull role writes.

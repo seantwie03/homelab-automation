@@ -50,7 +50,7 @@ def test_playbook_paths_follow_the_checkout(
 def test_rsync_reaches_the_vm_through_the_ssh_proxy(tmp_path: Path) -> None:
     (tmp_path / "cid").write_text("1234\n")
     args = rsync_args(tmp_path, Path("/repo"))
-    assert args[-2:] == ["/repo/", "root@imgman-vm:/opt/homelab-automation/"]
+    assert args[-2:] == ["/repo/", "root@imgman-vm:/var/lib/homelab-automation/"]
     assert "--exclude=.git" in args and "--filter=:- .gitignore" in args
     rsh = args[args.index("--rsh") + 1]
     assert "'ProxyCommand=/usr/lib/systemd/systemd-ssh-proxy vsock/1234 %p'" in rsh
@@ -59,8 +59,11 @@ def test_rsync_reaches_the_vm_through_the_ssh_proxy(tmp_path: Path) -> None:
 
 def test_playbook_command_uses_the_overlay_configuration() -> None:
     command = playbook_command("immutable/x1carbon18.yml", "immutable/ansible.cfg")
-    assert command[:2] == ["env", "ANSIBLE_CONFIG=/opt/homelab-automation/immutable/ansible.cfg"]
-    assert command[-1] == "/opt/homelab-automation/immutable/x1carbon18.yml"
+    assert command[:2] == [
+        "env",
+        "ANSIBLE_CONFIG=/var/lib/homelab-automation/immutable/ansible.cfg",
+    ]
+    assert command[-1] == "/var/lib/homelab-automation/immutable/x1carbon18.yml"
 
 
 def vm_dir(tmp_path: Path) -> Path:

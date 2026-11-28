@@ -48,13 +48,13 @@ and prints `PASS` or `FAIL` for each check:
 - No unit failed. If one did, imgman prints the failed units and their last
   journal lines.
 - `bootc status` reports the image and digest the disk was installed from.
-- `/usr` is read-only; `/etc` and `/var` are writable; `/opt`, `/srv`, and
-  `/usr/local` link into `/var`.
+- `/usr` and `/opt` are read-only; `/etc` and `/var` are writable; `/srv` and `/usr/local` link into `/var`.
 - Secure Boot is enabled.
 - The kickstart's layout: the `home` subvolume at `/var/home`, `sean` with UID
   1000, and a file in `~/.cache` absent from a snapshot of `home`.
 - The boot reached `graphical.target` with the display manager active.
 - For a kickstart that encrypts, the root file system is on a LUKS2 device.
+- Google Chrome, started as `sean`, renders a page whose body JavaScript computes. Chrome aborts rather than run without its sandbox, so this checks the install, its libraries, and the sandbox.
 - `bootc upgrade --check` reaches the test registry.
 
 With a current disk, `test image` takes about 20 seconds per host. A reinstall
@@ -63,7 +63,7 @@ adds about 7 minutes.
 `test playbook` is the check to run before committing a change to a playbook,
 role, or dotfile. It copies the working tree, including uncommitted and
 untracked changes but not `.git` or ignored files, into the VM's
-`/opt/homelab-automation`, then runs the host's playbook twice as the
+`/var/lib/homelab-automation`, then runs the host's playbook twice as the
 `ansible_pull` unit runs it. The first run must succeed, and the second must
 change nothing. It reuses the host's running VM, so repeated runs take seconds;
 `machine run` gives it a fresh overlay first. `--verbose` prints each run's

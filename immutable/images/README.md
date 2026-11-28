@@ -22,6 +22,7 @@ then configures everything outside it with ansible-pull. See the
 Each image starts from a Fedora base pinned to a major version by the
 `FEDORA_MAJOR_VERSION` build argument, then adds:
 
+- `/opt` as a directory in the image, as fedora-bootc ships it. Kinoite links `/opt` to `/var/opt`, which bootc copies only at install, so `scripts/opt.sh` replaces the link. Packages that install to `/opt` then update with the image, and `/opt` is read-only on a running host.
 - The Ansible bootstrap. `ansible-core` and the collections come from Fedora
   packages, which install collections to `/usr/share/ansible/collections`.
   ansible-pull runs on first boot with no network installs, and both update
@@ -34,6 +35,7 @@ Each image starts from a Fedora base pinned to a major version by the
   `systemd-tmpfiles` creates its state and cache directories under `/var` at
   boot.
 - The 1Password app and CLI, described under [1Password](#1password).
+- Google Chrome, described under [Google Chrome](#google-chrome).
 - Staged OS updates. `bootc-fetch-apply-updates.timer` is enabled, with a
   drop-in that runs `bootc upgrade` without `--apply`: it downloads a newer
   image and stages it an hour after boot and every 8 hours, and the host
@@ -73,13 +75,8 @@ Each image starts from a Fedora base pinned to a major version by the
 
 ## 1Password
 
-`scripts/onepassword.sh` installs the 1Password app and CLI from 1Password's
-repository, then adapts what their install scripts assume about a writable
-system:
+`scripts/onepassword.sh` installs the 1Password app and CLI from 1Password's repository, to `/opt/1Password`, then adapts what their install scripts assume about a writable system:
 
-- They install to `/opt/1Password`. The script moves the files to
-  `/usr/lib/1Password`, and `systemd-tmpfiles` links `/opt/1Password` to them
-  at boot.
 - They create the `onepassword`, `onepassword-cli`, and `onepassword-mcp`
   groups for their setgid helpers. The script creates them first with fixed
   system IDs 450 to 452, below Fedora's dynamically allocated system groups and
@@ -99,6 +96,20 @@ gpg --show-keys --with-fingerprint images/keys/1password.asc
 
 Check the new fingerprint against 1Password's published one, then set
 `fingerprint` in `scripts/onepassword.sh` to it, with no spaces.
+
+## Google Chrome
+
+`scripts/google-chrome.sh` installs Google Chrome from Google's repository, to `/opt/google`. Graphical images run the script; a headless image leaves it out.
+
+The repository's signing key is `keys/google.asc`. The script verifies its fingerprint before importing it. If Google rotates the key, the build fails until it is updated:
+
+```sh
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
+    -o images/keys/google.asc
+gpg --show-keys --with-fingerprint images/keys/google.asc
+```
+
+Check the new fingerprint against the one on Google's [Linux Software Repositories](https://www.google.com/linuxrepositories/) page, then set `fingerprint` in `scripts/google-chrome.sh` to it, with no spaces.
 
 ## Building
 

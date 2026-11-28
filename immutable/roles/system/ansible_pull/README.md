@@ -47,7 +47,7 @@ While a run is in progress, the service holds a `systemd-inhibit` sleep lock in 
 |                                |                                                        | the playbook   |
 |                                |                                                        | runs with.     |
 
-`playbook_path`, the checkout's location, is fixed at `/opt/homelab-automation`.
+`playbook_path`, the checkout's location, is fixed at `/var/lib/homelab-automation`. `/opt` is read-only on bootc hosts, and `/var/lib` is writable on every image.
 
 ## Bootstrap
 
@@ -55,10 +55,10 @@ A new host has no checkout or settings yet, so run `ansible-pull` by hand once
 as root. The playbook then installs this role, and the timer takes over:
 
 ```sh
-sudo env ANSIBLE_CONFIG=/opt/homelab-automation/immutable/ansible.cfg \
+sudo env ANSIBLE_CONFIG=/var/lib/homelab-automation/immutable/ansible.cfg \
     ansible-pull \
     --limit localhost \
-    --directory /opt/homelab-automation \
+    --directory /var/lib/homelab-automation \
     --url https://github.com/seantwie03/homelab-automation.git \
     immutable/$(hostname --short).yml
 ```

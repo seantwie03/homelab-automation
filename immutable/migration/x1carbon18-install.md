@@ -79,10 +79,10 @@ Press `F1` at power-on for the BIOS setup. The BIOS stays at 1.59, because fwupd
 3. Run `ansible-pull` once; the timer takes over from then on:
 
    ```sh
-   sudo env ANSIBLE_CONFIG=/opt/homelab-automation/immutable/ansible.cfg \
+   sudo env ANSIBLE_CONFIG=/var/lib/homelab-automation/immutable/ansible.cfg \
        ansible-pull \
        --limit localhost \
-       --directory /opt/homelab-automation \
+       --directory /var/lib/homelab-automation \
        --url https://github.com/seantwie03/homelab-automation.git \
        immutable/x1carbon18.yml
    ```
@@ -153,6 +153,6 @@ Then sign in to 1Password, which never signs in to a VM, and check:
    image's polkit fix.
 3. With "Integrate with 1Password CLI" on in its developer settings,
    `op vault list` asks the app for approval instead of a password.
-4. It fills a login in Firefox.
+4. It fills a login in Chrome.
 
 Then run Phase 4's checks on the hardware.

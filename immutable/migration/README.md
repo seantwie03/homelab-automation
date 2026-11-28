@@ -437,7 +437,7 @@ desktop22's kickstart, a second run reports no changes, and every role under
 - [ ] Add `imgman`'s host requirements (see "Prerequisites" in
   `immutable/imgman/README.md`) to the workstation image, so `imgman`
   runs on desktop22 after its cutover.
-- [ ] `imgman system prune`.
+- [ ] `imgman system prune`, including the old builds and unpinned base images an update day leaves behind; see `system prune` in `imgman-plan.md`.
 
 ### Phase 6: NVIDIA
 
@@ -686,19 +686,19 @@ decision in `docs/architecture.md` first.
 
 A coding agent runs in autonomous mode as its own user, `smn-dev-bot3246`. The threat model is a confused agent, not a malicious one, so the user limits what a mistake can reach: the agent cannot use `sudo`, read or write `sean`'s home, write the NFS shares, or push to GitHub. Its mistakes reach only the checkouts it shares with `sean`, which git and btrbk snapshots recover.
 
-Rejected: a container per project, as in Canonical's Workshop, which also requires Ubuntu's LXD 6.8. Each container needs its own toolchain, login, and access configuration, where a host user gets them from shared installs and file permissions. Also rejected: separate clones for the agent, exchanged through GitHub branches; both users work in the same checkouts. Accepted: hooks and `.git/config` settings, such as `core.fsmonitor`, that the agent writes run as whoever runs git next, root included in `/opt/homelab-automation`.
+Rejected: a container per project, as in Canonical's Workshop, which also requires Ubuntu's LXD 6.8. Each container needs its own toolchain, login, and access configuration, where a host user gets them from shared installs and file permissions. Also rejected: separate clones for the agent, exchanged through GitHub branches; both users work in the same checkouts. Accepted: hooks and `.git/config` settings, such as `core.fsmonitor`, that the agent writes run as whoever runs git next, root included in `/var/lib/homelab-automation`.
 
 - [ ] The user `smn-dev-bot3246`, with UID and GID 1500 on every host, fixed as `sean`'s are and clear of the IDs `useradd` hands out from 1000 up. It is in no group that grants more: not `wheel`, `docker`, `libvirt`, or `networkshare`. Its GitHub account is `smn-dev-bot3246` and its Gmail address `smn.dev.bot3246`; its commits use the GitHub account's noreply address. Other agents follow the same pattern, `smn-<purpose>-bot3246`. `bot` in the name discloses that an agent did the work when the account acts on its own; work `sean` reviews and stands behind goes out from his own account. GitHub's terms allow one free machine account per person, as best remembered, so check them before creating a second; GitHub Apps, which act as `<name>[bot]`, are the alternative.
 - [ ] The `sourceshare` group, GID 5568, with `sean` and `smn-dev-bot3246`.
 - [ ] `/srv/s`, the shared checkouts: a btrfs subvolume at `/var/srv/s`, owned by `sean:sourceshare` with mode `2775`, and a default ACL that gives `sourceshare` `rwX`, so new files stay writable by both users whatever their creator's umask. Add it to btrbk's subvolumes when Phase 4 ports `btrfs`; until then, only git protects its work. The image has `btrfs-progs` and `acl` but only the `ansible.posix` collection, so create the subvolume with `btrfs subvolume create` rather than `community.general.btrfs_subvolume`, and set the ACLs with `ansible.posix.acl`.
-- [ ] `/opt/homelab-automation` in group `sourceshare` instead of `wheel`, with setgid directories and the same default ACL. Its owner stays `root`, so root's git runs in `ansible-pull` and `h` pass git's ownership check. The `ansible_pull` role's "wheel group can edit" task already resets the checkout to `root:wheel` and `u=rwX,g=rwX,o=rX` on every run, with `changed_when: false`, so change that task's group, rather than adding a second task that the two roles silently fight over. Its `/etc/gitconfig` block, with the marker `ansible_pull`, already marks the checkout as a `safe.directory`; a `coding_agent` block needs its own marker.
+- [ ] `/var/lib/homelab-automation` in group `sourceshare` instead of `wheel`, with setgid directories and the same default ACL. Its owner stays `root`, so root's git runs in `ansible-pull` and `h` pass git's ownership check. The `ansible_pull` role's "wheel group can edit" task already resets the checkout to `root:wheel` and `u=rwX,g=rwX,o=rX` on every run, with `changed_when: false`, so change that task's group, rather than adding a second task that the two roles silently fight over. Its `/etc/gitconfig` block, with the marker `ansible_pull`, already marks the checkout as a `safe.directory`; a `coding_agent` block needs its own marker.
 - [ ] `/etc/gitconfig` marks the shared checkouts as `safe.directory` and sets `core.sharedRepository=group` for them: git refuses to run in a repository another user owns, and it sets some file modes itself. Check whether git matches `/srv/s` or `/var/srv/s` on a bootc host.
 - [ ] A sudoers rule that lets `sean` run commands as `smn-dev-bot3246` without a password, for `sudo -u smn-dev-bot3246 -i`. `sudo` starts no login session, so for rootless Podman or `systemctl --user` the agent needs `machinectl shell smn-dev-bot3246@` instead.
 - [ ] No credentials: no GitHub token or SSH key, so the agent commits and `sean` pushes. It logs in to Claude Code and Codex as itself, once per host.
 - [ ] Tools (D4): as Phase 4 ports `cli`, `ai`, `nodejs`, `python`, `dotnet`, and `rust`, pinned tools go in `/usr/local` for every user, and tools that update themselves, such as Claude Code and Codex, and language runtimes (Q8) install into both users' homes.
 - [ ] Capability tests in the VM:
-  - Each user edits, commits, and deletes files the other created, in a checkout under `/srv/s` and in `/opt/homelab-automation`, and runs git in a checkout the other cloned. Include files that tools such as `pnpm` and `git` created: a tool's own `chmod` rewrites the ACL mask and can drop group write.
-  - After the agent has written to `/opt/homelab-automation`, the playbook still converges as the `ansible_pull` unit runs it.
+  - Each user edits, commits, and deletes files the other created, in a checkout under `/srv/s` and in `/var/lib/homelab-automation`, and runs git in a checkout the other cloned. Include files that tools such as `pnpm` and `git` created: a tool's own `chmod` rewrites the ACL mask and can drop group write.
+  - After the agent has written to `/var/lib/homelab-automation`, the playbook still converges as the `ansible_pull` unit runs it.
   - As `smn-dev-bot3246`, reading `/home/sean` and running `sudo` fail. Once Phase 4 ports `network_storage`, writing `/srv/tier1` fails too.
 
 ## Role checklist
@@ -737,20 +737,10 @@ The roles of the root `x1carbon18.yml`, including roles pulled in as dependencie
 - [ ] `cli`: rewrite for pinned installs into `/usr/local`, shared by every user (D4); drop package tasks.
 - [ ] `ai`: user-space installs stay, for `sean` and the coding agent (Phase 18); drop global `npm` installs.
 - [ ] `fonts`: system fonts to the image; user fonts stay.
-- [x] `onepassword`: RPMs and signing key to the image
-  (`scripts/onepassword.sh`); the runtime role keeps only the app's autostart.
-  The script moves `/opt/1Password` to `/usr/lib/1Password` with a `tmpfiles`
-  link back, creates the three groups with fixed system IDs and declares them
-  in `sysusers.d`, and fills the polkit policy's owners with UID 1000; see
-  "1Password" in `images/README.md`. Checked in the VM: the setgid helpers
-  resolve to their groups, `op` runs, and the installed polkit policy names
-  UID 1000 as its owner. No 1Password account signs in to a VM, so the
-  signed-in checks run on the hardware, in the runbook's "Check": unlock with
-  the system password, `op` app integration, and fill in Firefox, which as a
-  Flatpak may need its own browser-integration setup.
+- [x] `onepassword`: RPMs and signing key to the image (`scripts/onepassword.sh`); the runtime role keeps only the app's autostart. The script installs to `/opt/1Password`, part of the image since D9, creates the three groups with fixed system IDs and declares them in `sysusers.d`, and fills the polkit policy's owners with UID 1000; see "1Password" in `images/README.md`. Checked in the VM: the setgid helpers resolve to their groups, `op` runs, and the installed polkit policy names UID 1000 as its owner. No 1Password account signs in to a VM, so the signed-in checks run on the hardware, in the runbook's "Check": unlock with the system password, `op` app integration, and fill in Chrome.
 - [ ] `devops`: Vagrant packages to the image; Terraform and the AWS CLI move to
   user space.
-- [ ] `gui`: graphical packages to the image; Flatpak apps stay.
+- [ ] `gui`: graphical packages to the image; Flatpak apps stay. Google Chrome is done: `scripts/google-chrome.sh` installs it to `/opt/google` in graphical images.
 - [ ] `emacs`: to be audited.
 
 ### desktop22
@@ -811,10 +801,10 @@ Each of these describes the traditional setup. Write its replacement under
 |     | release builds (Neovim, `gh`, `yazi`, `asciinema`) into `/usr/local`. The    |          |
 |     | login shell is bash, which the image already ships.                          |          |
 | Q12 | odroidh3plus cutover: downtime for NFS clients, keeping `/srv` on its own    | Phases 9 |
-|     | volume, and moving its services. fedora-bootc ships `/opt` read-only (Q1):   | and 15   |
-|     | where do the checkout and karakeep's compose project live? When does the     |          |
-|     | server apply staged OS updates, given that workstations apply them only at a |          |
-|     | reboot you do (Q6)?                                                          |          |
+|     | volume, and moving its services. `/opt` is read-only on bootc hosts (Q1):    | and 15   |
+|     | where does karakeep's compose project, now in `/opt/karakeep`, live? When    |          |
+|     | does the server apply staged OS updates, given that workstations apply them  |          |
+|     | only at a reboot you do (Q6)?                                                |          |
 | Q13 | Switching desktops replaces `/usr` but not configuration in home             | Phase 8  |
 |     | directories. What does a clean switch require?                               |          |
 | Q17 | Image signing: CI signs published images without a long-lived key (cosign    | Phase 7  |
@@ -835,10 +825,12 @@ Each of these describes the traditional setup. Write its replacement under
 | #   | Answer                                                                                     |
 |-----|--------------------------------------------------------------------------------------------|
 | Q1  | Kinoite links `/opt`, `/srv`, `/usr/local`, `/home`, `/mnt`, and `/root` into `/var`.      |
-|     | Workstations keep the checkout at `/opt/homelab-automation`, the image adds no top-level   |
-|     | directories, and runtime roles create the directories under `/srv`. fedora-bootc links     |
-|     | `/srv` but ships `/opt` and `/usr/local` as read-only directories, which moves the         |
-|     | server's checkout question to Q12. Recorded in the                                         |
+|     | Images replace the `/opt` link with a directory, as fedora-bootc ships it, so packages     |
+|     | that install to `/opt` update with the image. Every bootc host keeps the checkout at       |
+|     | `/var/lib/homelab-automation`, the image adds no top-level directories, and runtime roles  |
+|     | create the directories under `/srv`. fedora-bootc links `/srv` but ships `/usr/local` as   |
+|     | a read-only directory, which the server image replaces with a link. Recorded in            |
+|     | [D9](../docs/architecture.md#d9-opt-in-the-image) and the                                  |
 |     | [filesystem table](../docs/architecture.md#filesystem).                                    |
 | Q2  | KDE builds on `quay.io/fedora/fedora-kinoite`, published by Fedora release engineering.    |
 |     | `quay.io/fedora-ostree-desktops/kinoite` is the Atomic Desktops SIG's CI channel for the   |

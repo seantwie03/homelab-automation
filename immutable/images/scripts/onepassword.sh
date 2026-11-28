@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Installs 1Password and its CLI from 1Password's repository, then adapts what
-# their install scripts assume about a writable system:
-# - They install to /opt, which bootc images link to /var/opt. bootc copies
-#   /var only at install, so the files move to /usr/lib/1Password, and
-#   systemd-tmpfiles links /opt/1Password to them at boot.
+# Installs 1Password and its CLI from 1Password's repository, to
+# /opt/1Password, then adapts what their install scripts assume about a
+# writable system:
 # - They create groups with groupadd, which would take the first regular group
 #   ID, the one the kickstart gives sean. The groups are created first with
 #   fixed system IDs, which sysusers.d declares again for every boot, so the
@@ -46,12 +44,8 @@ for group in "${!gids[@]}"; do
     echo "g $group ${gids[$group]}" >>/usr/lib/sysusers.d/onepassword.conf
 done
 
-mkdir -p /var/opt
 dnf install -y 1password 1password-cli
 dnf clean all
-
-mv /var/opt/1Password /usr/lib/1Password
-echo "L /var/opt/1Password - - - - /usr/lib/1Password" >/usr/lib/tmpfiles.d/onepassword.conf
 
 policy=/usr/share/polkit-1/actions/com.1password.1Password.policy
 sed -i 's|<annotate key="org.freedesktop.policykit.owner">[[:space:]]*</annotate>|<annotate key="org.freedesktop.policykit.owner">unix-user:1000</annotate>|' "$policy"
@@ -65,5 +59,4 @@ fi
 rm -f /etc/yum.repos.d/1password.repo
 # bootc copies /var from the image only on first install, so leave nothing
 # there or in /run.
-rm -rf /var/opt /var/log/dnf5.log /var/cache/libdnf5 /var/cache/ldconfig /var/lib/dnf \
-    /run/dnf
+rm -rf /var/log/dnf5.log /var/cache/libdnf5 /var/cache/ldconfig /var/lib/dnf /run/dnf

@@ -13,7 +13,7 @@ from imgman.process import Runner, run
 from imgman.vm import RunDir, ssh_args
 
 # Where hosts keep the repository checkout.
-GUEST_CHECKOUT = "/opt/homelab-automation"
+GUEST_CHECKOUT = "/var/lib/homelab-automation"
 SSH_PROXY = "/usr/lib/systemd/systemd-ssh-proxy"
 RECAP = re.compile(
     r"^localhost\s+:\s+ok=(\d+)\s+changed=(\d+)\s+unreachable=(\d+)\s+failed=(\d+)", re.MULTILINE

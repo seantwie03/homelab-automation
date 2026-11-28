@@ -202,33 +202,29 @@ See the [bootc file system docs](https://bootc.dev/bootc/bootc-filesystem.7.html
 and the
 [Fedora discussion of the links](https://discussion.fedoraproject.org/t/are-opt-and-usr-local-symlinks-on-silverblue-because-it-is-an-ostree-image-and-not-bootc/199320).
 
-Do this before x1carbon18's install. Once a host keeps data under `/var/opt`,
-switching needs a migration.
+x1carbon18 was installed with the link, before this change, so it needs the migration below.
 
-- [ ] Replace the `/opt` link with a directory in the image.
-- [ ] Install 1Password to `/opt/1Password` directly: drop `onepassword.sh`'s
-  move to `/usr/lib/1Password` and its tmpfiles link, and update "1Password"
-  in `immutable/images/README.md`.
-- [ ] Move the checkout to `/var/homelab-automation`: `playbook_path` and
-  the bootstrap command in the `ansible_pull` role and its README,
-  `GUEST_CHECKOUT` in imgman's `playbook.py` with its tests and README, the
-  Filesystem table in `architecture.md`, "Paths" in `immutable/AGENTS.md`, and
-  the runbook.
-- [ ] Change `test image`'s layout checks: `/opt` is a read-only directory, not
-  a link.
-- [ ] `imgman test image --all` and `imgman test playbook x1carbon18` pass.
-- [ ] Once a role that links dotfiles runs in the VM, check for SELinux
-  denials. The checkout's label changes from `usr_t` under `/opt` to `var_t`
-  under `/var`, and dotfiles in the home directory link into it. `ausearch`
-  prints `<no matches>` and exits 1 when there are none:
+- [x] Replace the `/opt` link with a directory in the image: `images/scripts/opt.sh`, the first step of `Containerfile.kde`.
+- [x] Install 1Password to `/opt/1Password` and Google Chrome to `/opt/google` directly: `onepassword.sh` drops its move to `/usr/lib/1Password` and its tmpfiles link, and "1Password" in `immutable/images/README.md` no longer describes them.
+- [x] Move the checkout to `/var/lib/homelab-automation`, the conventional place for a program's state, chosen over `/var/homelab-automation` and `/srv/homelab-automation`: `playbook_path` and the bootstrap command in the `ansible_pull` role and its README, `GUEST_CHECKOUT` in imgman's `playbook.py` with its tests and README, the Filesystem table in `architecture.md`, "Paths" in `immutable/AGENTS.md`, the runbook, and the coding agent's items in the plan.
+- [x] Change `test image`'s layout checks: `/opt` is a read-only directory, not a link.
+- [x] `imgman test image --all` and `imgman test playbook x1carbon18` pass: every check on desktop22, desktop25, and x1carbon18, including "/opt is a read-only directory", and the playbook's second run changed nothing.
+- [x] Upgrade from the link, as x1carbon18 will: the x1carbon18 VM, installed with the link, `bootc switch`ed to a build with `/opt` in the image. It booted with no failed units; `/opt` was read-only and held `1Password` and `google`; `/var/opt` kept a stand-in checkout and the old 1Password link; `op --version` ran, and Chrome rendered a page headless as `sean`; `ausearch` found no AVC denials. Moving the stand-in to `/var/lib` with `mv` kept its `usr_t` label, so the migration clones a fresh checkout instead.
+- [ ] Once a role that links dotfiles runs in the VM, check for SELinux denials. The checkout's label changes from `usr_t` under `/opt` to `var_lib_t` under `/var/lib`, and dotfiles in the home directory link into it. `ausearch` prints `<no matches>` and exits 1 when there are none:
 
   ```sh
   imgman machine ssh x1carbon18 ausearch -m avc -ts boot
   ```
 
-- [ ] Record the outcome. If the layout holds, add a decision to
-  `architecture.md`, and update its Filesystem table and the Q1 answer in the
-  plan. If it fights the base image, record why and keep the link.
+- [ ] Migrate x1carbon18, in this order:
+  1. Push `main` with this change, so `ansible-pull` clones the new `playbook_path`. Until step 3, the timer's runs fail at "wheel group can edit", because the checkout is not at the new path yet.
+  2. Check that the old checkout holds nothing to keep: `git -C /opt/homelab-automation status --short` and `git -C /opt/homelab-automation log origin/main..` print nothing.
+  3. Run the bootstrap command from the runbook's "First boot", with its `/var/lib/homelab-automation` paths. It clones a fresh checkout and rewrites `/etc/ansible-pull.conf`, the unit, and `/etc/gitconfig`'s `safe.directory`.
+  4. `sudo rm -rf /var/opt/homelab-automation`
+  5. Once the build is published, `sudo bootc upgrade` and reboot.
+  6. `sudo rm /var/opt/1Password`, the old image's link, which points at nothing after the upgrade. Not before: the old image's 1Password runs through it.
+  7. `/opt` is a directory holding `1Password` and `google`, `h` shows a successful run, and 1Password and Chrome start.
+- [x] Record the outcome: the layout holds. D9 in `architecture.md`, its Filesystem table, and the Q1 answer in the plan record it.
 
 ## Proposal: align imgman with the testing strategy
 
@@ -250,18 +246,7 @@ its own.
   today. CI's gate becomes `test image --all`, and `test all` is never built.
   Also make `test playbook` check that the host has a playbook before it boots
   or installs anything.
-- [ ] **Drop `test upgrade`, `image promote`, and the local `:current` tag.**
-  A fresh install misses what changes when an existing host upgrades: local
-  `/etc` edits meeting the image's `/etc` changes, groups the image adds, and
-  kernel arguments. But ansible-pull reapplies role-managed `/etc` files after
-  every boot, workstations reboot into a new image only while someone watches,
-  with the previous deployment one GRUB entry away, and Fedora tests bootc's
-  own upgrade path. Revisit this if an upgrade breaks a host, or when
-  odroidh3plus, which may reboot into updates on its own, migrates. Without
-  `test upgrade`, nothing needs `image promote`, `:current`, or the cached
-  current and converged disks: remove them from Phase 7 and `imgman-plan.md`.
-  Keep the `passed/` records, which publishing by hand checks until CI
-  publishes.
+- [ ] **Drop `test upgrade`, `image promote`, and the local `:current` tag.** A fresh install misses what changes when an existing host upgrades: local `/etc` edits meeting the image's `/etc` changes, groups the image adds, and kernel arguments. But ansible-pull reapplies role-managed `/etc` files after every boot, workstations reboot into a new image only while someone watches, with the previous deployment one GRUB entry away, and Fedora tests bootc's own upgrade path. Revisit this if an upgrade breaks a host, or when odroidh3plus, which may reboot into updates on its own, migrates. Without `test upgrade`, nothing needs `image promote`, `:current`, or the cached current and converged disks: remove them from Phase 7 and `imgman-plan.md`. Keep the `passed/` records, which publishing by hand checks until CI publishes. A data point from 2026-11-27: making `/opt` part of the image could not fail `test image`, because a fresh install never has the old link. Only an upgrade by hand, from an x1carbon18 disk installed with the link, showed that `/var/opt` survives, that `/opt` becomes the image's, and that 1Password and Chrome work afterwards.
 - [ ] **One source for capability tests.** Write each capability test as an
   executable script in the role that owns it. `imgman` runs it in the VM
   after the playbook converges, and the role's MONITORING file has

@@ -243,15 +243,19 @@ imgman
 - **Safety Guarantees:**
   - **Never touches running VMs:** If a host's VM is active, its overlay, disks, and runtime files are skipped.
   - **Never deletes the ISO:** `~/.cache/homelab-images/iso/*.iso` is preserved as a permanent asset.
+  - **Never removes what the next build reuses:** the current `localhost/workstation-<flavor>` build, its build cache, and every base image a Containerfile pins stay.
+  - **Never touches other projects' images:** only images imgman built or pulled for a Containerfile's `FROM` line.
 - **Under the hood:**
   1. Inspects `~/.cache/homelab-images/<host>/run/`: checks `qemu.pid` with `os.kill(pid, 0)`. If the process is dead or missing, cleans up orphaned `run/` directories (dead overlays, stale keys/sockets from previous crashes). Actively running VMs are left untouched.
   2. With `--all`, and only when no VM of any host is running, stops and removes the shared `homelab-image-registry` container and deletes its storage in `~/.cache/homelab-images/registry/`. Pruning a single host never touches the registry.
-  3. Removes the host's test registry tags from local Podman storage (`127.0.0.1:5000/<host>/...`), leaving `localhost/workstation-<flavor>` and its `:current` tag untouched.
-  4. If `--disks` is passed: deletes the host's base, current, and converged `.qcow2` disks if the host is **inactive** (skipping any host whose VM is currently running).
+  3. Removes the host's test registry tags from local Podman storage (`127.0.0.1:5000/<host>/...`), leaving `localhost/workstation-<flavor>` untouched.
+  4. If `--disks` is passed: deletes the host's disks, one per flavor (`<host>/workstation-<flavor>.qcow2` and its `.inputs` file), if the host is **inactive** (skipping any host whose VM is currently running). `test upgrade`'s current and converged disks join them only if that command is built; see "Drop `test upgrade`" in `validation.md`.
+  5. With `--all`: removes old builds, the untagged images left behind each time `image build` moves `localhost/workstation-<flavor>` to a new build, with their build cache. Each is about 9 GB. Other projects' untagged images stay, so this cannot be a plain `podman image prune`; how to tell imgman's builds apart, such as a label every build carries, is settled when this is built.
+  6. With `--all`, after step 5: removes base images that no Containerfile pins any more, the local images from a `FROM` line's repository, such as `quay.io/fedora/fedora-kinoite`, whose digest matches no `FROM` line. Each is about 7 GB. It runs after step 5 because Podman refuses to remove a base that old builds still use. With the base pinned by digest, this is what an update day leaves behind: the previous pin's base.
 - **Options:**
   - `HOST`: Target host to prune (default: this machine's short hostname).
-  - `-a, --all`: Prunes across all hosts discovered in cache, and the shared registry when no VM is running.
-  - `-d, --disks`: In addition to default cleanup, removes the base, current, and converged `.qcow2` disks of inactive hosts.
+  - `-a, --all`: Prunes across all hosts discovered in cache, old builds, base images no Containerfile pins, and the shared registry when no VM is running.
+  - `-d, --disks`: In addition to default cleanup, removes the disks of inactive hosts.
 
 ---
 
@@ -609,7 +613,7 @@ Implemented using nested `argparse` subparsers:
 - `--flavor NAME`: Available on `machine init`, `machine run`, and all `test` subcommands to use a flavor other than the host's.
 - `--no-gui`: Available on `machine run` and all `test` subcommands (`playbook`, `image`, `upgrade`, `all`) to disable virtual graphics and run headless (`-display none`).
 - `--rm`: Available on all `test` subcommands to automatically remove the VM instance and its ephemeral overlay upon test completion.
-- `-d, --disks`: Available on `system prune` to remove the base, current, and converged `.qcow2` disks of inactive hosts.
+- `-d, --disks`: Available on `system prune` to remove the disks of inactive hosts.
 
 ---
 

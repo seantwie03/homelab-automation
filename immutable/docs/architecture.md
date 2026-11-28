@@ -48,34 +48,35 @@ GRUB entry away. How long old builds are kept is open.
 **Status:** decided for workstation images, where every VM test checks the
 read-only, writable, and linked paths. Proposed for the server image.
 
-| Path         | Owned by     | Behavior                                                           |
-|--------------|--------------|--------------------------------------------------------------------|
-| `/usr`       | Image        | Read-only on a running host.                                       |
-| `/etc`       | Runtime      | Writable. Local changes carry across image updates through a       |
-|              |              | three-way merge.                                                   |
-| `/var`       | Runtime      | Persistent and writable. Holds `/var/home`, Flatpaks, and          |
-|              |              | container storage. bootc copies the image's `/var` only at         |
-|              |              | install, so image builds leave it empty.                           |
-| `/`          | Image        | Read-only. The image adds no top-level directories.                |
-| `/srv`       | Runtime      | Links to `/var/srv` in every base image. Holds mounted and shared  |
-|              |              | storage: `/srv/tier1` and `/srv/tier2` (NFS mounts on clients,     |
-|              |              | local data on odroidh3plus), `/srv/games` (a local games disk),    |
-|              |              | and `/srv/s` (source code). Runtime roles create these             |
-|              |              | directories.                                                       |
-| `/opt`       | Runtime on   | Kinoite links it to `/var/opt`. fedora-bootc ships it as a         |
-|              | workstations | read-only directory.                                               |
-| Repository   | Runtime      | `/opt/homelab-automation` on workstations. The server's location   |
-| checkout     |              | is open.                                                           |
-| Source code  | Runtime      | Git clones in `/srv/s` on each workstation: a btrfs subvolume that |
-|              |              | `sean` and the coding agent both write, through the `sourceshare`  |
-|              |              | group. Pushed and pulled through GitHub. No source code is on NFS. |
-| `/usr/local` | Runtime      | Links to `/var/usrlocal` in every image. Kinoite ships the link,   |
-|              |              | and the server image adds it in place of fedora-bootc's read-only  |
-|              |              | directory. Holds the scripts runtime roles install for systemd,    |
-|              |              | root, and `sudo`, in `/usr/local/bin`.                             |
-| System disk  | Kickstart    | The EFI partition and `/boot` are unencrypted. On an encrypted     |
-|              |              | host, a LUKS2 container holds the btrfs volume with `root`, `var`, |
-|              |              | and `home` (D8).                                                   |
+| Path         | Owned by  | Behavior                                                           |
+|--------------|-----------|--------------------------------------------------------------------|
+| `/usr`       | Image     | Read-only on a running host.                                       |
+| `/etc`       | Runtime   | Writable. Local changes carry across image updates through a       |
+|              |           | three-way merge.                                                   |
+| `/var`       | Runtime   | Persistent and writable. Holds `/var/home`, Flatpaks, and          |
+|              |           | container storage. bootc copies the image's `/var` only at         |
+|              |           | install, so image builds leave it empty.                           |
+| `/`          | Image     | Read-only. The image adds no top-level directories.                |
+| `/srv`       | Runtime   | Links to `/var/srv` in every base image. Holds mounted and shared  |
+|              |           | storage: `/srv/tier1` and `/srv/tier2` (NFS mounts on clients,     |
+|              |           | local data on odroidh3plus), `/srv/games` (a local games disk),    |
+|              |           | and `/srv/s` (source code). Runtime roles create these             |
+|              |           | directories.                                                       |
+| `/opt`       | Image     | Read-only on a running host, like `/usr`. fedora-bootc ships it as |
+|              |           | a directory, and images replace Kinoite's link to `/var/opt` with  |
+|              |           | one (D9).                                                          |
+| Repository   | Runtime   | `/var/lib/homelab-automation` on every host.                       |
+| checkout     |           |                                                                    |
+| Source code  | Runtime   | Git clones in `/srv/s` on each workstation: a btrfs subvolume that |
+|              |           | `sean` and the coding agent both write, through the `sourceshare`  |
+|              |           | group. Pushed and pulled through GitHub. No source code is on NFS. |
+| `/usr/local` | Runtime   | Links to `/var/usrlocal` in every image. Kinoite ships the link,   |
+|              |           | and the server image adds it in place of fedora-bootc's read-only  |
+|              |           | directory. Holds the scripts runtime roles install for systemd,    |
+|              |           | root, and `sudo`, in `/usr/local/bin`.                             |
+| System disk  | Kickstart | The EFI partition and `/boot` are unencrypted. On an encrypted     |
+|              |           | host, a LUKS2 container holds the btrfs volume with `root`, `var`, |
+|              |           | and `home` (D8).                                                   |
 
 ## Testing Strategy
 
@@ -321,3 +322,20 @@ reboots matter.
 - Neither unlock method stops an attacker who tampers with the boot and waits
   for the owner to type the PIN: Fedora's image-based systems do not sign the
   initramfs.
+
+### D9. `/opt` in the image
+
+**Status:** decided.
+
+Every image ships `/opt` as a directory, read-only on a running host, as fedora-bootc does. Kinoite links `/opt` to `/var/opt`, so images built on it replace the link with a directory (`images/scripts/opt.sh`).
+
+**Why:** bootc copies an image's `/var` only at install. Under Kinoite's link, a package that installs to `/opt` lands in `/var/opt` and never updates on an installed host. In the image, `/opt` updates with it, so packages such as 1Password and Google Chrome install unchanged, and every image has the same layout.
+
+**Alternatives rejected:**
+
+- Kinoite's link, with each package that installs to `/opt` moved to `/usr/lib` and linked back by `systemd-tmpfiles`: a workaround in every script that installs such a package.
+
+**Consequences:**
+
+- Runtime roles cannot write to `/opt`. The repository checkout lives at `/var/lib/homelab-automation`, writable on every image, and other runtime data goes under `/srv` or `/var`.
+- The checkout's SELinux label is the one for `/var/lib`, not `/opt`'s, and dotfiles in home directories link into it.
