@@ -69,6 +69,10 @@ Runtime roles also work on a standard, package-based Fedora install when that is
 
 A role creates the directories it needs inside a user's home with mode `0700`, owned by that user. Fedora creates home directories `0700`, which the `core` role keeps; `0700` inside keeps a home's contents private even if the home directory is ever opened, for example to other users or the coding agent. Two roles that create the same directory must give it the same mode, or each run changes it back and forth.
 
+## Shell completions
+
+The root completion rules apply, with one exception: a tool that mise manages gets a one-line loader in `/usr/local/share/bash-completion/completions/<command>`, such as `source <(npm completion 2>/dev/null)`, instead of a file generated once per version. Its version depends on the current directory, and the loader runs whichever version is active there.
+
 ## Image builds
 
 Follow "Changing an image" in `immutable/images/README.md`. Its signing-key

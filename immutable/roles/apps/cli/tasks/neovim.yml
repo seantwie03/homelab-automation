@@ -1,7 +1,7 @@
 ---
-# neovim, ripgrep, fd, and tree-sitter are release builds in /usr/local; the
-# image provides wl-clipboard, ImageMagick, and inotify-tools, whose
-# inotifywait Neovim's LSP client uses to watch files.
+# neovim and tree-sitter are release builds in /usr/local; the image provides
+# ripgrep, fd, wl-clipboard, ImageMagick, and inotify-tools, whose inotifywait
+# Neovim's LSP client uses to watch files.
 - name: symlink nvim dotfiles directory
   ansible.builtin.file:
     src: "{{ dotfiles_path }}/nvim"

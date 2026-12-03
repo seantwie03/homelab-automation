@@ -4,3 +4,49 @@
     name: pinned_install
   vars:
     pinned_install_tools: "{{ mise_pinned_tools }}"
+
+- name: mise's system configuration directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+  loop:
+    - /etc/mise
+    - /etc/mise/conf.d
+
+- name: mise's settings apply to every user
+  ansible.builtin.copy:
+    src: config.toml
+    dest: /etc/mise/config.toml
+    owner: root
+    group: root
+    mode: 0644
+
+- name: mise's shims are on login shells' path
+  ansible.builtin.copy:
+    src: mise.sh
+    dest: /etc/profile.d/mise.sh
+    owner: root
+    group: root
+    mode: 0644
+
+# systemd reads this directory for each user's session and expands $HOME.
+# Not /etc/environment.d: PAM reads that one too, with no expansion, which left
+# every login, su, and sudo session with a literal $HOME/...:$PATH.
+- name: environment.d directory exists
+  ansible.builtin.file:
+    path: /usr/local/lib/environment.d
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+- name: mise's shims are on the desktop session's path
+  ansible.builtin.copy:
+    src: 60-mise.conf
+    dest: /usr/local/lib/environment.d/60-mise.conf
+    owner: root
+    group: root
+    mode: 0644

@@ -1,183 +1,29 @@
 ---
-- name: user directories exist
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    mode: 0700
-    owner: "{{ user }}"
-    group: "{{ user }}"
-  loop:
-    - /home/{{ user }}/.local
-    - /home/{{ user }}/.local/bin
-    - /home/{{ user }}/.local/share
-    - /home/{{ user }}/.local/share/bash-completion
-    - /home/{{ user }}/.local/share/bash-completion/completions
-    - /home/{{ user }}/.local/share/bash-completion/generated
-    - /home/{{ user }}/.config
-    - /home/{{ user }}/.config/environment.d
-    - /home/{{ user }}/.bun
-    - /home/{{ user }}/.bun/bin
-
-- name: installed fnm version is registered
-  ansible.builtin.command:
-    cmd: /home/{{ user }}/.local/bin/fnm --version
-  register: fnm_installed
-  changed_when: false
-  failed_when: false
-
-- name: fnm {{ fnm_version }} is installed
-  when: ("fnm " ~ fnm_version) not in fnm_installed.stdout | default('')
-  block:
-    - name: fnm {{ fnm_version }} archive is downloaded
-      ansible.builtin.get_url:
-        url: https://github.com/Schniz/fnm/releases/download/v{{ fnm_version }}/fnm-linux.zip
-        dest: /var/tmp/fnm-{{ fnm_version }}-linux.zip
-        checksum: "{{ fnm_checksum }}"
-        mode: 0644
-
-    - name: fnm is unpacked into /home/{{ user }}/.local/bin
-      ansible.builtin.unarchive:
-        src: /var/tmp/fnm-{{ fnm_version }}-linux.zip
-        dest: /home/{{ user }}/.local/bin
-        remote_src: true
-        mode: 0755
-        owner: "{{ user }}"
-        group: "{{ user }}"
-
-- name: node.js versions and the default are registered
-  ansible.builtin.command:
-    cmd: /home/{{ user }}/.local/bin/fnm list
-  become: true
-  become_user: "{{ user }}"
-  environment:
-    HOME: /home/{{ user }}
-  register: fnm_list
-  changed_when: false
-
-- name: node.js {{ nodejs_version }} is installed
-  ansible.builtin.command:
-    cmd: /home/{{ user }}/.local/bin/fnm install {{ nodejs_version }}
-  become: true
-  become_user: "{{ user }}"
-  environment:
-    HOME: /home/{{ user }}
-  when: ("v" ~ nodejs_version) not in fnm_list.stdout
-  changed_when: true
-
-- name: node.js {{ nodejs_version }} is the default
-  ansible.builtin.command:
-    cmd: /home/{{ user }}/.local/bin/fnm default {{ nodejs_version }}
-  become: true
-  become_user: "{{ user }}"
-  environment:
-    HOME: /home/{{ user }}
-  when: >-
-    fnm_list.stdout_lines
-    | select('search', 'v' ~ nodejs_version ~ ' .*default')
-    | list | length == 0
-  changed_when: true
-
-# corepack, which Node.js 24 bundles, puts a pnpm shim beside node.
-- name: pnpm is enabled through corepack
-  ansible.builtin.command:
-    cmd: >-
-      /home/{{ user }}/.local/bin/fnm exec --using={{ nodejs_version }}
-      corepack enable pnpm
-    creates: /home/{{ user }}/.local/share/fnm/node-versions/v{{ nodejs_version }}/installation/bin/pnpm
-  become: true
-  become_user: "{{ user }}"
-  environment:
-    HOME: /home/{{ user }}
-
-- name: node.js's default version is on the session path
-  ansible.builtin.copy:
-    dest: /home/{{ user }}/.config/environment.d/60-fnm.conf
-    content: |
-      PATH=${HOME}/.local/share/fnm/aliases/default/bin:${PATH}
+- name: node.js, bun, and pnpm versions are pinned for every user
+  ansible.builtin.template:
+    src: nodejs.toml.j2
+    dest: /etc/mise/conf.d/nodejs.toml
+    owner: root
+    group: root
     mode: 0644
-    owner: "{{ user }}"
-    group: "{{ user }}"
 
-- name: installed bun version is registered
-  ansible.builtin.command:
-    cmd: /home/{{ user }}/.bun/bun-linux-x64/bun --version
-  register: bun_installed
-  changed_when: false
-  failed_when: false
-
-- name: bun {{ bun_version }} is installed
-  when: bun_installed.stdout | default('') != bun_version
-  block:
-    - name: bun {{ bun_version }} archive is downloaded
-      ansible.builtin.get_url:
-        url: https://github.com/oven-sh/bun/releases/download/bun-v{{ bun_version }}/bun-linux-x64.zip
-        dest: /var/tmp/bun-{{ bun_version }}-linux-x64.zip
-        checksum: "{{ bun_checksum }}"
-        mode: 0644
-
-    - name: bun is unpacked into /home/{{ user }}/.bun/bun-linux-x64
-      ansible.builtin.unarchive:
-        src: /var/tmp/bun-{{ bun_version }}-linux-x64.zip
-        dest: /home/{{ user }}/.bun
-        remote_src: true
-        owner: "{{ user }}"
-        group: "{{ user }}"
-
-- name: bun is linked into /home/{{ user }}/.bun/bin
-  ansible.builtin.file:
-    src: /home/{{ user }}/.bun/bun-linux-x64/bun
-    dest: /home/{{ user }}/.bun/bin/bun
-    state: link
-    owner: "{{ user }}"
-    group: "{{ user }}"
-
-- name: bun is on the session path
+# A loader rather than a file generated once per version, because the version
+# depends on the directory. pinned_install, through the mise role, creates the
+# completions directory.
+- name: node.js, bun, and pnpm bash completions load from the active version
   ansible.builtin.copy:
-    dest: /home/{{ user }}/.config/environment.d/60-bun.conf
-    content: |
-      PATH=${HOME}/.bun/bin:${PATH}
+    content: "source <({{ item.generator }} 2>/dev/null)\n"
+    dest: /usr/local/share/bash-completion/completions/{{ item.command }}
+    owner: root
+    group: root
     mode: 0644
-    owner: "{{ user }}"
-    group: "{{ user }}"
-
-- name: pnpm's version is registered
-  ansible.builtin.command:
-    cmd: /home/{{ user }}/.local/bin/fnm exec --using={{ nodejs_version }} pnpm --version
-    chdir: /home/{{ user }}
-  become: true
-  become_user: "{{ user }}"
-  environment:
-    HOME: /home/{{ user }}
-    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-  register: pnpm_reported
-  changed_when: false
-
-# Each completion is generated once per tool version, into a file named for
-# that version, and the completions directory links to the current one.
-- name: nodejs bash completions are generated for their versions
-  ansible.builtin.shell:
-    cmd: >-
-      {{ item.cmd }} > /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
-      && mv /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
-      /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
-    chdir: /home/{{ user }}
-    creates: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
-  loop: "{{ nodejs_completions }}"
+  loop: "{{ nodejs_completion_loaders }}"
   loop_control:
-    label: "{{ item.command }} {{ item.version }}"
-  become: true
-  become_user: "{{ user }}"
-  environment:
-    HOME: /home/{{ user }}
-    COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    label: "{{ item.command }}"
 
-- name: nodejs bash completions link to their current versions
-  ansible.builtin.file:
-    src: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
-    dest: /home/{{ user }}/.local/share/bash-completion/completions/{{ item.command }}
-    state: link
-    owner: "{{ user }}"
-    group: "{{ user }}"
-  loop: "{{ nodejs_completions }}"
-  loop_control:
-    label: "{{ item.command }} {{ item.version }}"
+- name: node.js, bun, and pnpm are installed for {{ user }}
+  ansible.builtin.include_role:
+    name: mise
+    tasks_from: install
+  vars:
+    mise_user: "{{ user }}"

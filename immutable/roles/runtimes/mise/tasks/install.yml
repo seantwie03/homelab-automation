@@ -1,0 +1,29 @@
+---
+# The install entry point: installs, for mise_user, every tool the
+# configuration under /etc/mise pins. Include it with tasks_from: install.
+#
+# It runs as that user, from the user's home directory, because mise also
+# reads the configuration of the current directory.
+- name: tools mise is missing for {{ mise_user }} are registered
+  ansible.builtin.command:
+    cmd: /usr/local/bin/mise install --dry-run-code
+    chdir: /home/{{ mise_user }}
+  become: true
+  become_user: "{{ mise_user }}"
+  environment:
+    HOME: /home/{{ mise_user }}
+  register: mise_missing
+  changed_when: false
+  # 0: nothing is missing. 1: something is.
+  failed_when: mise_missing.rc not in [0, 1]
+
+- name: mise's tools are installed for {{ mise_user }}
+  ansible.builtin.command:
+    cmd: /usr/local/bin/mise install
+    chdir: /home/{{ mise_user }}
+  become: true
+  become_user: "{{ mise_user }}"
+  environment:
+    HOME: /home/{{ mise_user }}
+  when: mise_missing.rc == 1
+  changed_when: true

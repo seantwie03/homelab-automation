@@ -1,0 +1,23 @@
+---
+argument_specs:
+  main:
+    short_description: Installs mise into /usr/local and configures it for every user.
+    description:
+      - >-
+        Installs mise through pinned_install, writes its settings to
+        /etc/mise/config.toml, and puts each user's shims on PATH, in login
+        shells and in the desktop session. Runtime roles pin their tools in
+        /etc/mise/conf.d/.
+    options: {}
+  install:
+    short_description: Installs the tools mise's configuration pins, for one user.
+    description:
+      - >-
+        Include with tasks_from: install. Runs mise install as mise_user, from
+        that user's home directory, and reports a change only when a tool was
+        missing.
+    options:
+      mise_user:
+        description: The user to install the tools for.
+        type: str
+        required: true

@@ -1,8 +1,30 @@
 # mise
 
-Installs mise, the version manager for development tools whose version can differ from project to project, into `/usr/local` for every user. The `pinned_install` role installs it from `mise_pinned_tools` in `vars/main.yml`: the static `musl` build from mise's GitHub release, with its bash completion, which `mise completion bash` generates once per version. The completion calls back into `mise` and needs no other tool.
+Installs mise, the version manager for development tools whose version can differ from project to project, into `/usr/local` for every user, and configures it for all of them. Runtime roles, such as `nodejs`, depend on this role, pin their tools' versions in `/etc/mise/conf.d/<role>.toml`, and install them with the `install` entry point.
 
-The role installs only mise. It configures nothing, so mise manages no tools until a configuration names some.
+## Installing mise
+
+The `pinned_install` role installs mise from `mise_pinned_tools` in `vars/main.yml`: the static `musl` build from mise's GitHub release, with its bash completion, which `mise completion bash` generates once per version. The completion calls back into `mise` and needs no other tool.
+
+## Configuration for every user
+
+- `/etc/mise/config.toml` turns off automatic installs, so a project's version files never make mise download what they name; a user runs `mise install` in the project instead. It also lets `.nvmrc` and `.node-version` select Node.js versions.
+- `/etc/profile.d/mise.sh` puts `~/.local/share/mise/shims` on login shells' `PATH`, and `/usr/local/lib/environment.d/60-mise.conf` puts it on the desktop session's, for programs started outside a shell, such as editors' language servers. The file is not in `/etc/environment.d`: PAM reads that directory too, without expanding variables, so `$HOME` and `$PATH` there would leave every login, `su`, and `sudo` session with a broken `PATH`. A shim runs the version the current directory selects, so it also serves scripts and non-interactive commands.
+
+Each user's tools install into that user's home directory, `~/.local/share/mise`.
+
+## The install entry point
+
+```yaml
+- name: node.js, bun, and pnpm are installed for {{ user }}
+  ansible.builtin.include_role:
+    name: mise
+    tasks_from: install
+  vars:
+    mise_user: "{{ user }}"
+```
+
+It runs `mise install` as `mise_user`, from that user's home directory, since mise also reads the configuration of the current directory, and installs every tool the configuration under `/etc/mise` pins. `mise install --dry-run-code` decides first, so the task reports a change only when a tool was missing. `meta/argument_specs.yml` describes both entry points.
 
 ## Updating
 
@@ -22,4 +44,4 @@ Do not run `mise self-update`. mise belongs to root, so other users cannot, and 
 
 ## Standard Fedora
 
-Works unchanged: it writes only under `/usr/local`.
+Works unchanged: it writes only under `/etc` and `/usr/local`.
