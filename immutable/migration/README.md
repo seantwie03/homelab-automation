@@ -385,7 +385,7 @@ passes for desktop22 and desktop25; `vm_test.py`, `vm_test_tests.py`, and
 
 ### Phase 4: Runtime roles for x1carbon18
 
-**Depends on:** Phase 3, Q7.
+**Depends on:** Phase 3.
 
 **Done when:** `immutable/x1carbon18.yml` has the roles of the root `x1carbon18.yml`, converges in a VM installed with x1carbon18's kickstart, a second run reports no changes, every role under [x1carbon18](#x1carbon18) is checked off with its README and MONITORING current, the checks below pass on the hardware, and x1carbon18 has been in regular use for a soak period (length to be decided) without falling back.
 
@@ -687,29 +687,40 @@ Rejected: a container per project, as in Canonical's Workshop, which also requir
   - After the agent has written to `/var/lib/homelab-automation`, the playbook still converges as the `ansible_pull` unit runs it.
   - As `smn-dev-bot3246`, reading `/home/sean` and running `sudo` fail. Once Phase 4 ports `network_storage`, writing `/srv/tier1` fails too.
 
+### Phase 19: Testing roles on standard Fedora
+
+**Depends on:** nothing, so it can run alongside any phase. Its value grows as Phase 4 and later phases port roles.
+
+**Done when:** a command installs a standard, package-based Fedora VM from a kickstart, runs a host's playbook in it from the working tree twice, as `imgman test playbook` does, and the second run changes nothing; every role that supports standard Fedora converges there; and every role that does not says so in its README, as "Standard Fedora" in `immutable/AGENTS.md` asks.
+
+Roles support standard Fedora only by reading so far: `imgman` installs bootc images and nothing else, so nothing tests a role on a package-based install. The `/home` and `/var/home` prune paths in the `cli` role's `updatedb` wrapper are the first case where the two differ.
+
+- [ ] Decide between extending `imgman` and a separate tool. `imgman` already installs a VM from the Fedora netinst ISO with a kickstart, boots it with Secure Boot in QEMU, syncs the working tree over SSH, and runs the playbook twice; a standard Fedora install differs mainly in the kickstart, with `%packages` in place of `ostreecontainer`. A flavor in `hosts.toml` that names a kickstart instead of an image may be enough. Record the decision in `docs/architecture.md`.
+- [ ] A kickstart for a standard Fedora KDE Plasma install with the same user, UID 1000, as the bootc kickstarts, and home directories under a real `/home`.
+- [ ] The packages that the roles' READMEs list as image requirements. Runtime roles never install them, so the kickstart's `%packages` installs them, or a first run without them checks that every README names what its role needs.
+- [ ] Run each bootc host's playbook, starting with `immutable/x1carbon18.yml`. Fix differences that are convenient to support, as with `/home` and `/var/home`, and document the rest in each role's README.
+
 ## Role checklist
 
-Each entry records what moves to the image and what stays in the runtime role.
-The entries come from the original plan's audit; confirm each one while
-refactoring the role.
+Each entry records what moves to the image and what stays in the runtime role. The entries come from the original plan's audit; confirm each one while refactoring the role. Entries that send software "to the image" predate the runtime-first rule in "Image or runtime" in `immutable/AGENTS.md` (2026-11-28): software that can run from `/usr/local`, a Flatpak, or a home directory installs at runtime instead, so check each such entry against that rule when porting its role.
 
 ### x1carbon18
 
 The roles of the root `x1carbon18.yml`, including roles pulled in as dependencies. desktop22 and desktop25 run all of them too.
 
-- [ ] `core`: base packages to the image; limits, sysctl, and group membership stay. Checked 2026-11-26: the image has every package the root role installs, and the root role manages no limits, sysctl, or groups, so the overlay `core` may already be complete. Confirm, then check it off.
-- [ ] `ansible_pull`: `ansible-core`, `git`, and collections to the image; units, logrotate, and `h` stay; drop pip upgrades, `dnf-makecache` ordering, and Snapper hooks. Move `h` from `immutable/images/bin/` back into the role, installed as `/usr/local/bin/h` with its completion in `/etc/bash_completion.d/`, then remove `bin/` and its `COPY` lines from the image. `/usr/local/bin` comes before `/usr/bin` on `PATH`, so the role's `h` takes over before the image change lands. Template `h`, its completion, and `ansible-pull.service` from the role's variables, as the root role does, and drop `/etc/ansible-pull.conf`; the unit sets `ANSIBLE_CONFIG` itself until the move to the root. Update the role's README and MONITORING, and the `h` entry under "Contents" in `immutable/images/README.md`, which describe the file.
-- [ ] `dnf`: drop; OS updates come from images (Q6).
-- [ ] `rpm_fusion`: drop. Images use no RPM Fusion (Q14): Flatpak apps bring
-  their own codecs, and Steam comes from Flathub.
+- [x] `core`: base packages to the image; limits, sysctl, and group membership stay. Checked 2026-11-26: the image has every package the root role installs, and the root role manages no limits, sysctl, or groups. Confirmed 2026-11-28: the overlay `core` keeps only the `is_graphical_system` fact. Of the root role's packages, the image lacks only `p7zip`, replaced by `7zip`, and `python3-dnf` and `dnf-plugins-core`, which only the `dnf` module needs. Its microcode handler rebuilt the initramfs, which the image builds.
+- [x] `ansible_pull`: `ansible-core`, `git`, and collections to the image; units, logrotate, and `h` stay; drop pip upgrades, `dnf-makecache` ordering, and Snapper hooks. Move `h` from `immutable/images/bin/` back into the role, installed as `/usr/local/bin/h` with its completion in `/etc/bash_completion.d/`, then remove `bin/` and its `COPY` lines from the image. `/usr/local/bin` comes before `/usr/bin` on `PATH`, so the role's `h` takes over before the image change lands. Template `h`, its completion, and `ansible-pull.service` from the role's variables, as the root role does, and drop `/etc/ansible-pull.conf`; the unit sets `ANSIBLE_CONFIG` itself until the move to the root. Update the role's README and MONITORING, and the `h` entry under "Contents" in `immutable/images/README.md`, which describe the file. Done 2026-11-28: the role templates `h` into `/usr/local/bin/h` and its completion into `/etc/bash_completion.d/`, `ansible-pull.service` sets `ANSIBLE_CONFIG` and names the checkout and playbook itself, `/etc/ansible-pull.conf` is removed, and the image no longer ships `bin/`. The role also depends on `nextdns` again, whose `dns-online.service` the unit waits for.
+- [x] `dnf`: drop; OS updates come from images (Q6). Done 2026-11-28: `immutable/x1carbon18.yml` leaves it out.
+- [x] `rpm_fusion`: drop. Images use no RPM Fusion (Q14): Flatpak apps bring their own codecs, and Steam comes from Flathub. Done 2026-11-28: `immutable/x1carbon18.yml` leaves it out.
 - [ ] `btrfs`: `btrbk` to the image; configuration and timers stay. `/` is read-only, so snapshots move under a mount of the btrfs top level in `/var/mnt`. Snapshot the `home` subvolume; nested subvolumes for `~/.cache` and `~/.local/share/containers` keep those directories out of snapshots (the kickstart creates them at install). desktop22 already has both. Neither `btrbk` nor `btrfsmaintenance` is in the image yet.
-- [ ] `nextdns`: packages to the image; resolver configuration stays. The image already ships `systemd-resolved`, and the role writes only under `/etc` and `/usr/local/bin`, so porting it needs no image change. Copy the root role as of 2026-11-26, which added the per-link DNS-over-TLS drop-in.
+- [x] `nextdns`: packages to the image; resolver configuration stays. The image already ships `systemd-resolved`, and the role writes only under `/etc` and `/usr/local/bin`, so porting it needs no image change. Copy the root role as of 2026-11-26, which added the per-link DNS-over-TLS drop-in. Done 2026-11-28: copied unchanged. In the VM, DNS goes to NextDNS over TLS, and short names under `odh3p.3246.win` resolve.
 - [x] `tailscale`: package to the image; enablement, sysctl, and routes stay.
   Fedora packages it, so the image installs it with `scripts/base.sh`. Its
   state and cache directories under `/var` move to `tmpfiles.d`, which
   `bootc container lint` requires.
-- [ ] `network_storage`: `nfs-utils` to the image; automounts and groups stay. Drop the `/source` mount: source code lives in git clones in `/srv/s` (Q19). `/srv` links to `/var/srv`, so fstab entries name the real mount point, such as `/var/srv/tier1`: on Fedora Atomic, an fstab mount point under the `/mnt` link failed where its `/var/mnt` path worked ([Team Silverblue issue 46](https://pagure.io/teamsilverblue/issue/46)). Everything else, people and scripts included, uses `/srv`. Confirm the mounts in the VM. The image already has `nfs-utils` and `cifs-utils`. On desktop25, `/srv/tier1` and `/srv/tier2` are mode `0775`, readable by every local user, the coding agent included, and the role creates its mount points with `0775`, where section 7 assumed `0770`. Decide while porting, and check the shares' top directories on odroidh3plus too.
-- [ ] `docker`, `podman`: packages to the image; enablement and groups stay.
+- [ ] `network_storage`: `nfs-utils` to the image; automounts and groups stay. Drop the `/source` mount: source code lives in git clones in `/srv/s` (Q19). `/srv` links to `/var/srv`, so fstab entries name the real mount point, such as `/var/srv/tier1`: on Fedora Atomic, an fstab mount point under the `/mnt` link failed where its `/var/mnt` path worked ([Team Silverblue issue 46](https://pagure.io/teamsilverblue/issue/46)). Everything else, people and scripts included, uses `/srv`. Confirm the mounts in the VM. The image already has `nfs-utils` and `cifs-utils`. On desktop25, `/srv/tier1` and `/srv/tier2` are mode `0775`, readable by every local user, the coding agent included, and the role creates its mount points with `0775`, where section 7 assumed `0770`. Decide while porting, and check the shares' top directories on odroidh3plus too. On hold since 2026-11-28.
+- [x] `podman`: package to the image; enablement and groups stay. Done 2026-11-28: the base image ships Podman, and the role only enables `podman-auto-update.timer`.
+- [ ] `docker`: packages to the image; enablement and groups stay. Only odroidh3plus needs it, as a dependency of `karakeep`.
 - [ ] `libvirt`: packages to the image, including QEMU, OVMF, the SPICE
   support that `imgman` needs, and `python3-libvirt` for
   `start-latest-snapshot`; enablement, groups, and `/var/lib/libvirt`
@@ -718,10 +729,12 @@ The roles of the root `x1carbon18.yml`, including roles pulled in as dependencie
   keeps `/var/lib/libvirt` in its own subvolume only to exclude it from root
   rollbacks, which bootc hosts no longer do, so the kickstarts add no
   subvolume for it.
-- [ ] `flatpak`: remotes and apps stay; they live in `/var`.
-- [ ] `nodejs`, `python`, `dotnet`, `rust`: user space, through each language's own version manager (Q8), for `sean` and the coding agent (Phase 18). The image keeps only `python3`, which Ansible needs.
-- [ ] `cli`: rewrite for pinned installs into `/usr/local`, shared by every user (D4); drop package tasks.
-- [ ] `ai`: user-space installs stay, for `sean` and the coding agent (Phase 18); drop global `npm` installs.
+- [x] `flatpak`: remotes and apps stay; they live in `/var`. Done 2026-11-28: the base image ships Flatpak with only Fedora's remote, and the role adds Flathub and Flatseal with the `flatpak` command, since the image has no `community.general`.
+- [x] `nodejs`, `python`, `dotnet`, `rust`: user space, through each language's own version manager (Q8), for `sean` and the coding agent (Phase 18). The image keeps only `python3`, which Ansible needs. Done for `sean` on 2026-11-28; the coding agent's installs follow in Phase 18. `fnm` installs Node.js 24 with `pnpm` through corepack, and `bun` comes from its release; `uv` installs `ruff`, `ty`, and `pyrefly` as tools; `rustup` installs the stable toolchain; and the .NET SDK unpacks into `~/.dotnet`. Every download is pinned and checksummed, and each runtime adds itself to the graphical session's `PATH` through `~/.config/environment.d`. `dotnet` was missing from this list's dependency audit: the `cli` role depends on it for Mason's Roslyn language server.
+- [ ] `nodejs`, `python`, `dotnet`, `rust`: move to mise (Q8, decided 2026-12-01). Prototype in the VM first: `pinned_install` installs mise; versions are pinned in its system config, or in a fragment per runtime role if mise reads a `conf.d` directory, so the roles can stay dependencies of other roles; automatic installs are off, so a cloned repository cannot make mise download what it names; mise's shims are on the session `PATH` for Mason and editors started from KDE; and completions are generated per user. Each runtime role is included once per user, with `allow_duplicates` where it is a dependency. Started 2026-12-01: the `mise` role installs mise 2026.12.0 through `pinned_install`, with its bash completion, and configures nothing yet.
+- [x] `cli`: rewrite for pinned installs into `/usr/local`, shared by every user (D4); drop package tasks. Done 2026-11-28 (Q7): ten release builds through `tasks/release_tool.yml`, since moved into the `pinned_install` role (2026-11-29), `pyroclear` through `cargo`, and the bash dotfiles linked over a new home directory's defaults. The image adds `gcc`, `inotify-tools`, and `plocate` in `scripts/base.sh`; `abduco` and `xsel` are dropped. Changed 2026-12-01: `fd`, `bat`, `ripgrep`, and `fzf` come from the image instead, since any recent Fedora version of them will do (Q7), and pyroclear is a pinned release from a fork.
+- [x] `pyroclear`: a pinned release from a fork. Upstream publishes no binaries, and the effects of its PR 16 (`wave`, `vortex`, `explosion`, and `random`) will not be merged upstream, by its author's choice. The fork fast-forwards to PR 16 and adds a release workflow that builds a static musl binary; the `cli` role then installs it with `pinned_install` instead of `cargo install`. Done 2026-12-01: `seantwie03/pyroclear` v1.3.0, which keeps every config key and flag kitty-demo uses; the `cli` role no longer depends on `rust`.
+- [ ] `ai`: user-space installs stay, for `sean` and the coding agent (Phase 18); drop global `npm` installs. On hold since 2026-11-28.
 - [ ] `fonts`: system fonts to the image; user fonts stay.
 - [x] `onepassword`: RPMs and signing key to the image (`scripts/onepassword.sh`); the runtime role keeps only the app's autostart. The script installs to `/opt/1Password`, part of the image since D9, creates the three groups with fixed system IDs and declares them in `sysusers.d`, and fills the polkit policy's owners with UID 1000; see "1Password" in `images/README.md`. Checked in the VM: the setgid helpers resolve to their groups, `op` runs, and the installed polkit policy names UID 1000 as its owner. No 1Password account signs in to a VM, so the signed-in checks run on the hardware, in the runbook's "Check": unlock with the system password, `op` app integration, and fill in Chrome.
 - [ ] `devops`: Vagrant packages to the image; Terraform and the AWS CLI move to
@@ -780,12 +793,6 @@ Each of these describes the traditional setup. Write its replacement under
 | Q5  | Publishing (D5): retention. The tags are decided: `:stable`, which every     | Phase 7  |
 |     | host tracks and CI moves to a build once it passes its VM tests, plus a      |          |
 |     | date-and-commit tag per build.                                               |          |
-| Q7  | The `cli` role installs your everyday tools with `dnf`, which runtime roles  | Phase 4  |
-|     | cannot do. Which go into the image, and which become pinned downloads in     |          |
-|     | `/usr/local` (D4)? The recommendation: stable distro tools (`git`, `tree`,   |          |
-|     | `bind-utils`, `fzf`, `bat`, `abduco`) into the image; fast-moving tools with |          |
-|     | release builds (Neovim, `gh`, `yazi`, `asciinema`) into `/usr/local`. The    |          |
-|     | login shell is bash, which the image already ships.                          |          |
 | Q12 | odroidh3plus cutover: downtime for NFS clients, keeping `/srv` on its own    | Phases 9 |
 |     | volume, and moving its services. `/opt` is read-only on bootc hosts (Q1):    | and 15   |
 |     | where does karakeep's compose project, now in `/opt/karakeep`, live? When    |          |
@@ -832,10 +839,17 @@ Each of these describes the traditional setup. Write its replacement under
 |     | next reboot you do; nothing reboots them on their own. bootc's stock update timer, which   |
 |     | reboots to apply, is not used as shipped. The server's policy is part of Q12. Recorded in  |
 |     | Phase 3.                                                                                   |
-| Q8  | Language runtimes (`nodejs`, `python`, `dotnet`, `rust`) live in user space, each through  |
-|     | its own version manager, so per-project versions and updates need no image build. Each     |
-|     | user that needs them, `sean` and the coding agent, gets its own install. The image keeps   |
-|     | only `python3`, which Ansible needs.                                                       |
+| Q7  | Everyday tools follow D4: a tool whose version matters becomes a pinned download in        |
+|     | `/usr/local`, installed by the `cli` role. Tools with no release build, such as `dig`      |
+|     | (`bind-utils`) and `tree`, and tools fine at whatever version Fedora packages, such as     |
+|     | 7-Zip, go into the image, where each image build keeps them current; changed 2026-12-01    |
+|     | from release builds only, to save version bumps. The login shell is bash, which the image  |
+|     | already ships.                                                                             |
+| Q8  | Language runtimes (`nodejs`, `python`, `dotnet`, `rust`) live in user space, so            |
+|     | per-project versions and updates need no image build. Each user that needs them, `sean`    |
+|     | and the coding agent, gets its own install. Changed 2026-12-01: mise installs them, Rust   |
+|     | through rustup, in place of each language's own version manager, after a prototype in the  |
+|     | VM. The image keeps only `python3`, which Ansible needs.                                   |
 | Q10 | Images: the VM harness runs a registry container on `127.0.0.1:5000`, which the VM reaches |
 |     | at `10.0.2.2:5000`, and the test disk tracks a tag there. Checkout: `imgman test playbook` |
 |     | copies the working tree into the VM over SSH. Recorded in `immutable/images/README.md`.    |

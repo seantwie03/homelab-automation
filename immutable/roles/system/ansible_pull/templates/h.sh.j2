@@ -2,17 +2,15 @@
 
 # h (Homelab) - A script for Homelab Automation management.
 #
-# The ansible_pull role writes this host's settings to /etc/ansible-pull.conf,
-# which ansible-pull.service also loads, so h and the timer run the same
-# playbook from the same checkout.
+# The ansible_pull role templates this script from the same variables as
+# ansible-pull.service, so h and the timer run the same playbook from the same
+# checkout.
 
-AUTOMATION_CONFIG=/etc/ansible-pull.conf
-if [ ! -r "$AUTOMATION_CONFIG" ]; then
-    echo "h: $AUTOMATION_CONFIG is missing; the ansible_pull role writes it" >&2
-    exit 1
-fi
-# shellcheck source=/dev/null
-. "$AUTOMATION_CONFIG"
+ANSIBLE_PULL_DIRECTORY="{{ playbook_path }}"
+ANSIBLE_PULL_URL="{{ homelab_ansible_repo_git }}"
+ANSIBLE_PULL_PUSH_URL="{{ homelab_ansible_repo_git_ssh }}"
+ANSIBLE_PULL_PLAYBOOK="{{ ansible_pull_playbook }}"
+ANSIBLE_CONFIG="{{ ansible_pull_config }}"
 AUTOMATION_DIR="$ANSIBLE_PULL_DIRECTORY"
 AUTOMATION_SERVICE_NAME="ansible-pull"
 AUTOMATION_GIT_REMOTE="$ANSIBLE_PULL_PUSH_URL"

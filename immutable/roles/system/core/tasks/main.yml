@@ -13,3 +13,12 @@
   ansible.builtin.debug:
     var: is_graphical_system
 
+# Every directory inside a home directory is private only while the home
+# directory itself is. Fedora creates it 0700, and this keeps it so.
+- name: /home/{{ user }} is private to its user
+  ansible.builtin.file:
+    path: /home/{{ user }}
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700

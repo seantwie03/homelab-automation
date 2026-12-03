@@ -12,13 +12,26 @@
 unset LESSOPEN
 
 # User specific environment
-if ! [[ "$PATH" =~ $HOME/.local/bin:$HOME/bin:$HOME/.cargo/bin: ]]; then
-    export PATH="$HOME/.local/bin:$HOME/bin:$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/bin:$PATH"
+
+# Toolchains installed into the home directory, when present
+if [ -d "$HOME/.cargo/bin" ]; then
+    export PATH="$HOME/.cargo/bin:$PATH"
+fi
+if [ -x "$HOME/.local/bin/fnm" ]; then
+    eval "$("$HOME/.local/bin/fnm" env --use-on-cd --shell bash)"
+fi
+if [ -x "$HOME/.dotnet/dotnet" ]; then
+    export DOTNET_ROOT="$HOME/.dotnet"
+    export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
+fi
+if [ -x "$HOME/.bun/bin/bun" ]; then
+    export PATH="$HOME/.bun/bin:$PATH"
 fi
 
 ######################################## Defaults ########################################
-export EDITOR=/usr/bin/nvim
-export VISUAL=/usr/bin/code
+export EDITOR=nvim
+export VISUAL=emacs
 
 # Allow ctrl-S for history navigation (with ctrl-R)
 stty -ixon
@@ -103,6 +116,3 @@ fi
 
 # Use libvirt with Vagrant
 export VAGRANT_DEFAULT_PROVIDER='libvirt'
-
-# Added by Antigravity CLI installer
-export PATH="/home/sean/.local/bin:$PATH"

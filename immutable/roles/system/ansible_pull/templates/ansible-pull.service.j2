@@ -9,9 +9,9 @@ Wants=dns-online.service
 [Service]
 Type=oneshot
 User=root
-EnvironmentFile=/etc/ansible-pull.conf
 WorkingDirectory={{ playbook_path }}
 Environment="PYTHONUNBUFFERED=True"
+Environment="ANSIBLE_CONFIG={{ ansible_pull_config }}"
 # Block suspend for the whole run. A run frozen by suspend continues on resume
 # before the network is back, and its next download fails.
 ExecStart=/usr/bin/systemd-inhibit \
@@ -22,11 +22,11 @@ ExecStart=/usr/bin/systemd-inhibit \
     /bin/bash -c "set -o pipefail; ansible-pull \
     --limit localhost \
     --accept-host-key \
-    --directory \"$ANSIBLE_PULL_DIRECTORY\" \
-    --url \"$ANSIBLE_PULL_URL\" \
+    --directory {{ playbook_path }} \
+    --url {{ homelab_ansible_repo_git }} \
     --diff \
     --verbose \
-    \"$ANSIBLE_PULL_PLAYBOOK\" \
+    {{ ansible_pull_playbook }} \
     2>&1 | tee /var/log/ansible-pull/ansible-pull-$(date --iso-8601='minutes').log"
 ExecStopPost=-/usr/local/bin/ansible-pull-notify.sh
 

@@ -1,0 +1,103 @@
+---
+- name: /home/{{ user }}/.dotnet directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.dotnet
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: installed .net sdks are registered
+  ansible.builtin.command:
+    cmd: /home/{{ user }}/.dotnet/dotnet --list-sdks
+  register: dotnet_sdks
+  changed_when: false
+  failed_when: false
+
+# SDKs install side by side in the same directory.
+- name: .net sdk {{ dotnet_sdk_version }} is installed
+  when: dotnet_sdk_version not in dotnet_sdks.stdout | default('')
+  block:
+    - name: .net sdk {{ dotnet_sdk_version }} archive is downloaded
+      ansible.builtin.get_url:
+        url: https://builds.dotnet.microsoft.com/dotnet/Sdk/{{ dotnet_sdk_version }}/dotnet-sdk-{{ dotnet_sdk_version }}-linux-x64.tar.gz
+        dest: /var/tmp/dotnet-sdk-{{ dotnet_sdk_version }}-linux-x64.tar.gz
+        checksum: "{{ dotnet_sdk_checksum }}"
+        mode: 0644
+
+    - name: .net sdk {{ dotnet_sdk_version }} is unpacked into /home/{{ user }}/.dotnet
+      ansible.builtin.unarchive:
+        src: /var/tmp/dotnet-sdk-{{ dotnet_sdk_version }}-linux-x64.tar.gz
+        dest: /home/{{ user }}/.dotnet
+        remote_src: true
+        # The archive's first entry is ./, whose mode tar would otherwise
+        # apply to ~/.dotnet itself.
+        extra_opts:
+          - --no-overwrite-dir
+        owner: "{{ user }}"
+        group: "{{ user }}"
+
+- name: session environment directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.config
+    - /home/{{ user }}/.config/environment.d
+
+- name: .net is on the session path
+  ansible.builtin.copy:
+    dest: /home/{{ user }}/.config/environment.d/60-dotnet.conf
+    content: |
+      DOTNET_ROOT=${HOME}/.dotnet
+      PATH=${HOME}/.dotnet:${HOME}/.dotnet/tools:${PATH}
+    mode: 0644
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: bash completion directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.local
+    - /home/{{ user }}/.local/share
+    - /home/{{ user }}/.local/share/bash-completion
+    - /home/{{ user }}/.local/share/bash-completion/completions
+    - /home/{{ user }}/.local/share/bash-completion/generated
+
+# Each completion is generated once per tool version, into a file named for
+# that version, and the completions directory links to the current one.
+- name: dotnet bash completions are generated for their versions
+  ansible.builtin.shell:
+    cmd: >-
+      {{ item.cmd }} > /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
+      && mv /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
+      /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+    chdir: /home/{{ user }}
+    creates: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+  loop: "{{ dotnet_completions }}"
+  loop_control:
+    label: "{{ item.command }} {{ item.version }}"
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+    DOTNET_ROOT: /home/{{ user }}/.dotnet
+
+- name: dotnet bash completions link to their current versions
+  ansible.builtin.file:
+    src: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+    dest: /home/{{ user }}/.local/share/bash-completion/completions/{{ item.command }}
+    state: link
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop: "{{ dotnet_completions }}"
+  loop_control:
+    label: "{{ item.command }} {{ item.version }}"

@@ -3,11 +3,12 @@
 ## Settings
 
 ```sh
-cat /etc/ansible-pull.conf
+systemctl cat ansible-pull.service | grep -E 'ANSIBLE_CONFIG|--directory|\.yml'
+grep '^ANSIBLE_' /usr/local/bin/h
+command -v h
 ```
 
-Expected: `ANSIBLE_PULL_PLAYBOOK` names this host's playbook, and
-`ANSIBLE_CONFIG` names an existing file in the checkout.
+Expected: the unit and `h` name the same checkout, `/var/lib/homelab-automation`, and this host's playbook, `immutable/<hostname>.yml`; `ANSIBLE_CONFIG` names an existing file in the checkout; and `command -v h` prints `/usr/local/bin/h`.
 
 ## Timer
 

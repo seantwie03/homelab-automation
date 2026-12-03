@@ -1,0 +1,183 @@
+---
+# Installs one tool into /usr/local/lib/<name>/<version>, points
+# /usr/local/lib/<name>/current at it, removes old versions past
+# pinned_install_keep_old, and links its commands and completions through
+# current, so a version switch changes only the current link.
+# A version directory appears only when its install is complete, completions
+# included: everything is prepared in a staging directory under /var/tmp and
+# renamed into place. So the directory's existence marks the version as
+# installed, and a failed install leaves nothing behind for pruning to count.
+- name: "{{ tool.name }} {{ tool.version }} is registered"
+  ansible.builtin.stat:
+    path: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+  register: pinned_install_installed
+
+- name: "{{ tool.name }} {{ tool.version }} is installed"
+  when: not pinned_install_installed.stat.exists
+  block:
+    # /var/tmp is writable by every user, so the staging directory gets a
+    # random name and mode 0700, which tempfile always gives the directories it
+    # creates: no other user can create it in advance or change what is staged
+    # in it.
+    - name: "{{ tool.name }} {{ tool.version }}'s staging directory exists"
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/tmp
+        prefix: pinned_install-{{ tool.name }}-{{ tool.version }}-
+      register: pinned_install_staging
+
+    # 0755, because the rename makes this directory the installed version,
+    # which every user reads. The 0700 staging directory around it keeps other
+    # users out until then.
+    - name: "{{ tool.name }} {{ tool.version }}'s staged version directory exists"
+      ansible.builtin.file:
+        path: "{{ pinned_install_staging.path }}/{{ tool.version }}"
+        state: directory
+        owner: root
+        group: root
+        mode: 0755
+
+    - name: "{{ tool.name }} {{ tool.version }}'s archive is downloaded"
+      ansible.builtin.get_url:
+        url: "{{ tool.url }}"
+        dest: "{{ pinned_install_staging.path }}/release"
+        checksum: "{{ tool.checksum }}"
+        mode: 0600
+      when: tool.format in ['tar', 'zip']
+
+    - name: "{{ tool.name }} {{ tool.version }} is unpacked"
+      ansible.builtin.unarchive:
+        src: "{{ pinned_install_staging.path }}/release"
+        dest: "{{ pinned_install_staging.path }}/{{ tool.version }}"
+        remote_src: true
+        # --no-overwrite-dir keeps the version directory's 0755 when an
+        # archive starts with an entry for ./ that has another mode.
+        extra_opts: >-
+          {{ (['--no-overwrite-dir'] + (['--strip-components=' ~ tool.strip] if tool.strip | default(0) > 0 else []))
+            if tool.format == 'tar' else [] }}
+        owner: root
+        group: root
+      when: tool.format in ['tar', 'zip']
+
+    # get_url moves the download into place only once its checksum matches.
+    - name: "{{ tool.name }} {{ tool.version }}'s binary is downloaded"
+      ansible.builtin.get_url:
+        url: "{{ tool.url }}"
+        dest: "{{ pinned_install_staging.path }}/{{ tool.version }}/{{ (tool.links | first).path }}"
+        checksum: "{{ tool.checksum }}"
+        owner: root
+        group: root
+        mode: 0755
+      when: tool.format == 'binary'
+
+    - name: "{{ tool.name }} {{ tool.version }}'s completions are staged"
+      ansible.builtin.include_tasks: completions.yml
+      vars:
+        pinned_install_dir: "{{ pinned_install_staging.path }}/{{ tool.version }}"
+
+    # Created only now, so a failed first install leaves nothing behind.
+    - name: "{{ tool.name }}'s directory exists"
+      ansible.builtin.file:
+        path: /usr/local/lib/{{ tool.name }}
+        state: directory
+        owner: root
+        group: root
+        mode: 0755
+
+    # A rename, so the version appears all at once, as long as /var/tmp and
+    # /usr/local share a file system, as they do on bootc hosts and in
+    # Fedora's default layout.
+    - name: "{{ tool.name }} {{ tool.version }} is moved into place"
+      ansible.builtin.command:
+        cmd: >-
+          mv -T {{ (pinned_install_staging.path ~ '/' ~ tool.version) | quote }}
+          /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+        creates: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+
+    # Files created under /var/tmp carry its SELinux label, tmp_t
+    - name: "{{ tool.name }} {{ tool.version }}'s selinux labels are restored"
+      ansible.builtin.command:
+        cmd: restorecon -R /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+      changed_when: true
+      when: ansible_facts.selinux.status == 'enabled'
+
+  rescue:
+    - name: "{{ tool.name }} {{ tool.version }}'s failed install is reported"
+      ansible.builtin.fail:
+        msg: >-
+          pinned_install: {{ tool.name }} {{ tool.version }} failed to install,
+          and nothing was installed: {{ ansible_failed_result.msg | default('see the failed task above') }}
+
+  always:
+    - name: "{{ tool.name }} {{ tool.version }}'s staging directory is removed"
+      ansible.builtin.file:
+        path: "{{ pinned_install_staging.path }}"
+        state: absent
+      when: pinned_install_staging.path is defined
+
+# The block above runs only for a version not yet on disk. Everything below
+# runs on every run, so it also sets right a version already there: a
+# rollback, a run interrupted after the rename, or a change by hand.
+
+# Adds a completion listed after the version was installed; changes nothing
+# for one installed just now.
+- name: "{{ tool.name }} {{ tool.version }}'s completions are complete"
+  ansible.builtin.include_tasks: completions.yml
+  vars:
+    pinned_install_dir: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+
+# Current and old versions.
+- name: "{{ tool.name }}'s current version is {{ tool.version }}"
+  ansible.builtin.file:
+    src: "{{ tool.version }}"
+    dest: /usr/local/lib/{{ tool.name }}/current
+    state: link
+  register: pinned_install_current
+
+# Version directories' modification times record when each last became
+# current, which decides the old versions pruning keeps. Not a handler:
+# handlers run after the loop, and this tool's pruning below needs it first.
+- name: "{{ tool.name }} {{ tool.version }} is marked as current most recently"
+  ansible.builtin.file:
+    path: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+    state: touch
+    mode: 0755
+  when: pinned_install_current is changed  # noqa: no-handler
+
+- name: "{{ tool.name }}'s installed versions are registered"
+  ansible.builtin.find:
+    paths: /usr/local/lib/{{ tool.name }}
+    file_type: directory
+  register: pinned_install_versions
+
+- name: "{{ tool.name }} keeps its current version and the {{ pinned_install_keep_old }} most recently current others"
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ (pinned_install_versions.files
+        | rejectattr('path', 'equalto', '/usr/local/lib/' ~ tool.name ~ '/' ~ tool.version)
+        | sort(attribute='mtime', reverse=true))[pinned_install_keep_old | int:] }}
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+# Links. Each goes through current, so a version switch leaves it unchanged,
+# and pruning above never removes what it points to.
+- name: "{{ tool.name }}'s commands are linked into /usr/local/bin"
+  ansible.builtin.file:
+    src: /usr/local/lib/{{ tool.name }}/current/{{ item.path }}
+    dest: /usr/local/bin/{{ item.command }}
+    state: link
+  loop: "{{ tool.links }}"
+  loop_control:
+    label: "{{ item.command }}"
+
+# bash-completion loads each one on its command's first completion.
+- name: "{{ tool.name }}'s bash completions are linked"
+  ansible.builtin.file:
+    src: /usr/local/lib/{{ tool.name }}/current/{{ item.path | default(item.command ~ '.bash') }}
+    dest: /usr/local/share/bash-completion/completions/{{ item.command }}
+    state: link
+  loop: "{{ tool.completions | default([]) }}"
+  loop_control:
+    label: "{{ item.command }}"

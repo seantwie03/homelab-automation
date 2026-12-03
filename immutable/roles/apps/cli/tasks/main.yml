@@ -1,0 +1,76 @@
+---
+- name: /home/{{ user }}/.config directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: /home/{{ user }}/bin directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/bin
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+# git, tree, bind-utils, wl-clipboard, and ImageMagick come from the base
+# image; gcc, plocate, inotify-tools, fd, bat, ripgrep, and fzf from
+# images/scripts/base.sh.
+- name: release builds are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+  vars:
+    pinned_install_tools: "{{ cli_pinned_tools }}"
+
+- name: neovim is configured
+  ansible.builtin.include_tasks: neovim.yml
+
+- name: asciinema is configured
+  ansible.builtin.include_tasks: asciinema.yml
+
+# Special handling for bash dotfiles because they go
+# into the home directory instead of ~/.config
+- name: install bash dotfiles
+  block:
+    - name: find all files in dotfiles/bash
+      ansible.builtin.find:
+        paths: "{{ dotfiles_path }}/bash"
+        hidden: true
+      register: bash_dotfiles
+
+    - name: symlink bash dotfiles to home directory
+      ansible.builtin.file:
+        src: "{{ item.path }}"
+        dest: /home/{{ user }}/{{ item.path | basename }}
+        state: link
+        follow: false
+        force: true
+        owner: "{{ user }}"
+        group: "{{ user }}"
+      loop: "{{ bash_dotfiles.files }}"
+      loop_control:
+        label: "Symlinking {{ item.path | basename }}"
+
+- name: bat dotfiles directory is symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/bat"
+    dest: /home/{{ user }}/.config/bat
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+# Rebuilt on every run, so the cache always matches the bat the image ships.
+- name: bat cache is built to pick up modus theme
+  ansible.builtin.command:
+    cmd: /usr/bin/bat cache --build
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+  changed_when: false
+
+- name: install and configure locate
+  ansible.builtin.include_tasks: locate.yml

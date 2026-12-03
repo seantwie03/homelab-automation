@@ -12,6 +12,15 @@
 
   roles:
     - role: ansible_pull
-    - role: tailscale
+    - role: podman
     - role: onepassword
+    - role: tailscale
+    - role: nextdns
+    - role: flatpak
+    - role: mise
+    - role: nodejs
+    - role: python
+    - role: rust
+    - role: dotnet
+    - role: cli
 

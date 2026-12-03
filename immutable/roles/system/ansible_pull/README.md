@@ -3,14 +3,10 @@
 Runs `ansible-pull` daily from a systemd timer, so the host applies its
 playbook from the repository's latest commit.
 
-The image provides `ansible-pull` and `h`, the homelab management script. This
-role configures what differs per host:
+The image provides `ansible-pull`. This role configures what differs per host:
 
-- `/etc/ansible-pull.conf`: the checkout's location, the repository URLs, the
-  host's playbook, and the Ansible configuration it runs with.
-  `ansible-pull.service` loads it as its environment, and `h` reads it, so the
-  timer and `h test` run the same playbook from the same checkout.
-- `ansible-pull.service` and `ansible-pull.timer`. The timer runs daily at 03:00, persistent and with up to 10 minutes of random delay, so a run missed while the host was off or asleep starts after the next boot or wake. Starting the timer does not start a run by itself.
+- `h`, the homelab management script, in `/usr/local/bin/h`, with its bash completion in `/etc/bash_completion.d/h_completion.bash`. The role templates both from the same variables as `ansible-pull.service`: the checkout's location, the repository URLs, the host's playbook, and the Ansible configuration it runs with. So the timer and `h test` run the same playbook from the same checkout.
+- `ansible-pull.service` and `ansible-pull.timer`. The service sets `ANSIBLE_CONFIG` to the host's Ansible configuration. The timer runs daily at 03:00, persistent and with up to 10 minutes of random delay, so a run missed while the host was off or asleep starts after the next boot or wake. Starting the timer does not start a run by itself.
 - The log directory, `/var/log/ansible-pull`, and its rotation.
 - `ansible-pull-notify.sh`, which reports each run's result as a desktop
   notification.
@@ -70,4 +66,4 @@ variable and reads the file.
 
 ## Dependencies
 
-`core`, for the `is_graphical_system` fact.
+`core`, for the `is_graphical_system` fact, and `nextdns`, for the `dns-online.service` that `ansible-pull.service` waits for.

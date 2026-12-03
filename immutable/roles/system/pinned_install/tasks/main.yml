@@ -1,0 +1,61 @@
+---
+# Every tool is checked before any is installed, so an invalid entry fails
+# the run before anything changes.
+- name: pinned tools' input is validated
+  ansible.builtin.import_tasks: input_validation.yml
+
+# An install relabels its files with restorecon where SELinux is enabled,
+# which the selinux fact reports. Without it, a caller that does not
+# gather facts, the role would skip restorecon silently and leave moved files
+# with /var/tmp's label.
+- name: selinux facts are gathered
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - selinux
+  when: ansible_facts.selinux is not defined
+
+- name: shared bash completion directory exists
+  ansible.builtin.file:
+    path: /usr/local/share/bash-completion/completions
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+- name: pinned tools are installed
+  ansible.builtin.include_tasks: tool.yml
+  loop: "{{ pinned_install_tools }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }} {{ tool.version }}"
+
+# Links through the current link of a tool this list installs, but that no
+# entry names, such as a command dropped from links. Links into any other
+# directory, such as another caller's tools, are left alone. GNU find prints
+# each link's own target, which find in Ansible does not report; commands and
+# targets contain no spaces, which input validation ensures.
+- name: command and completion links into pinned tools are registered
+  ansible.builtin.command:
+    cmd: >-
+      find /usr/local/bin /usr/local/share/bash-completion/completions
+      -maxdepth 1 -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
+  register: pinned_install_links
+  changed_when: false
+
+- name: links of dropped commands and completions are absent
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ pinned_install_links.stdout_lines
+      | select('match', '^[^ ]+ /usr/local/lib/(' ~ managed ~ ')/current/')
+      | map('split', ' ') | map('first') | reject('in', expected) | list }}
+  vars:
+    managed: "{{ pinned_install_tools | map(attribute='name') | map('regex_escape') | join('|') }}"
+    expected: >-
+      {{ pinned_install_tools | map(attribute='links') | flatten | map(attribute='command')
+          | map('regex_replace', '^', '/usr/local/bin/') | list
+        + pinned_install_tools | map(attribute='completions', default=[]) | flatten | map(attribute='command')
+          | map('regex_replace', '^', '/usr/local/share/bash-completion/completions/') | list }}

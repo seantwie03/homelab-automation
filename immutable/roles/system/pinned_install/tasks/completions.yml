@@ -1,0 +1,41 @@
+---
+# Generates a tool's bash completions in pinned_install_dir, a version
+# directory, each as <command>.bash, by running the tool's own command with
+# the completion's args. A completion already there is kept, so each one is
+# generated once per version. tool.yml includes this inside the staged
+# install, and again on the installed version, where it only adds a
+# completion listed after that version was installed.
+
+- name: "{{ tool.name }} {{ tool.version }}'s generated bash completions are registered"
+  ansible.builtin.stat:
+    path: "{{ pinned_install_dir }}/{{ item.command }}.bash"
+  loop: "{{ tool.completions | default([]) | selectattr('args', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.command }}"
+  register: pinned_install_completion_files
+
+# The command module runs the tool directly, without a shell. A tool that
+# fails fails this task, before anything is written. Here item is a stat
+# result from above, and item.item the completion it checked.
+- name: "{{ tool.name }} {{ tool.version }}'s missing bash completions are generated"
+  ansible.builtin.command:
+    cmd: "{{ pinned_install_dir }}/{{ (tool.links | selectattr('command', 'equalto', item.item.command) | first).path }} {{ item.item.args }}"
+  loop: "{{ pinned_install_completion_files.results | rejectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item.command }}"
+  register: pinned_install_completion_output
+  changed_when: false
+
+# copy writes each file whole, with its mode whatever the umask, so a reader
+# never sees a partial file. Here item is a command result from above, and
+# item.item.item the completion it generated.
+- name: "{{ tool.name }} {{ tool.version }}'s missing bash completions are written"
+  ansible.builtin.copy:
+    content: "{{ item.stdout }}\n"
+    dest: "{{ pinned_install_dir }}/{{ item.item.item.command }}.bash"
+    owner: root
+    group: root
+    mode: 0644
+  loop: "{{ pinned_install_completion_output.results | selectattr('stdout', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.item.item.command }}"

@@ -1,0 +1,115 @@
+---
+- name: /home/{{ user }}/.local/bin directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.local/bin
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: installed uv version is registered
+  ansible.builtin.command:
+    cmd: /home/{{ user }}/.local/bin/uv --version
+  register: uv_installed
+  changed_when: false
+  failed_when: false
+
+- name: uv {{ uv_version }} is installed
+  when: ("uv " ~ uv_version) not in uv_installed.stdout | default('')
+  block:
+    - name: uv {{ uv_version }} archive is downloaded
+      ansible.builtin.get_url:
+        url: https://github.com/astral-sh/uv/releases/download/{{ uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz
+        dest: /var/tmp/uv-{{ uv_version }}.tar.gz
+        checksum: "{{ uv_checksum }}"
+        mode: 0644
+
+    - name: uv and uvx are unpacked into /home/{{ user }}/.local/bin
+      ansible.builtin.unarchive:
+        src: /var/tmp/uv-{{ uv_version }}.tar.gz
+        dest: /home/{{ user }}/.local/bin
+        remote_src: true
+        # --no-overwrite-dir keeps ~/.local/bin's mode, should the archive
+        # carry an entry for its own top directory.
+        extra_opts:
+          - --strip-components=1
+          - --no-overwrite-dir
+        owner: "{{ user }}"
+        group: "{{ user }}"
+
+- name: ruff, ty, and pyrefly are installed as uv tools
+  ansible.builtin.command:
+    cmd: /home/{{ user }}/.local/bin/uv tool install {{ item }}
+  loop:
+    - ruff=={{ ruff_version }}
+    - ty=={{ ty_version }}
+    - pyrefly=={{ pyrefly_version }}
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+  register: uv_tool_install
+  changed_when: "'is already installed' not in uv_tool_install.stderr"
+
+- name: session environment directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.config
+    - /home/{{ user }}/.config/environment.d
+
+- name: /home/{{ user }}/.local/bin is on the session path
+  ansible.builtin.copy:
+    dest: /home/{{ user }}/.config/environment.d/50-local-bin.conf
+    content: |
+      PATH=${HOME}/.local/bin:${PATH}
+    mode: 0644
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: bash completion directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.local
+    - /home/{{ user }}/.local/share
+    - /home/{{ user }}/.local/share/bash-completion
+    - /home/{{ user }}/.local/share/bash-completion/completions
+    - /home/{{ user }}/.local/share/bash-completion/generated
+
+# Each completion is generated once per tool version, into a file named for
+# that version, and the completions directory links to the current one.
+- name: python bash completions are generated for their versions
+  ansible.builtin.shell:
+    cmd: >-
+      {{ item.cmd }} > /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
+      && mv /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
+      /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+    chdir: /home/{{ user }}
+    creates: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+  loop: "{{ python_completions }}"
+  loop_control:
+    label: "{{ item.command }} {{ item.version }}"
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+
+- name: python bash completions link to their current versions
+  ansible.builtin.file:
+    src: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+    dest: /home/{{ user }}/.local/share/bash-completion/completions/{{ item.command }}
+    state: link
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop: "{{ python_completions }}"
+  loop_control:
+    label: "{{ item.command }} {{ item.version }}"

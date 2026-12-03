@@ -1,0 +1,37 @@
+# CLI
+
+Installs and configures the command-line environment for the user named in the `user` variable: everyday tools, Neovim, the bash dotfiles, and `locate`.
+
+The role depends on the Node.js and .NET runtime roles. Neovim plugins use Node.js, and Mason requires `dotnet` to install the Roslyn language server.
+
+## Release builds in `/usr/local`
+
+Tools with release builds are pinned downloads, as D4 in `immutable/docs/architecture.md` describes, which the `pinned_install` role installs from `cli_pinned_tools` in `vars/main.yml`. Its README describes the layout under `/usr/local`, the `current` link, which old versions stay, and each field.
+
+| Tool          | Commands      |
+|---------------|---------------|
+| `gh`          | `gh`          |
+| `neovim`      | `nvim`, `vim` |
+| `tree-sitter` | `tree-sitter` |
+| `asciinema`   | `asciinema`   |
+| `agg`         | `agg`         |
+| `yazi`        | `yazi`, `ya`  |
+| `pyroclear`   | `pyroclear`   |
+
+Each tool's bash completion is installed with it, where it has one: a file the release ships, for `yazi` and `ya`, or one the tool generates, for `gh` and `tree-sitter`. Neovim, `asciinema`, `agg`, and pyroclear have none.
+
+To update a tool, change its version and URL together in `cli_pinned_tools`, and take the new checksum from GitHub's digest of the release asset, as the comment there shows.
+
+## Image requirements
+
+The image provides the Fedora packages the role needs: `git`, `tree`, `bind-utils`, `wl-clipboard`, and ImageMagick from the base image, and `gcc`, `inotify-tools`, `plocate`, `fd`, `bat`, `ripgrep`, and `fzf` from `images/scripts/base.sh`. `fd`, `bat`, `ripgrep`, and `fzf` are fine at whatever version Fedora packages, and their packages ship their bash completions. fzf's is in `/etc/bash_completion.d`, so it loads when the shell starts and its `**` trigger completes other commands' arguments. The role rebuilds `bat`'s cache on every run, so it matches the `bat` each image build brings. `gcc` compiles Neovim's tree-sitter parsers, and Neovim's LSP client watches files with `inotifywait`.
+
+## Dotfiles
+
+The role links `dotfiles/bash/*` into the home directory, replacing the files a new home directory starts with, and links `dotfiles/nvim`, `dotfiles/bat`, and `dotfiles/asciinema` into `~/.config`.
+
+## pyroclear
+
+pyroclear comes from `seantwie03/pyroclear`, a fork of `shreyanth-sureshkrishnaa/pyroclear` that adds the `wave`, `vortex`, `explosion`, and `random` effects of upstream's PR 16, which its author did not offer for merging. Upstream publishes no binaries, so the fork's release workflow builds a static musl binary for each version tag, which `pinned_install` installs like the other tools.
+
+kitty-demo uses it to burn the screen away at section changes during live demonstrations, and falls back to a plain `clear` without it. Before raising its version in `vars/main.yml`, confirm that `--random`, `--no-save`, and the `[animation]` keys in kitty-demo's `kittydemo/config/pyroclear/config.toml` still behave the same, since kitty-demo depends on all three.

@@ -1,92 +1,49 @@
 # Images
 
-Bootable container images for bootc hosts. A host boots one of these images,
-then configures everything outside it with ansible-pull. See the
-[architecture](../docs/architecture.md) for what belongs in an image.
+Bootable container images for bootc hosts. A host boots one of these images, then configures everything outside it with ansible-pull. See the [architecture](../docs/architecture.md) for what belongs in an image.
 
 ## Layout
 
-- `Containerfile.<flavor>`: one per image, such as `Containerfile.kde` for
-  `workstation-kde`.
+- `Containerfile.<flavor>`: one per image, such as `Containerfile.kde` for `workstation-kde`.
 - `scripts/`: the build steps the Containerfiles run, one shell script each.
 - `keys/`: signing keys of the package repositories the scripts add.
-- `bin/`: files the image installs unchanged, such as `h` and its bash
-  completion.
-- `kickstart/`: one kickstart per host, `<host>.ks`, which installs the host on
-  its hardware or as a VM.
-- `hosts.toml`: the hosts a VM can stand in for, with each host's flavor and VM
-  resources.
+- `kickstart/`: one kickstart per host, `<host>.ks`, which installs the host on its hardware or as a VM.
+- `hosts.toml`: the hosts a VM can stand in for, with each host's flavor and VM resources.
 
 ## Contents
 
-Each image starts from a Fedora base pinned to a major version by the
-`FEDORA_MAJOR_VERSION` build argument, then adds:
+Each image starts from a Fedora base pinned to a major version by the `FEDORA_MAJOR_VERSION` build argument, then adds:
 
 - `/opt` as a directory in the image, as fedora-bootc ships it. Kinoite links `/opt` to `/var/opt`, which bootc copies only at install, so `scripts/opt.sh` replaces the link. Packages that install to `/opt` then update with the image, and `/opt` is read-only on a running host.
-- The Ansible bootstrap. `ansible-core` and the collections come from Fedora
-  packages, which install collections to `/usr/share/ansible/collections`.
-  ansible-pull runs on first boot with no network installs, and both update
-  with the base image.
-- `h`, which manages the host's `ansible-pull` runs. It reads the host's
-  settings from `/etc/ansible-pull.conf`, which the `ansible_pull` role writes,
-  so the image holds no host-specific paths.
-- Command-line tools every host uses, such as `wget` and `7z`.
-- Tailscale. The `tailscale` role enables and configures it, and
-  `systemd-tmpfiles` creates its state and cache directories under `/var` at
-  boot.
+- The Ansible bootstrap. `ansible-core` and the collections come from Fedora packages, which install collections to `/usr/share/ansible/collections`. ansible-pull runs on first boot with no network installs, and both update with the base image.
+- Command-line tools every host uses that have no release build a runtime role could install instead, or that are fine at whatever version Fedora packages, such as `wget`, `7z`, `fd`, `bat`, `ripgrep`, `fzf`, `gcc`, `inotify-tools`, and `plocate`. Each image build keeps them current, with no version to bump. Tools whose version matters, such as Neovim, are pinned downloads in `/usr/local` that the `cli` role installs (D4). `systemd-tmpfiles` creates `plocate`'s database directory under `/var` at boot.
+- Tailscale. The `tailscale` role enables and configures it, and `systemd-tmpfiles` creates its state and cache directories under `/var` at boot.
 - The 1Password app and CLI, described under [1Password](#1password).
 - Google Chrome, described under [Google Chrome](#google-chrome).
-- Staged OS updates. `bootc-fetch-apply-updates.timer` is enabled, with a
-  drop-in that runs `bootc upgrade` without `--apply`: it downloads a newer
-  image and stages it an hour after boot and every 8 hours, and the host
-  boots into it at the next reboot you do. Nothing reboots the host on its
-  own.
+- Staged OS updates. `bootc-fetch-apply-updates.timer` is enabled, with a drop-in that runs `bootc upgrade` without `--apply`: it downloads a newer image and stages it an hour after boot and every 8 hours, and the host boots into it at the next reboot you do. Nothing reboots the host on its own.
 
 ## Changing an image
 
-- Put build logic in `scripts/*.sh`. Containerfiles stay thin: each step
-  copies one script and runs it.
-- Start scripts with `set -euo pipefail`, indent them with 4 spaces, and keep
-  them ShellCheck clean:
+- Put build logic in `scripts/*.sh`. Containerfiles stay thin: each step copies one script and runs it.
+- Start scripts with `set -euo pipefail`, indent them with 4 spaces, and keep them ShellCheck clean:
 
   ```sh
   shellcheck images/scripts/*.sh
   ```
 
-- Pin base images to a Fedora major version through `FEDORA_MAJOR_VERSION`.
-  Never build from `:latest`.
-- Leave `/var` and `/run` empty. bootc copies the image's `/var` only at
-  install, so anything left there never reaches upgraded hosts. Every
-  Containerfile ends with `RUN bootc container lint --fatal-warnings`, which
-  fails the build on leftovers and on any other lint warning. If a base image
-  update introduces a warning you can't fix, skip that lint with
-  `--skip NAME` and a comment explaining why. `bootc container lint --list`
-  lists the lints.
-- To add a package repository with a signing key, check the key into
-  `images/keys/`, install it under `/etc/pki/rpm-gpg/`, import it from that
-  file, verify its full fingerprint, and keep `gpgcheck` enabled. Document how
-  to rotate the key in this README.
-- To add an Ansible collection a role needs, add its `ansible-collection-*`
-  package to `scripts/ansible.sh`.
-- After every change, build the image with `imgman image build`, which also
-  runs the lint. Before committing, test it in VMs with
-  `imgman test image --all`, which installs a host's disk again only if the
-  image or the host's kickstart changed. See [imgman](../imgman/README.md).
+- Pin base images to a Fedora major version through `FEDORA_MAJOR_VERSION`. Never build from `:latest`.
+- Leave `/var` and `/run` empty. bootc copies the image's `/var` only at install, so anything left there never reaches upgraded hosts. Every Containerfile ends with `RUN bootc container lint --fatal-warnings`, which fails the build on leftovers and on any other lint warning. If a base image update introduces a warning you can't fix, skip that lint with `--skip NAME` and a comment explaining why. `bootc container lint --list` lists the lints.
+- To add a package repository with a signing key, check the key into `images/keys/`, install it under `/etc/pki/rpm-gpg/`, import it from that file, verify its full fingerprint, and keep `gpgcheck` enabled. Document how to rotate the key in this README.
+- To add an Ansible collection a role needs, add its `ansible-collection-*` package to `scripts/ansible.sh`.
+- After every change, build the image with `imgman image build`, which also runs the lint. Before committing, test it in VMs with `imgman test image --all`, which installs a host's disk again only if the image or the host's kickstart changed. See [imgman](../imgman/README.md).
 
 ## 1Password
 
 `scripts/onepassword.sh` installs the 1Password app and CLI from 1Password's repository, to `/opt/1Password`, then adapts what their install scripts assume about a writable system:
 
-- They create the `onepassword`, `onepassword-cli`, and `onepassword-mcp`
-  groups for their setgid helpers. The script creates them first with fixed
-  system IDs 450 to 452, below Fedora's dynamically allocated system groups and
-  below regular users, and declares the same IDs in `sysusers.d`.
-- Their polkit policy names the users allowed to authorize the CLI and SSH
-  agent. The script names UID 1000, every host's user.
+- They create the `onepassword`, `onepassword-cli`, and `onepassword-mcp` groups for their setgid helpers. The script creates them first with fixed system IDs 450 to 452, below Fedora's dynamically allocated system groups and below regular users, and declares the same IDs in `sysusers.d`. Their polkit policy names the users allowed to authorize the CLI and SSH agent. The script names UID 1000, every host's user.
 
-The repository's signing key is `keys/1password.asc`. The script verifies its
-fingerprint before importing it. If 1Password rotates the key, the build fails
-until it is updated:
+The repository's signing key is `keys/1password.asc`. The script verifies its fingerprint before importing it. If 1Password rotates the key, the build fails until it is updated:
 
 ```sh
 curl -fsSL https://downloads.1password.com/linux/keys/1password.asc \
@@ -94,8 +51,7 @@ curl -fsSL https://downloads.1password.com/linux/keys/1password.asc \
 gpg --show-keys --with-fingerprint images/keys/1password.asc
 ```
 
-Check the new fingerprint against 1Password's published one, then set
-`fingerprint` in `scripts/onepassword.sh` to it, with no spaces.
+Check the new fingerprint against 1Password's published one, then set `fingerprint` in `scripts/onepassword.sh` to it, with no spaces.
 
 ## Google Chrome
 
@@ -126,25 +82,13 @@ podman build \
 
 ## Hosts and kickstarts
 
-`hosts.toml` lists the hosts imgman can run as VMs: each host's flavor, any
-data disks its kickstart must leave alone, and the VM's memory and vCPUs.
-Each host has one kickstart, `kickstart/<host>.ks`, which installs both its
-hardware and its VM. The kickstart's `%pre` reads `imgman.*` kernel arguments
-that point the install at the test registry, the VM's disk, and a throwaway
-LUKS passphrase; without them, as on hardware, it uses the host's published
-image and system disk, and Anaconda asks for the passphrase. Every kickstart's
-`%post` undoes what Anaconda does that does not suit a bootc host:
+`hosts.toml` lists the hosts imgman can run as VMs: each host's flavor, any data disks its kickstart must leave alone, and the VM's memory and vCPUs. Each host has one kickstart, `kickstart/<host>.ks`, which installs both its hardware and its VM. The kickstart's `%pre` reads `imgman.*` kernel arguments that point the install at the test registry, the VM's disk, and a throwaway LUKS passphrase; without them, as on hardware, it uses the host's published image and system disk, and Anaconda asks for the passphrase. Every kickstart's `%post` undoes what Anaconda does that does not suit a bootc host:
 
-- It removes the `/` line from `/etc/fstab`. bootc mounts the composefs root
-  from the kernel command line, and the line makes `systemd-remount-fs` fail.
-- It removes Anaconda's `default.target` link to `multi-user.target`, so the
-  image's `graphical.target` applies.
-- It creates `/etc/plasma-setup-done`, so KDE's first-boot wizard does not run
-  for the user the kickstart already created.
+- It removes the `/` line from `/etc/fstab`. bootc mounts the composefs root from the kernel command line, and the line makes `systemd-remount-fs` fail.
+- It removes Anaconda's `default.target` link to `multi-user.target`, so the image's `graphical.target` applies.
+- It creates `/etc/plasma-setup-done`, so KDE's first-boot wizard does not run for the user the kickstart already created.
 
-btrfs takes `compress` from the file system's first mount, the initramfs
-mounting root, so each kickstart puts `compress=zstd:1` in `rootflags` on the
-kernel command line, not in fstab.
+btrfs takes `compress` from the file system's first mount, the initramfs mounting root, so each kickstart puts `compress=zstd:1` in `rootflags` on the kernel command line, not in fstab.
 
 ## Testing in a VM
 

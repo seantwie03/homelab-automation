@@ -1,0 +1,20 @@
+---
+# Bash completions, each with the version it is generated for. npm comes
+# with Node.js, and corepack chooses pnpm's version, so it is the one pnpm
+# reports.
+nodejs_completions:
+  - command: fnm
+    version: "{{ fnm_version }}"
+    cmd: "/home/{{ user }}/.local/bin/fnm completions --shell bash"
+  - command: node
+    version: "{{ nodejs_version }}"
+    cmd: "/home/{{ user }}/.local/bin/fnm exec --using={{ nodejs_version }} node --completion-bash"
+  - command: npm
+    version: "{{ nodejs_version }}"
+    cmd: "/home/{{ user }}/.local/bin/fnm exec --using={{ nodejs_version }} npm completion"
+  - command: pnpm
+    version: "{{ pnpm_reported.stdout | trim }}"
+    cmd: "/home/{{ user }}/.local/bin/fnm exec --using={{ nodejs_version }} pnpm completion bash"
+  - command: bun
+    version: "{{ bun_version }}"
+    cmd: "/home/{{ user }}/.bun/bun-linux-x64/bun completions"

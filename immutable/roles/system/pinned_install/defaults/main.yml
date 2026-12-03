@@ -1,0 +1,4 @@
+---
+# How many versions besides the current one stay installed, the ones that
+# were current most recently, so switching back to them needs no download.
+pinned_install_keep_old: 2

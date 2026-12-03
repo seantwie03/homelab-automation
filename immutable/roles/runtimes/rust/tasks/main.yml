@@ -1,0 +1,93 @@
+---
+- name: rustup-init {{ rustup_version }} is downloaded
+  ansible.builtin.get_url:
+    url: https://static.rust-lang.org/rustup/archive/{{ rustup_version }}/x86_64-unknown-linux-gnu/rustup-init
+    dest: /var/tmp/rustup-init-{{ rustup_version }}
+    checksum: "{{ rustup_checksum }}"
+    mode: 0755
+
+# rustup updates itself and the toolchain afterwards, with rustup update.
+- name: rustup and the stable toolchain are installed
+  ansible.builtin.command:
+    cmd: >-
+      /var/tmp/rustup-init-{{ rustup_version }} -y --no-modify-path
+      --profile minimal --default-toolchain stable
+      --component clippy --component rust-src
+    creates: /home/{{ user }}/.cargo/bin/rustup
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+
+- name: session environment directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.config
+    - /home/{{ user }}/.config/environment.d
+
+- name: cargo is on the session path
+  ansible.builtin.copy:
+    dest: /home/{{ user }}/.config/environment.d/60-cargo.conf
+    content: |
+      PATH=${HOME}/.cargo/bin:${PATH}
+    mode: 0644
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: bash completion directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.local
+    - /home/{{ user }}/.local/share
+    - /home/{{ user }}/.local/share/bash-completion
+    - /home/{{ user }}/.local/share/bash-completion/completions
+    - /home/{{ user }}/.local/share/bash-completion/generated
+
+- name: rustup's version is registered
+  ansible.builtin.command:
+    cmd: /home/{{ user }}/.cargo/bin/rustup --version
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+  register: rustup_reported
+  changed_when: false
+
+# Each completion is generated once per tool version, into a file named for
+# that version, and the completions directory links to the current one.
+- name: rust bash completions are generated for their versions
+  ansible.builtin.shell:
+    cmd: >-
+      {{ item.cmd }} > /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
+      && mv /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}.tmp
+      /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+    chdir: /home/{{ user }}
+    creates: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+  loop: "{{ rust_completions }}"
+  loop_control:
+    label: "{{ item.command }} {{ item.version }}"
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+
+- name: rust bash completions link to their current versions
+  ansible.builtin.file:
+    src: /home/{{ user }}/.local/share/bash-completion/generated/{{ item.command }}-{{ item.version }}
+    dest: /home/{{ user }}/.local/share/bash-completion/completions/{{ item.command }}
+    state: link
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop: "{{ rust_completions }}"
+  loop_control:
+    label: "{{ item.command }} {{ item.version }}"

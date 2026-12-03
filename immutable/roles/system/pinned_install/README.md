@@ -1,0 +1,157 @@
+# Pinned Install
+
+Installs pinned release builds into `/usr/local` for every user. It downloads each tool's release, verifies its checksum, unpacks it into a directory of its own per version, and links its commands and bash completions into place. Other roles include it at the point they need their tools, each with its own list:
+
+```yaml
+- name: release builds are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+  vars:
+    pinned_install_tools: "{{ cli_pinned_tools }}"
+```
+
+Steps specific to one tool stay in the calling role, after the include.
+
+## Layout
+
+```text
+/usr/local/lib/<name>/<version>/                         the unpacked release, with its completions
+/usr/local/lib/<name>/current                            -> <version>
+/usr/local/bin/<command>                                 -> /usr/local/lib/<name>/current/<path>
+/usr/local/share/bash-completion/completions/<command>   -> /usr/local/lib/<name>/current/<file>
+```
+
+A completion's file exists once, in the version directory, and bash-completion loads it through its link the first time the command is completed. A completion that must load when the shell starts instead, because it also completes other commands, as fzf's `**` trigger does, needs a step of its own in the calling role, since `pinned_install` links completions only where bash-completion loads them on demand.
+
+Every command and completion links through `current`, so switching versions changes only that link, which Ansible replaces atomically. Root owns everything, so no user, an agent included, can change the tools. The `current` symlink points to the version by a relative path, so it resolves both through `/usr/local` and through `/var/usrlocal`, its real path on bootc hosts.
+
+## Tool fields
+
+`meta/argument_specs.yml` is the contract for each entry in `pinned_install_tools`: every field, its type and allowed values, and its rules. Read it with:
+
+```sh
+ansible-doc -t role -r immutable/roles/system pinned_install
+```
+
+In short, each entry is one tool:
+
+- `name`: its directory under `/usr/local/lib`.
+- `version`: names its version directory.
+- `url` and `checksum`: the release asset and its checksum, such as `sha256:<hex>`.
+- `format`: `tar` for a tar archive, `zip`, or `binary` for a single executable.
+- `strip`: for a `tar`, how many leading directories to remove when unpacking.
+- `links`: each command to link into `/usr/local/bin`, as `command` and its `path` in the version directory. For a `binary`, the path names the downloaded file.
+- `completions`: each command's bash completion, of one of two kinds, which loads on the command's first completion from `/usr/local/share/bash-completion/completions`:
+  - `path`: a file the release ships, in the version directory.
+  - `args`: arguments that make the tool print its completion, generated once per version, during the staged install, into `<command>.bash` in the version directory.
+
+## Input Validation
+
+Ansible enforces what the argument spec can express: required fields, types, `format`'s choices, and that a completion has exactly one kind. The spec cannot express patterns or conditions between fields, so the role checks those for every tool before installing any, and a bad entry fails the run before anything changes. The spec states each of these rules in its field's description, marked "Checked by the role":
+
+- `pinned_install_keep_old` is 0 or more.
+- Tool names, link commands, completion commands, and URLs are each unique across the list. Each tool has one `current` link, each command one link, and each completion one file, so two entries naming the same one would replace each other on every run. A repeated URL is usually an entry copied from another tool and not fully updated. The failure names the repeated values.
+- `name` and `version` are plain directory names, and `version` is not `current`. Pruning removes directories beside a version, so neither may reach outside its tool's directory.
+- `strip` is 0 or more, and only for a `tar`.
+- A tool has at least one command. A `binary` links one file at the top of its version directory, though more than one command may link it.
+- Command names are plain names, so links stay in their directories.
+- Paths are relative, made of letters, digits, and `._+-` separated by single slashes, with no `.` or `..` segment, so they stay inside the version directory.
+- A generated completion is for one of the tool's own commands.
+
+Uniqueness holds within one list. Two roles that each include `pinned_install` with their own list are checked separately, so a command both lists link would still collide; command names must be unique across callers.
+
+## Installing
+
+A version directory appears only when its install is complete, so its existence marks the version as installed:
+
+1. The role creates a staging directory under `/var/tmp`, called `<staging>` in the steps below. It has a random name, such as `/var/tmp/pinned_install-gh-2.106.0-k3x9q1`, and only root can read it. `/var/tmp` is writable by every user, so a fixed name would let another user create it in advance, or change what is staged before root moves it into `/usr/local`.
+2. For a `tar` or `zip`, it downloads the release to `<staging>/release`, verifies its checksum, and unpacks it into `<staging>/<version>`. For a `binary`, it downloads the file straight into `<staging>/<version>`; `get_url` writes the file there only once its checksum matches, so a failed check leaves no partial binary.
+3. It generates the tool's completions in `<staging>/<version>`: runs the staged command for each one, without a shell, and writes its output with `copy`, which sets mode `0644` whatever the umask of whoever runs the playbook, and writes each file whole. A command that fails stops the install before anything is written.
+4. It renames `<staging>/<version>` to `/usr/local/lib/<name>/<version>`, first creating `/usr/local/lib/<name>` for a tool's first install. The rename is atomic, so the version appears all at once.
+5. It restores the version's SELinux labels with `restorecon`, where SELinux is enabled. Files created under `/var/tmp` carry its label, `tmp_t`, and moving the files won't change it. The role gathers the SELinux fact itself if its caller has not, so a caller with `gather_facts: false` still gets correct labels.
+6. It removes the staging directory, whether the install succeeded or not.
+
+A failed download, checksum, unpack, or completion stops the run with "failed to install, and nothing was installed", and leaves nothing behind: no version directory, and for a first install, no tool directory either. An interrupted run, such as a power loss mid-install, can leave a `pinned_install-*` staging directory, which `systemd-tmpfiles` removes from `/var/tmp` after 30 days.
+
+After the install, the role prepares, in the installed version, any completion listed after that version was installed, since staging runs only for a new version.
+
+## Links
+
+After installing every tool in its list, the role removes the links it made that no entry names any more, such as the link of a command dropped from `links`, or of a dropped completion. It recognizes its own links by their targets: a link in `/usr/local/bin` or `/usr/local/share/bash-completion/completions` that points through the `current` link of a tool its list installs. Links into any other directory, such as another caller's tools, are left alone.
+
+## Removing
+
+The role's `remove` entry point removes tools it installed, by name: each one's directory, `/usr/local/lib/<name>`, and its links. To remove a tool, take it out of its caller's list, and have the caller include the entry point:
+
+```yaml
+- name: agg is removed
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: remove
+  vars:
+    pinned_install_removed_tools: [agg]
+```
+
+Once every host has run it, the include can come out.
+
+The entry point removes only what `pinned_install` installed:
+
+- Each name must be a plain directory name, as a tool's `name` must, so `/usr/local/lib/<name>` cannot point outside `/usr/local/lib`. A bad name fails the run before anything is removed.
+- It removes a directory only if the directory has its own `current` link, which every tool `pinned_install` installs has. A directory without one was put there by something else, such as Python packages in `/usr/local/lib/python3.x` on standard Fedora; the entry point reports it and leaves it in place.
+- It removes the links in `/usr/local/bin` and `/usr/local/share/bash-completion/completions` that point through the tool's `current` link, also for a tool whose directory is already gone, as after an interrupted removal.
+
+A run that removes nothing changes nothing, so the include can stay until every host has run it.
+
+## Old versions
+
+A tool keeps its current version and the `pinned_install_keep_old` (default 2) versions that were current most recently, so switching back to one of them needs no download. The role removes older ones.
+
+### How the role decides
+
+Each version directory's modification time records when that version last became current. For each tool, in order, the role:
+
+1. Installs the version, completions included, if its directory does not exist, as "Installing" describes.
+2. Points `current` at the version. The task reports a change only when the link moves.
+3. If the link moved, touches the version's directory, setting its modification time to now.
+4. Lists the tool's version directories, leaving out `current`, which is a link; leaves out the current version; sorts the rest by modification time, newest first; keeps the first `pinned_install_keep_old`; and removes the rest.
+
+The version being switched away from is not touched: its timestamp stays the time it last became current. Only one version is current at a time, so each stops being current when the next one starts, and ordering versions by when each last became current is the same as ordering them by when each was last in use. Version numbers play no part, so a rollback keeps the version rolled back to, the one known to work, over a newer one that was abandoned.
+
+### Why the touch matters
+
+For a new version, the touch changes nothing: creating and unpacking its directory set its timestamp moments earlier. It matters when `current` switches to a version already on disk, such as a rollback. Nothing is written into that directory then, so without the touch it would keep the timestamp of its first install, rank as old, and be the first removed at the next install.
+
+This sequence, run with `bat` in the x1carbon18 VM on 2026-11-29 with the role as it is and with a copy that skips the touch, shows the difference. Both keep the same versions until the install after the rollback:
+
+| Step               | Current | Kept with the touch | Kept without it |
+|--------------------|---------|---------------------|-----------------|
+| Install A (0.23.0) | 0.23.0  | none                | none            |
+| Install B (0.24.0) | 0.24.0  | A                   | A               |
+| Install C (0.25.0) | 0.25.0  | B, A                | B, A            |
+| Install D (0.26.0) | 0.26.0  | C, B                | C, B            |
+| Roll back to B     | 0.24.0  | D, C                | D, C            |
+| Install E (0.27.0) | 0.27.0  | **B, D**            | **D, C**        |
+
+Without the touch, installing E removes B, the version rolled back to, and keeps C.
+
+### Limits
+
+- A directory's modification time also changes when an entry directly inside it is added, removed, or renamed; changes deeper down, such as inside `bin/`, do not affect it. The role writes into a version directory only while installing it or preparing its completions, and only root can write there. A change by hand directly inside an old version's directory makes that version count as recently current, so it survives the next pruning.
+- The order relies on the clock moving forward. A clock set backwards between two switches could misorder them.
+- Pruning runs with each tool. A lower `pinned_install_keep_old` removes versions at that tool's next run.
+- The rename in "Installing" is atomic only when `/var/tmp` and `/usr/local` share a file system, as they do on bootc hosts, where both are in the `var` subvolume, and in Fedora's default layout. On separate file systems, `mv` copies instead, and an interrupted copy can leave a partial version directory that counts as installed.
+
+## Role Variables
+
+For the `main` entry point, which installs:
+
+- `pinned_install_tools`: the tools to install. Required.
+- `pinned_install_keep_old`: how many versions besides the current one stay installed. Default `2`.
+
+For the `remove` entry point:
+
+- `pinned_install_removed_tools`: the tools to remove, by name. Required.
+
+## Standard Fedora
+
+Works unchanged: it writes only under `/usr/local`. It needs `tar`, `unzip` for `zip` releases, and `bash-completion`.

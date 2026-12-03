@@ -1,6 +1,9 @@
 exclude_paths:
   # Solaar profile dump
   - dotfiles/solaar/g502-profiles.yaml
+  # Overlay playbooks resolve their roles through immutable/ansible.cfg, so
+  # they are linted with it: see Validation in immutable/AGENTS.md.
+  - immutable/*.yml
 
 skip_list:
   - var-naming[no-role-prefix]

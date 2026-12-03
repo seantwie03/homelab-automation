@@ -106,6 +106,18 @@ and update any content made inaccurate by the change.
 - Indent with **4 spaces** in all `.sh` and `.sh.j2` files.
 - Scripts that must run as root should check at the top: `if [ "$(id -u)" -ne 0 ]; then echo "this script must be run as root" >&2; exit 1; fi`
 
+## Shell Completion Conventions
+
+When a role installs a CLI tool that offers shell completions, it also installs the tool's bash completion.
+
+- Use the completion file the release ships, if it ships one. Otherwise, generate it with the tool's own command, such as `fnm completions --shell bash`, once per tool version: write it to a file named for the version, with `creates:` so the command runs only when that file is missing, and link the completion directory's entry to it. A pinned tool's version comes from the role's variables; a tool that updates itself outside Ansible, such as `rustup`, reports its own with `--version`.
+- Name the file after the command, which is how bash-completion finds it, and install it where bash-completion loads it on the command's first completion:
+  - A tool in a user's home directory: `~/.local/share/bash-completion/completions/<command>`, owned by that user.
+  - A tool every user shares, such as one in `/usr/local/bin`: `/usr/local/share/bash-completion/completions/<command>`.
+  - A completion that also completes other commands, such as `fzf`'s `**` trigger, must load when the shell starts: `/etc/bash_completion.d/<command>`.
+- Run a generating command from the user's home directory, as that user with `HOME` set. Some tools, such as `uv`, read configuration from the current directory.
+- A tool installed as a package usually ships its completion already. Check before adding one.
+
 ## Emacs Lisp Conventions
 
 - Custom private variables use the `my--` prefix.

@@ -1,0 +1,6 @@
+---
+- name: mise is installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+  vars:
+    pinned_install_tools: "{{ mise_pinned_tools }}"

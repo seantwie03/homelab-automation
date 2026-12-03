@@ -17,9 +17,9 @@ Runtime: ansible-pull on each host, writing /etc, /var, and home directories
   Flatpaks, scripts in /usr/local, user-space CLI tools, dotfiles
 ```
 
-A change belongs in the image if it installs software or writes under `/usr`,
-apart from `/usr/local`.
-Everything else belongs in a runtime role.
+A change belongs in the image if it installs software or writes under `/usr`, apart from `/usr/local`. Everything else belongs in a runtime role.
+
+Software that can run from `/usr/local`, a Flatpak, or a home directory installs at runtime (D4). The image keeps only what must integrate with the system, such as kernel modules, system services, and PAM or polkit modules, what Ansible needs to run, tools with no release build, and tools fine at whatever version Fedora packages, which each image build keeps current.
 
 ## Images
 
@@ -221,9 +221,9 @@ and newer GPUs, which covers the RTX 4070 SUPER and the RTX 2070.
 
 ### D4. Everyday CLI tools in `/usr/local`
 
-**Status:** proposed.
+**Status:** decided.
 
-Runtime Ansible downloads pinned release builds, verifies their checksums, installs each version into its own directory under `/usr/local/lib/<tool>/<version>`, and links the active version into `/usr/local/bin`, which is on every user's `PATH`. Root owns them and only Ansible changes them, so `sean` and the agent users run the same versions. Tools that update themselves, such as Claude Code and Codex, and language runtimes with per-project versions (Q8) install into each user's home instead, because they write to where they are installed. The image carries only what Ansible needs to run.
+Runtime Ansible downloads pinned release builds, verifies their checksums, installs each version into its own directory under `/usr/local/lib/<tool>/<version>`, points `/usr/local/lib/<tool>/current` at the active one, and links its commands through `current` into `/usr/local/bin`, which is on every user's `PATH`, with its bash completion in `/usr/local/share/bash-completion/completions`. The `pinned_install` role does this for every role that installs such tools, and keeps the two versions that were current most recently besides the active one. Root owns them and only Ansible changes them, so `sean` and the agent users run the same versions. Tools that update themselves, such as Claude Code and Codex, and language runtimes with per-project versions (Q8) install into each user's home instead, because they write to where they are installed. The image carries only what Ansible needs to run.
 
 **Why:** Updating a tool needs no image build or reboot. The same versions run on every host and for every user, switching back to an installed version needs no download, and no user, an agent included, can change the shared tools.
 

@@ -1,0 +1,25 @@
+# pinned_install Role - Monitoring
+
+## Current Versions
+
+```sh
+ls -l /usr/local/lib/*/current
+```
+
+Expected: each tool's `current` points to the version its calling role pins, such as `cli_pinned_tools` in the `cli` role's `vars/main.yml`.
+
+## Old Versions
+
+```sh
+for d in /usr/local/lib/*/; do printf '%s: ' "$d"; ls -t "$d" | grep -v current | tr '\n' ' '; echo; done
+```
+
+Expected: at most three version directories per tool, the current one and the two that were current most recently, newest first.
+
+## Links
+
+```sh
+find /usr/local/bin /usr/local/share/bash-completion/completions -xtype l
+```
+
+Expected: no output. The role removes the links it made that its lists no longer name, and the `remove` entry point removes a tool's links with it, so a dangling link points into a tool dropped from a list without being removed, or was made by hand.

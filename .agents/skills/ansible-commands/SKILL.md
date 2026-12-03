@@ -25,6 +25,9 @@ Use the narrowest useful command:
 - use `ansible-doc <module_or_plugin>` to verify module arguments and behavior
 - use `ansible-playbook --syntax-check <playbook>.yml` for syntax validation
 - use `ansible-lint` for repository linting
+- for playbooks under `immutable/`, set `ANSIBLE_CONFIG=immutable/ansible.cfg`
+  for `--syntax-check` and `ansible-lint`, so their roles resolve to the
+  overlay's roles; the root `.ansible-lint.yml` skips those playbooks
 
 When an Ansible command fails, report whether it failed because of syntax,
 missing collections, inventory or host targeting, permissions, or sandboxing. If

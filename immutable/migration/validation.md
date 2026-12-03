@@ -54,8 +54,7 @@ Review "Installing", "Prerequisites", and "Installer ISO" in
 
 ## 2. Build the image
 
-Review `immutable/images/Containerfile.kde`, `scripts/*.sh`, `keys/`, and
-`bin/h`. The first build pulls the Kinoite base image, about 7 GB.
+Review `immutable/images/Containerfile.kde`, `scripts/*.sh`, and `keys/`. The first build pulls the Kinoite base image, about 7 GB.
 
 - [ ] Build and lint the image:
 
@@ -128,9 +127,7 @@ Review `immutable/x1carbon18.yml`, `immutable/ansible.cfg`, the roles under
 
 ## 6. Rehearse the bootstrap
 
-Review the `ansible_pull` role's README and `immutable/images/bin/h`. The
-bootstrap clones `main` from GitHub, so it tests what is pushed, not the
-working tree.
+Review the `ansible_pull` role's README and its `templates/h.sh.j2`. The bootstrap clones `main` from GitHub, so it tests what is pushed, not the working tree.
 
 - [ ] Boot a fresh VM, then, in its root shell, run the first-run command from
   "Bootstrap" in `immutable/roles/system/ansible_pull/README.md`:

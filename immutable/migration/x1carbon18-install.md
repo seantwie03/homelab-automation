@@ -14,7 +14,7 @@ The install wipes the system disk, including the current Fedora install and its 
 
    ```sh
    git diff --stat <commit> main -- immutable/images/Containerfile.kde \
-       immutable/images/scripts immutable/images/keys immutable/images/bin
+       immutable/images/scripts immutable/images/keys
    ```
 
    `test image` alone is not enough: it also passes on an older build that lacks packages the playbook's roles need.

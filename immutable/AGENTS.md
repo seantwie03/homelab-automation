@@ -36,6 +36,17 @@ Runtime roles own `/etc`, `/var`, `/usr/local`, and home directories: host
 configuration, per-host service enablement, mounts, users and groups,
 Flatpaks, scripts, user-space tools, and dotfiles.
 
+Install software with the `pinned_install` role (D4 in `immutable/docs/architecture.md`), except:
+
+- Install it in the image when it ships only as an RPM, something in the image needs it, or it integrates with the OS.
+- Install it in the image when Fedora packages it and any recent version will do, such as 7-Zip or `wget`. Image builds keep it current, with no version to bump.
+- Install it with mise when it's a development tool whose version can differ from project to project.
+- Install it with a bespoke Ansible task when it updates itself, such as Claude Code. The task runs the software's own installer once, into the user's home, and leaves updates to the software, since pinning a version would undo every update.
+
+A development tool that also updates itself, such as Rust, which rustup updates, goes with mise. Flatpak stays available for trying software out; software you keep follows the rules above.
+
+Software that integrates with the OS includes kernel modules and drivers, system services with their units and SELinux policy, and PAM or polkit modules. Google Chrome is in the image because 1Password's browser integration needs it outside a Flatpak.
+
 Runtime roles must not:
 
 - Install or remove packages (`ansible.builtin.package`, `dnf`, `rpm_key`,
@@ -48,8 +59,15 @@ Runtime roles must not:
 
 Scripts that systemd, root, or `sudo` run, and tools that every user shares, go in `/usr/local/bin`. Tools that update themselves, and tools only one user needs, go in that user's home directory.
 
-When a runtime role needs a package, add the package to the image build and
-list it in the role's README as an image requirement.
+When a runtime role needs a package that only the image can provide, add the package to the image build and list it in the role's README as an image requirement.
+
+## Standard Fedora
+
+Runtime roles also work on a standard, package-based Fedora install when that is convenient, such as listing a path both under `/home` and under `/var/home`, where bootc hosts keep home directories. A role that does not support standard Fedora says so in its README, with the reason. Runtime roles never install packages, so on standard Fedora the packages a role's README lists as image requirements must be installed some other way.
+
+## Home directories
+
+A role creates the directories it needs inside a user's home with mode `0700`, owned by that user. Fedora creates home directories `0700`, which the `core` role keeps; `0700` inside keeps a home's contents private even if the home directory is ever opened, for example to other users or the coding agent. Two roles that create the same directory must give it the same mode, or each run changes it back and forth.
 
 ## Image builds
 
@@ -63,7 +81,7 @@ assume a role installs the package at runtime.
 
 ## Validation
 
-- `ansible-lint`
+- `ansible-lint` from the repository root, which lints every role, and `ANSIBLE_CONFIG=immutable/ansible.cfg ansible-lint immutable/*.yml`, which checks the overlay playbooks against the overlay's roles. The root run skips those playbooks, because the root `ansible.cfg` would resolve their roles to the root roles of the same names.
 - After changing anything under `immutable/images/`, run the checks in
   "Changing an image" in `immutable/images/README.md`. Use the
   `test-bootc-image` skill for the VM test.

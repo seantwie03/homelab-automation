@@ -1,0 +1,79 @@
+---
+# The remove entry point: removes tools pinned_install installed, by name,
+# with their links. Include it with tasks_from: remove.
+#
+# Removing a tool deletes /usr/local/lib/<name>, so each name must be a plain
+# directory name, which keeps that path inside /usr/local/lib.
+- name: removed pinned tool names are plain directory names
+  ansible.builtin.assert:
+    that:
+      - pinned_install_removed_tools | reject('match', '^[a-z0-9][a-z0-9._-]*$') | list | length == 0
+    quiet: true
+    fail_msg: >-
+      pinned_install: pinned_install_removed_tools must name plain directory
+      names: {{ pinned_install_removed_tools }}
+
+- name: removed pinned tools' directories are registered
+  ansible.builtin.stat:
+    path: /usr/local/lib/{{ item }}
+    follow: false
+  loop: "{{ pinned_install_removed_tools }}"
+  register: pinned_install_remove_dirs
+
+- name: removed pinned tools' current links are registered
+  ansible.builtin.stat:
+    path: /usr/local/lib/{{ item }}/current
+    follow: false
+  loop: "{{ pinned_install_removed_tools }}"
+  register: pinned_install_remove_current
+
+# Every tool pinned_install installs has a current link in its directory.
+# Installed: the directory has one, so it goes. Gone: no directory, though
+# links into it may remain from an interrupted removal. Foreign: a directory
+# without a current link, put there by something else, so it stays.
+- name: removed pinned tools are sorted by what is on disk
+  ansible.builtin.set_fact:
+    pinned_install_remove_installed: "{{ with_current }}"
+    pinned_install_remove_gone: "{{ pinned_install_remove_dirs.results | rejectattr('stat.exists') | map(attribute='item') | list }}"
+    pinned_install_remove_foreign: >-
+      {{ pinned_install_remove_dirs.results | selectattr('stat.exists') | map(attribute='item') | list
+        | difference(with_current) }}
+  vars:
+    with_current: >-
+      {{ pinned_install_remove_current.results | selectattr('stat.islnk', 'defined')
+        | selectattr('stat.islnk') | map(attribute='item') | list }}
+
+- name: directories pinned_install did not install are reported and left in place
+  ansible.builtin.debug:
+    msg: >-
+      pinned_install: /usr/local/lib/{{ item }} has no current link, so
+      pinned_install did not install it; it is left in place
+  loop: "{{ pinned_install_remove_foreign }}"
+
+# A removed tool's links point through its current link. GNU find prints each
+# link's own target, which find in Ansible does not report.
+- name: command and completion links into pinned tools are registered
+  ansible.builtin.command:
+    cmd: >-
+      find /usr/local/bin /usr/local/share/bash-completion/completions
+      -maxdepth 1 -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
+  register: pinned_install_links
+  changed_when: false
+
+- name: removed pinned tools' links are absent
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ pinned_install_links.stdout_lines
+      | select('match', '^[^ ]+ /usr/local/lib/(' ~ names | map('regex_escape') | join('|') ~ ')/current/')
+      | map('split', ' ') | map('first') | list
+      if names | length > 0 else [] }}
+  vars:
+    names: "{{ pinned_install_remove_installed + pinned_install_remove_gone }}"
+
+- name: removed pinned tools are absent
+  ansible.builtin.file:
+    path: /usr/local/lib/{{ item }}
+    state: absent
+  loop: "{{ pinned_install_remove_installed }}"

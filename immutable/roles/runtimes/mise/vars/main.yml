@@ -1,0 +1,17 @@
+---
+# mise, installed for every user by the pinned_install role, whose README
+# describes each field. To update it, change its version and URL together, and
+# take the new checksum from GitHub's digest of the asset:
+#   gh api repos/jdx/mise/releases/tags/TAG --jq '.assets[] | "\(.name) \(.digest)"'
+# The README shows how to check that checksum against mise's signed list.
+mise_pinned_tools:
+  - name: mise
+    version: 2026.12.0
+    url: https://github.com/jdx/mise/releases/download/v2026.12.0/mise-v2026.12.0-linux-x64-musl.tar.gz
+    checksum: sha256:19ad45f6b53a90d8adb8dcbb1a33acdeb227a3e687770c85204bea5259c42b52
+    format: tar
+    strip: 1
+    links:
+      - {command: mise, path: bin/mise}
+    completions:
+      - {command: mise, args: completion bash}

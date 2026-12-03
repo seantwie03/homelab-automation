@@ -25,9 +25,4 @@ COPY keys/google.asc /tmp/keys/
 COPY scripts/google-chrome.sh /tmp/scripts/
 RUN /tmp/scripts/google-chrome.sh && rm -rf /tmp/scripts /tmp/keys
 
-# h manages this host's ansible-pull. Its settings come from
-# /etc/ansible-pull.conf, which the ansible_pull role writes.
-COPY --chmod=0755 bin/h /usr/bin/h
-COPY --chmod=0644 bin/h.bash-completion /usr/share/bash-completion/completions/h
-
 RUN bootc container lint --fatal-warnings

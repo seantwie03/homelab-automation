@@ -1,0 +1,18 @@
+---
+# Bash completions, each with the version it is generated for.
+python_completions:
+  - command: uv
+    version: "{{ uv_version }}"
+    cmd: "/home/{{ user }}/.local/bin/uv generate-shell-completion bash"
+  - command: uvx
+    version: "{{ uv_version }}"
+    cmd: "/home/{{ user }}/.local/bin/uvx --generate-shell-completion bash"
+  - command: ruff
+    version: "{{ ruff_version }}"
+    cmd: "/home/{{ user }}/.local/bin/ruff generate-shell-completion bash"
+  - command: ty
+    version: "{{ ty_version }}"
+    cmd: "/home/{{ user }}/.local/bin/ty generate-shell-completion bash"
+  - command: pyrefly
+    version: "{{ pyrefly_version }}"
+    cmd: "/home/{{ user }}/.local/bin/pyrefly completion --shell bash"

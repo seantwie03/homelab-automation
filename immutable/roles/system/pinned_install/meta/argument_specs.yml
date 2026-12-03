@@ -1,0 +1,179 @@
+---
+# The contract for pinned_install's variables. Ansible enforces what this
+# spec can express: presence, types, choices, and the relations between a
+# completion's fields. Rules it cannot express, such as patterns and
+# conditions between fields, are stated in the descriptions marked "Checked
+# by the role"; tasks/input_validation.yml checks them for every tool before installing
+# any. Read the whole contract with:
+#   ansible-doc -t role -r immutable/roles/system pinned_install
+argument_specs:
+  main:
+    short_description: Installs pinned release builds into /usr/local.
+    description:
+      - >-
+        Downloads each tool's pinned release, verifies its checksum, unpacks
+        it into /usr/local/lib/<name>/<version>, points
+        /usr/local/lib/<name>/current at it, and links its commands and bash
+        completions through current.
+      - >-
+        Keeps the current version and the pinned_install_keep_old versions
+        that were current most recently, and removes older ones. The README's
+        "Old versions" describes how it decides.
+      - >-
+        Every tool is checked before any is installed, so an invalid entry
+        fails the run before anything changes.
+    options:
+      pinned_install_tools:
+        description:
+          - The tools to install, one entry per tool.
+          - >-
+            Checked by the role: tool names, link commands, completion
+            commands, and URLs are each unique across the list. Each tool
+            has one current link, each command one link, and each completion
+            one file, so two entries naming the same one would replace each
+            other on every run; a repeated URL is usually an entry copied
+            from another tool and not fully updated.
+        type: list
+        elements: dict
+        required: true
+        options:
+          name:
+            description:
+              - The tool's directory under /usr/local/lib.
+              - >-
+                Checked by the role: matches ^[a-z0-9][a-z0-9._-]*$, so a
+                plain directory name of lowercase letters, digits, dots,
+                underscores, and hyphens. Pruning removes directories beside
+                a tool's versions, so the name must not reach outside them.
+            type: str
+            required: true
+          version:
+            description:
+              - The version, which names its directory.
+              - >-
+                Checked by the role: matches ^[A-Za-z0-9][A-Za-z0-9._+-]*$,
+                so a plain directory name, and is not current, which names
+                the link.
+            type: str
+            required: true
+          url:
+            description: The release asset to download.
+            type: str
+            required: true
+          checksum:
+            description: The asset's checksum, in get_url's form, such as sha256:<hex>.
+            type: str
+            required: true
+          format:
+            description: tar for a tar archive, compressed or not, zip, or binary for a single executable.
+            type: str
+            required: true
+            choices: [tar, zip, binary]
+          strip:
+            description:
+              - Leading directories to remove when unpacking a tar.
+              - >-
+                Checked by the role: 0 or more, and only for format tar. For
+                zip or binary, leave it unset or 0.
+            type: int
+            default: 0
+          links:
+            description:
+              - >-
+                Commands to link into /usr/local/bin. For a binary, the path
+                names the downloaded file.
+              - >-
+                Checked by the role: at least one. For format binary, every
+                path is the same file name, with no /, since a binary is one
+                file at the top of its version directory; two commands for
+                that file are allowed.
+            type: list
+            elements: dict
+            required: true
+            options:
+              command:
+                description:
+                  - The command's name in /usr/local/bin.
+                  - >-
+                    Checked by the role: a plain name matching
+                    ^[A-Za-z0-9][A-Za-z0-9._+-]*$, so the link stays in
+                    /usr/local/bin.
+                type: str
+                required: true
+              path:
+                description:
+                  - The command's path in the version directory.
+                  - >-
+                    Checked by the role: relative, made of letters, digits,
+                    and ._+- separated by single slashes, with no . or ..
+                    segment, so it stays inside the version directory.
+                type: str
+                required: true
+          completions:
+            description:
+              - >-
+                The tool's bash completions, one per command, which
+                bash-completion loads on the command's first completion. Each
+                has exactly one of path or args, which Ansible enforces.
+            type: list
+            elements: dict
+            default: []
+            options:
+              command:
+                description:
+                  - The command the completion is for, which names its file.
+                  - >-
+                    Checked by the role: a plain name matching
+                    ^[A-Za-z0-9][A-Za-z0-9._+-]*$.
+                type: str
+                required: true
+              path:
+                description:
+                  - A completion file the release ships, in the version directory.
+                  - >-
+                    Checked by the role: relative, made of letters, digits,
+                    and ._+- separated by single slashes, with no . or ..
+                    segment, so it stays inside the version directory.
+                type: str
+              args:
+                description:
+                  - >-
+                    Arguments that make the command print its completion,
+                    generated once per version, during the staged install,
+                    into <command>.bash in the version directory.
+                  - >-
+                    Checked by the role: command is one of the tool's own
+                    links, which runs to generate it.
+                type: str
+            mutually_exclusive:
+              - [path, args]
+            required_one_of:
+              - [path, args]
+      pinned_install_keep_old:
+        description:
+          - How many versions besides the current one stay installed.
+          - "Checked by the role: 0 or more. 0 keeps only the current version."
+        type: int
+        default: 2
+  remove:
+    short_description: Removes tools pinned_install installed, with their links.
+    description:
+      - >-
+        Include with tasks_from: remove. For each name, removes
+        /usr/local/lib/<name> and the links into it through its current link,
+        in /usr/local/bin and /usr/local/share/bash-completion/completions.
+      - >-
+        Removes only a directory with its own current link, which every tool
+        pinned_install installs has. A directory without one was put there by
+        something else; the role reports it and leaves it in place.
+    options:
+      pinned_install_removed_tools:
+        description:
+          - The tools to remove, by name.
+          - >-
+            Checked by the role: each is a plain directory name, as name is
+            for pinned_install_tools, so /usr/local/lib/<name> cannot point
+            outside /usr/local/lib.
+        type: list
+        elements: str
+        required: true

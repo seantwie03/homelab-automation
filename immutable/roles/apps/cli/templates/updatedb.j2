@@ -1,0 +1,88 @@
+#!/bin/bash
+# Runs updatedb without the directories locate should skip: version control,
+# IDE, dependency, build, test-cache, and container-storage directories by
+# name, and application data by path. plocate-updatedb.service runs this
+# wrapper too, so the timer and an interactive updatedb skip the same ones.
+prunenames=(
+    .angular
+    .ansible
+    .astro
+    .btrbk_snapshots
+    .bundle
+    .cache
+    .cabal-sandbox
+    .cargo
+    .dart_tool
+    .direnv
+    .eggs
+    .expo
+    .git
+    .gradle
+    .hg
+    .idea
+    .m2
+    .mypy_cache
+    .next
+    .nox
+    .nuxt
+    .parcel-cache
+    .pnpm-store
+    .pub-cache
+    .pytest_cache
+    .ruff_cache
+    .snapshots
+    .stack-work
+    .svelte-kit
+    .svn
+    .swiftpm
+    .terraform
+    .tmp
+    .tox
+    .turbo
+    .venv
+    .vite
+    .vscode
+    .yarn
+    .zig-cache
+    __pycache__
+    Bottles
+    bower_components
+    Carthage
+    DerivedData
+    Games
+    gems
+    Heroic
+    heroic
+    htmlcov
+    Lutris
+    lutris
+    node_modules
+    Pods
+    site-packages
+    Steam
+    steamapps
+    SteamLibrary
+    target
+    vendor
+    venv
+    wineprefixes
+    zig-out
+)
+# updatedb compares real paths: a home directory is under /home on standard
+# Fedora and under /var/home on bootc hosts, where /home links there. Each
+# system skips the entries that do not exist on it.
+prunepaths=(
+    /home/{{ user }}/.local/share
+    /home/{{ user }}/.local/src
+    /home/{{ user }}/.var/app
+    /var/home/{{ user }}/.local/share
+    /var/home/{{ user }}/.local/src
+    /var/home/{{ user }}/.var/app
+    /var/lib/containers
+    /var/lib/flatpak
+)
+exec /usr/bin/updatedb \
+    --add-prunenames "${prunenames[*]}" \
+    --add-prunepaths "${prunepaths[*]}" \
+    --prune-bind-mounts yes \
+    "$@"

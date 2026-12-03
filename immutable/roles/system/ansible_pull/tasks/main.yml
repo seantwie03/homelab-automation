@@ -20,13 +20,12 @@
       -exec chmod u=rwX,g=rwX,o=rX {} +
   changed_when: false
 
-- name: ansible-pull settings are written for the unit and h
-  ansible.builtin.template:
-    src: ansible-pull.conf.j2
-    dest: /etc/ansible-pull.conf
-    mode: 0644
-    owner: root
-    group: root
+# h and ansible-pull.service carry their own settings. Earlier versions of
+# this role wrote them to this file instead.
+- name: /etc/ansible-pull.conf is absent
+  ansible.builtin.file:
+    path: /etc/ansible-pull.conf
+    state: absent
 
 - name: ansible-pull service is templated
   ansible.builtin.template:
@@ -77,6 +76,22 @@
     owner: root
     group: root
     mode: 0755
+
+- name: homelab management script (h) is templated
+  ansible.builtin.template:
+    src: h.sh.j2
+    dest: /usr/local/bin/h
+    mode: 0750
+    owner: root
+    group: wheel
+
+- name: h bash completion is templated
+  ansible.builtin.template:
+    src: h_completion.bash.j2
+    dest: /etc/bash_completion.d/h_completion.bash
+    mode: 0644
+    owner: root
+    group: root
 
 - name: systemd daemon is reloaded
   ansible.builtin.systemd:

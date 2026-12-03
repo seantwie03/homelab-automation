@@ -6,13 +6,10 @@ _h() {
     COMPREPLY=()
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
-    local ANSIBLE_PULL_DIRECTORY ANSIBLE_PULL_PLAYBOOK
-    # shellcheck source=/dev/null
-    [ -r /etc/ansible-pull.conf ] && . /etc/ansible-pull.conf
-    local AUTOMATION_DIR="${ANSIBLE_PULL_DIRECTORY:-}"
+    local AUTOMATION_DIR="{{ playbook_path }}"
     # Playbooks live beside this host's playbook, such as immutable/.
     local playbook_dir prefix=""
-    playbook_dir="$(dirname "${ANSIBLE_PULL_PLAYBOOK:-.}")"
+    playbook_dir="$(dirname "{{ ansible_pull_playbook }}")"
     [ "$playbook_dir" != . ] && prefix="$playbook_dir/"
     local subcommands="edit commit git logs run test job help"
 
@@ -29,7 +26,7 @@ _h() {
                             yaml_files+=("${prefix}$(basename "$file")")
                         done < <(find "${AUTOMATION_DIR}/${playbook_dir}" -maxdepth 1 \( -name "*.yml" -o -name "*.yaml" \) ! -name ".*" -print0 2>/dev/null)
 
-                        if [ ${#yaml_files[@]} -gt 0 ]; then
+                        {% raw %}if [ ${#yaml_files[@]} -gt 0 ]; then{% endraw %}
                             mapfile -t COMPREPLY < <(compgen -W "${yaml_files[*]}" -- "${cur}")
                         fi
                     fi

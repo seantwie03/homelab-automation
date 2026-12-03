@@ -1,4 +1,4 @@
 ---
 dependencies:
   - role: core
-
+  - role: nextdns # ansible-pull.service waits for its dns-online.service
