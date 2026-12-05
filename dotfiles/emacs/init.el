@@ -965,6 +965,16 @@ When CHILDP is non-nil, make the new heading a child of the current one."
     (when (boundp 'eglot-inlay-hints-mode)
       (eglot-inlay-hints-mode -1)))
 
+  (defun my/eglot-start-flymake ()
+    "Run Flymake now in a buffer Eglot has just started managing.
+`eglot-ensure' connects from the post-command hook of the command that
+visited the file, and Flymake defers its first run while a command is
+still running, until the next command.  Diagnostics a fast server pushes
+meanwhile stay hidden until then.  Running Flymake now connects it to
+Eglot, which then reports each diagnostic as it arrives."
+    (when (and (eglot-managed-p) (bound-and-true-p flymake-mode))
+      (flymake-start)))
+
   (defun my/eglot-clear-connected-message ()
     "Clear Eglot's connection notice when it is still in the echo area."
     (when-let ((current (current-message)))
@@ -1016,7 +1026,10 @@ When CHILDP is non-nil, make the new heading a child of the current one."
              (js-ts-mode . my/eglot-typescript-contact)
              (typescript-ts-mode . my/eglot-typescript-contact)
              (tsx-ts-mode . my/eglot-typescript-contact)
-             (python-ts-mode . ("pyright-langserver" "--stdio"))
+             ;; useUv lets ty prepare an environment with uv for each PEP 723
+             ;; script, so a one-off script's dependencies resolve.
+             (python-ts-mode . ("ty" "server" :initializationOptions
+                                (:experimental (:useUv "scripts"))))
              (csharp-ts-mode . ("roslyn-language-server" "--stdio"))
              (rust-ts-mode . ("rust-analyzer"))
              (kotlin-ts-mode . ("intellij-server" "--stdio"))
@@ -1033,6 +1046,7 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   (html-ts-mode . my/eglot-ensure-angular-html)
   (eglot-connect . my/eglot-schedule-clear-connected-message)
   (eglot-managed-mode . my/eglot-disable-inlay-hints)
+  (eglot-managed-mode . my/eglot-start-flymake)
   (eglot-managed-mode . my/eglot-open-roslyn-workspace))
 
 ;; Emacs 30 compatibility. This package and its associated wrapper are safe

@@ -5,10 +5,10 @@ return {
     jdtls = "jdtls",
     kotlin_lsp = "kotlin-lsp",
     lua_ls = "lua-language-server",
-    pyright = "pyright",
     roslyn_ls = "roslyn-language-server",
     rust_analyzer = "rust-analyzer",
     ts_ls = "typescript-language-server",
+    ty = "ty",
     vue_ls = "vue-language-server",
     yamlls = "yaml-language-server",
 }

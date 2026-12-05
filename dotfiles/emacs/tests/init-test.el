@@ -112,6 +112,29 @@
             (should (= argument -1))))
       (set 'eglot-inlay-hints-mode original))))
 
+(ert-deftest my/eglot-start-flymake-runs-flymake-in-managed-buffers ()
+  (let (started)
+    (with-temp-buffer
+      (cl-letf (((symbol-function 'eglot-managed-p) (lambda () t))
+                ((symbol-function 'flymake-start)
+                 (lambda (&rest args) (setq started (or args t)))))
+        (setq-local flymake-mode t)
+        (my/eglot-start-flymake)
+        (should (eq started t))))))
+
+(ert-deftest my/eglot-start-flymake-skips-unmanaged-or-flymake-off-buffers ()
+  (let (started)
+    (with-temp-buffer
+      (cl-letf (((symbol-function 'flymake-start)
+                 (lambda (&rest _) (setq started t))))
+        (cl-letf (((symbol-function 'eglot-managed-p) (lambda () nil)))
+          (setq-local flymake-mode t)
+          (my/eglot-start-flymake))
+        (cl-letf (((symbol-function 'eglot-managed-p) (lambda () t)))
+          (setq-local flymake-mode nil)
+          (my/eglot-start-flymake))
+        (should-not started)))))
+
 (ert-deftest my/eglot-clear-connected-message-only-clears-connection-notice ()
   (let (cleared)
     (cl-letf (((symbol-function 'current-message)
@@ -214,6 +237,15 @@
   (should
    (equal (cdr (assq 'kotlin-ts-mode eglot-server-programs))
           '("intellij-server" "--stdio"))))
+
+(ert-deftest my/python-uses-tree-sitter-mode-and-ty ()
+  (require 'eglot)
+  (should (eq (cdr (assoc "\\.py\\'" auto-mode-alist))
+              'python-ts-mode))
+  (should
+   (equal (cdr (assq 'python-ts-mode eglot-server-programs))
+          '("ty" "server" :initializationOptions
+            (:experimental (:useUv "scripts"))))))
 
 (ert-deftest my/rust-uses-tree-sitter-mode-and-rust-analyzer ()
   (require 'eglot)

@@ -10,9 +10,9 @@ Each language server has a config file in `lsp/`. The filename is the Neovim LSP
 
 ```text
 lsp/lua_ls.lua
-lsp/pyright.lua
 lsp/rust_analyzer.lua
 lsp/ts_ls.lua
+lsp/ty.lua
 lsp/vue_ls.lua
 ```
 
@@ -23,9 +23,9 @@ Enabled servers are listed in `lua/config/lsp_servers.lua`. This file maps the N
 ```lua
 return {
     lua_ls = "lua-language-server",
-    pyright = "pyright",
     rust_analyzer = "rust-analyzer",
     ts_ls = "typescript-language-server",
+    ty = "ty",
     vue_ls = "vue-language-server",
 }
 ```
@@ -33,6 +33,8 @@ return {
 `lua/config/lsp.lua` enables every server listed in that table with `vim.lsp.enable()`.
 
 `lua/plugins/mason_tool_installer.lua` reads the same table and installs the Mason packages automatically.
+
+Python files use ty, Astral's type checker, as their language server, so the editor reports the same errors as `ty check`. Its `useUv = 'scripts'` option has ty prepare an environment with uv for each PEP 723 script, from the `# /// script` block that `uv add --script` writes, so a one-off script's dependencies resolve without a project. The option is experimental and needs uv 0.12.3 or later on `PATH`. A file outside any project uses its own directory as ty's workspace, because ty reports diagnostics only for files inside its workspace; `tests/lua/config/ty_lsp_test.lua` covers that choice.
 
 Rust files use the shared tree-sitter parser and `rust-analyzer`. Rust Analyzer
 uses its standard `cargo check` diagnostics.
