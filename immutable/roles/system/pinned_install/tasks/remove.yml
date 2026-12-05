@@ -51,26 +51,37 @@
   loop: "{{ pinned_install_remove_foreign }}"
 
 # A removed tool's links point through its current link. GNU find prints each
-# link's own target, which find in Ansible does not report.
+# link's own target, which find in Ansible does not report, on the line after
+# its path; stdout is split only at line breaks, unlike stdout_lines.
 - name: command, completion, and integration links into pinned tools are registered
   ansible.builtin.command:
-    cmd: >-
-      find /usr/local/bin /usr/local/share
-      -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
+    argv:
+      - find
+      - /usr/local/bin
+      - /usr/local/share
+      - -type
+      - l
+      - -lname
+      - /usr/local/lib/*/current/*
+      - -printf
+      - '%p\n%l\n'
   register: pinned_install_links
   changed_when: false
 
+# One rm for all of them, rather than a module call per link.
 - name: removed pinned tools' links are absent
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: >-
-    {{ pinned_install_links.stdout_lines
-      | select('match', '^[^ ]+ /usr/local/lib/(' ~ names | map('regex_escape') | join('|') ~ ')/current/')
-      | map('split', ' ') | map('first') | list
-      if names | length > 0 else [] }}
+  ansible.builtin.command:
+    argv: "{{ ['rm', '-f', '--'] + removed }}"
+  when: removed | length > 0
+  changed_when: true
   vars:
     names: "{{ pinned_install_remove_installed + pinned_install_remove_gone }}"
+    lines: "{{ (pinned_install_links.stdout | default('')).split('\n') }}"
+    removed: >-
+      {{ lines[0::2] | zip(lines[1::2])
+          | selectattr('1', 'match', '^/usr/local/lib/(' ~ names | map('regex_escape') | join('|') ~ ')/current/')
+          | map('first') | list
+        if names | length > 0 else [] }}
 
 - name: removed pinned tools are absent
   ansible.builtin.file:

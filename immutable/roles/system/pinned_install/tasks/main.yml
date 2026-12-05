@@ -53,25 +53,35 @@
 # entry names, such as a command dropped from links, a dropped integration
 # link, or one to a file a glob no longer matches. Links into any other
 # directory, such as another caller's tools, are left alone. GNU find prints
-# each link's own target, which find in Ansible does not report; commands and
-# targets contain no spaces, which input validation ensures.
+# each link's own target, which find in Ansible does not report, on the line
+# after its path; stdout is split only at line breaks, unlike stdout_lines.
 - name: command, completion, and integration links into pinned tools are registered
   ansible.builtin.command:
-    cmd: >-
-      find /usr/local/bin /usr/local/share
-      -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
+    argv:
+      - find
+      - /usr/local/bin
+      - /usr/local/share
+      - -type
+      - l
+      - -lname
+      - /usr/local/lib/*/current/*
+      - -printf
+      - '%p\n%l\n'
   register: pinned_install_links
   changed_when: false
 
+# One rm for every stale link, rather than a module call per link.
 - name: links of dropped commands, completions, and integration links are absent
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop: >-
-    {{ pinned_install_links.stdout_lines
-      | select('match', '^[^ ]+ /usr/local/lib/(' ~ managed ~ ')/current/')
-      | map('split', ' ') | map('first') | reject('in', expected) | list }}
+  ansible.builtin.command:
+    argv: "{{ ['rm', '-f', '--'] + stale }}"
+  when: stale | length > 0
+  changed_when: true
   vars:
+    lines: "{{ (pinned_install_links.stdout | default('')).split('\n') }}"
+    stale: >-
+      {{ lines[0::2] | zip(lines[1::2])
+        | selectattr('1', 'match', '^/usr/local/lib/(' ~ managed ~ ')/current/')
+        | map('first') | reject('in', expected) | list }}
     managed: "{{ pinned_install_tools | map(attribute='name') | map('regex_escape') | join('|') }}"
     expected: >-
       {{ pinned_install_tools | map(attribute='links') | flatten | map(attribute='command')

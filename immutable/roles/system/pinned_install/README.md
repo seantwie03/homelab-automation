@@ -61,7 +61,7 @@ In short, each entry is one tool:
     - {src: share/man/man1/*.1, dest: man/man1/}
   ```
 
-  The role reads the version directory on every run, so a new version's files are linked, and pruning removes the links of files a glob no longer matches. A glob that matches nothing fails the run, since the release has changed its layout. A run creates only the links that are missing, so a glob over hundreds of files costs one `find` once its links exist.
+  The role reads the version directory on every run, so a new version's files are linked, and pruning removes the links of files a glob no longer matches. A glob that matches nothing fails the run, since the release has changed its layout, and so does a match whose name holds a line break. Both checks run before `current` switches to the new version, so after a failed version bump, the previous version stays in use with its links. Any other character is fine: links travel through the role as `[src, dest]` pairs, never as text split at a separator. A run creates only the links that are missing, all with one `xargs ln` command rather than a module call per link, so a glob over hundreds of files adds well under a second to a first install, as in each `imgman test playbook`, and one `find` to later runs.
 
 ## Input Validation
 
@@ -96,7 +96,7 @@ After the install, the role prepares, in the installed version, any completion l
 
 ## Links
 
-After installing every tool in its list, the role removes the links it made that no entry names any more, such as the link of a command dropped from `links`, of a dropped completion, or of a dropped integration link. It recognizes its own links by their targets: a link in `/usr/local/bin` or anywhere under `/usr/local/share` that points through the `current` link of a tool its list installs. A removed integration link can leave its directory empty, such as `/usr/local/share/icons/hicolor/128x128/apps`; the role leaves directories in place. Links into any other directory, such as another caller's tools, are left alone.
+After installing every tool in its list, the role removes the links it made that no entry names any more, such as the link of a command dropped from `links`, of a dropped completion, or of a dropped integration link. It recognizes its own links by their targets: a link in `/usr/local/bin` or anywhere under `/usr/local/share` that points through the `current` link of a tool its list installs. It removes them with one `rm` command, however many there are. A removed integration link can leave its directory empty, such as `/usr/local/share/icons/hicolor/128x128/apps`; the role leaves directories in place. Links into any other directory, such as another caller's tools, are left alone.
 
 ## Removing
 
