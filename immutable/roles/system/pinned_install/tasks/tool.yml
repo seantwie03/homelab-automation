@@ -181,3 +181,90 @@
   loop: "{{ tool.completions | default([]) }}"
   loop_control:
     label: "{{ item.command }}"
+
+# Integration links: desktop entries, icons, man pages, and other files the
+# system finds under /usr/local/share, each linked through current. An entry
+# whose src ends in a glob, such as share/man/man1/*.1, stands for every file
+# it matches, each linked by its own name into the directory its dest names.
+# A run links only what is missing, so a glob over hundreds of files costs one
+# find per run once its links exist.
+- name: "{{ tool.name }} {{ tool.version }}'s integration link globs are expanded"
+  ansible.builtin.find:
+    paths: /usr/local/lib/{{ tool.name }}/{{ tool.version }}/{{ item.src | dirname }}
+    patterns: "{{ item.src | basename }}"
+  loop: "{{ tool.integration_links | default([]) | selectattr('src', 'search', '[*?]') | list }}"
+  loop_control:
+    label: "{{ item.src }}"
+  register: pinned_install_globs
+
+# A glob that matches nothing means the release changed its layout.
+- name: "{{ tool.name }} {{ tool.version }}'s integration link globs match files"
+  ansible.builtin.assert:
+    that:
+      - item.files | length > 0
+    quiet: true
+    fail_msg: >-
+      pinned_install: {{ tool.name }} {{ tool.version }}'s integration link
+      {{ item.item.src }} matches no file in its version directory
+  loop: "{{ pinned_install_globs.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.src }}"
+
+# Each link as "SRC DEST", relative to the version directory and to
+# /usr/local/share; paths contain no spaces, which input validation ensures.
+# The destinations also go to pruning, in main.yml.
+- name: "{{ tool.name }}'s integration links are listed"
+  ansible.builtin.set_fact:
+    pinned_install_tool_links: "{{ links }}"
+    pinned_install_integration_dests: "{{ pinned_install_integration_dests + links | map('split', ' ') | map('last') | list }}"
+  vars:
+    plain: "{{ tool.integration_links | default([]) | rejectattr('src', 'search', '[*?]') | list }}"
+    # One "SRC DEST;" per file a glob matches. A template made only of
+    # statements renders as null when it outputs nothing, hence the default.
+    globbed: >-
+      {% for result in pinned_install_globs.results | default([]) %}{% for file in result.files
+      %}{{ result.item.src | dirname }}/{{ file.path | basename }} {{ result.item.dest }}{{ file.path | basename }};{%
+      endfor %}{% endfor %}
+    links: >-
+      {{ plain | map(attribute='src') | zip(plain | map(attribute='dest')) | map('join', ' ') | list
+        + (globbed | default('', true)).split(';') | map('trim') | select | list }}
+
+# GNU find prints each link's own target, which find in Ansible does not report.
+- name: "{{ tool.name }}'s existing integration links are registered"
+  ansible.builtin.command:
+    cmd: >-
+      find /usr/local/share -type l
+      -lname '/usr/local/lib/{{ tool.name }}/current/*' -printf '%P %l\n'
+  register: pinned_install_tool_existing
+  changed_when: false
+  when: pinned_install_tool_links | length > 0
+
+# Each existing link turned into "SRC DEST" form, so a link that already
+# points where it should is left alone. In this folded scalar, backslashes
+# reach the regex as written, so the group references take one each.
+- name: "{{ tool.name }}'s missing integration links are listed"
+  ansible.builtin.set_fact:
+    pinned_install_tool_missing: "{{ pinned_install_tool_links | reject('in', present) | list }}"
+  vars:
+    present: >-
+      {{ pinned_install_tool_existing.stdout_lines | default([])
+        | map('regex_replace', '^([^ ]+) /usr/local/lib/' ~ (tool.name | regex_escape) ~ '/current/([^ ]+)$', '\2 \1')
+        | list }}
+
+- name: "{{ tool.name }}'s integration link directories exist"
+  ansible.builtin.file:
+    path: /usr/local/share/{{ item }}
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+  loop: "{{ pinned_install_tool_missing | map('split', ' ') | map('last') | map('dirname') | select | unique }}"
+
+- name: "{{ tool.name }}'s integration links are in /usr/local/share"
+  ansible.builtin.file:
+    src: /usr/local/lib/{{ tool.name }}/current/{{ item.split(' ') | first }}
+    dest: /usr/local/share/{{ item.split(' ') | last }}
+    state: link
+  loop: "{{ pinned_install_tool_missing }}"
+  loop_control:
+    label: "{{ item.split(' ') | last }}"

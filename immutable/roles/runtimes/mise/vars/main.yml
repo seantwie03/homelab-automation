@@ -15,3 +15,5 @@ mise_pinned_tools:
       - {command: mise, path: bin/mise}
     completions:
       - {command: mise, args: completion bash}
+    integration_links:
+      - {src: man/man1/mise.1, dest: man/man1/mise.1}

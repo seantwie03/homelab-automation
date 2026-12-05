@@ -19,7 +19,7 @@ Expected: at most three version directories per tool, the current one and the tw
 ## Links
 
 ```sh
-find /usr/local/bin /usr/local/share/bash-completion/completions -xtype l
+find /usr/local/bin /usr/local/share -xtype l -lname '/usr/local/lib/*/current/*'
 ```
 
 Expected: no output. The role removes the links it made that its lists no longer name, and the `remove` entry point removes a tool's links with it, so a dangling link points into a tool dropped from a list without being removed, or was made by hand.

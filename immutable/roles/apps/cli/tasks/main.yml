@@ -27,6 +27,9 @@
 - name: neovim is configured
   ansible.builtin.include_tasks: neovim.yml
 
+- name: emacs is configured
+  ansible.builtin.include_tasks: emacs.yml
+
 - name: asciinema is configured
   ansible.builtin.include_tasks: asciinema.yml
 

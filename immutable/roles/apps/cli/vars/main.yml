@@ -16,6 +16,8 @@ cli_pinned_tools:
       - {command: gh, path: bin/gh}
     completions:
       - {command: gh, args: completion -s bash}
+    integration_links:
+      - {src: share/man/man1/*.1, dest: man/man1/}
   - name: neovim
     version: 0.12.6
     url: https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-x86_64.tar.gz
@@ -25,6 +27,10 @@ cli_pinned_tools:
     links:
       - {command: nvim, path: bin/nvim}
       - {command: vim, path: bin/nvim}
+    integration_links:
+      - {src: share/applications/nvim.desktop, dest: applications/nvim.desktop}
+      - {src: share/icons/hicolor/128x128/apps/nvim.png, dest: icons/hicolor/128x128/apps/nvim.png}
+      - {src: share/man/man1/nvim.1, dest: man/man1/nvim.1}
   - name: tree-sitter
     version: 0.27.2
     url: https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.2/tree-sitter-cli-linux-x64.zip
@@ -69,3 +75,15 @@ cli_pinned_tools:
     strip: 1
     links:
       - {command: pyroclear, path: pyroclear}
+  # For Emacs's Markdown preview and export only: drop it once the Emacs
+  # configuration stops using it.
+  - name: pandoc
+    version: "3.14"
+    url: https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-linux-amd64.tar.gz
+    checksum: sha256:c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8
+    format: tar
+    strip: 1
+    links:
+      - {command: pandoc, path: bin/pandoc}
+    integration_links:
+      - {src: share/man/man1/pandoc.1.gz, dest: man/man1/pandoc.1.gz}

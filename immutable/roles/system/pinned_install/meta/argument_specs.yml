@@ -149,6 +149,47 @@ argument_specs:
               - [path, args]
             required_one_of:
               - [path, args]
+          integration_links:
+            description:
+              - >-
+                Files that integrate the tool with the system, such as desktop
+                entries, icons, and man pages, each linked from
+                /usr/local/share/<dest> to /usr/local/lib/<name>/current/<src>.
+                A src ending in a glob stands for every file it matches, each
+                linked by its own name into the directory dest names; a glob
+                that matches nothing fails the run.
+              - >-
+                Checked by the role: each dest is unique across the list, also
+                after globs expand, and is not under bash-completion/, which
+                completions owns.
+            type: list
+            elements: dict
+            default: []
+            options:
+              src:
+                description:
+                  - >-
+                    The file's path in the version directory, or a glob,
+                    such as share/man/man1/*.1, for every file it matches.
+                  - >-
+                    Checked by the role: relative, made of letters, digits,
+                    and ._+- separated by single slashes, with no . or ..
+                    segment, so it stays inside the version directory; *
+                    and ? only in its last segment.
+                type: str
+                required: true
+              dest:
+                description:
+                  - >-
+                    The link's path under /usr/local/share, such as
+                    applications/nvim.desktop, or for a glob, the directory
+                    its matches link into, ending in /, such as man/man1/.
+                  - >-
+                    Checked by the role: the same rules as src, without
+                    globs, so the link stays under /usr/local/share; it ends
+                    in / exactly when src is a glob.
+                type: str
+                required: true
       pinned_install_keep_old:
         description:
           - How many versions besides the current one stay installed.

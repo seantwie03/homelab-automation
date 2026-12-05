@@ -19,11 +19,12 @@ Steps specific to one tool stay in the calling role, after the include.
 /usr/local/lib/<name>/current                            -> <version>
 /usr/local/bin/<command>                                 -> /usr/local/lib/<name>/current/<path>
 /usr/local/share/bash-completion/completions/<command>   -> /usr/local/lib/<name>/current/<file>
+/usr/local/share/<dest>                                  -> /usr/local/lib/<name>/current/<src>
 ```
 
 A completion's file exists once, in the version directory, and bash-completion loads it through its link the first time the command is completed. A completion that must load when the shell starts instead, because it also completes other commands, as fzf's `**` trigger does, needs a step of its own in the calling role, since `pinned_install` links completions only where bash-completion loads them on demand.
 
-Every command and completion links through `current`, so switching versions changes only that link, which Ansible replaces atomically. Root owns everything, so no user, an agent included, can change the tools. The `current` symlink points to the version by a relative path, so it resolves both through `/usr/local` and through `/var/usrlocal`, its real path on bootc hosts.
+Every command, completion, and integration link goes through `current`, so switching versions changes only that link, which Ansible replaces atomically. Root owns everything, so no user, an agent included, can change the tools. The `current` symlink points to the version by a relative path, so it resolves both through `/usr/local` and through `/var/usrlocal`, its real path on bootc hosts.
 
 ## Tool fields
 
@@ -44,19 +45,37 @@ In short, each entry is one tool:
 - `completions`: each command's bash completion, of one of two kinds, which loads on the command's first completion from `/usr/local/share/bash-completion/completions`:
   - `path`: a file the release ships, in the version directory.
   - `args`: arguments that make the tool print its completion, generated once per version, during the staged install, into `<command>.bash` in the version directory.
+- `integration_links`: files that integrate the tool with the system, such as desktop entries, icons, and man pages, each as `src`, its path in the version directory, and `dest`, the link's path under `/usr/local/share`. Desktop sessions find desktop entries in `/usr/local/share/applications` and icons in `/usr/local/share/icons`, and `man` finds pages in `/usr/local/share/man` for commands in `/usr/local/bin`. Neovim's, for example:
+
+  ```yaml
+  integration_links:
+    - {src: share/applications/nvim.desktop, dest: applications/nvim.desktop}
+    - {src: share/icons/hicolor/128x128/apps/nvim.png, dest: icons/hicolor/128x128/apps/nvim.png}
+    - {src: share/man/man1/nvim.1, dest: man/man1/nvim.1}
+  ```
+
+  A `src` that ends in a glob, `*` or `?` in its last segment, stands for every file it matches, each linked by its own name into the directory `dest` names, which ends in `/`. gh's 243 man pages take one entry:
+
+  ```yaml
+  integration_links:
+    - {src: share/man/man1/*.1, dest: man/man1/}
+  ```
+
+  The role reads the version directory on every run, so a new version's files are linked, and pruning removes the links of files a glob no longer matches. A glob that matches nothing fails the run, since the release has changed its layout. A run creates only the links that are missing, so a glob over hundreds of files costs one `find` once its links exist.
 
 ## Input Validation
 
 Ansible enforces what the argument spec can express: required fields, types, `format`'s choices, and that a completion has exactly one kind. The spec cannot express patterns or conditions between fields, so the role checks those for every tool before installing any, and a bad entry fails the run before anything changes. The spec states each of these rules in its field's description, marked "Checked by the role":
 
 - `pinned_install_keep_old` is 0 or more.
-- Tool names, link commands, completion commands, and URLs are each unique across the list. Each tool has one `current` link, each command one link, and each completion one file, so two entries naming the same one would replace each other on every run. A repeated URL is usually an entry copied from another tool and not fully updated. The failure names the repeated values.
+- Tool names, link commands, completion commands, integration link destinations, and URLs are each unique across the list. Each tool has one `current` link, each command one link, each completion one file, and each integration link one destination, so two entries naming the same one would replace each other on every run. A repeated URL is usually an entry copied from another tool and not fully updated. The failure names the repeated values.
 - `name` and `version` are plain directory names, and `version` is not `current`. Pruning removes directories beside a version, so neither may reach outside its tool's directory.
 - `strip` is 0 or more, and only for a `tar`.
 - A tool has at least one command. A `binary` links one file at the top of its version directory, though more than one command may link it.
 - Command names are plain names, so links stay in their directories.
 - Paths are relative, made of letters, digits, and `._+-` separated by single slashes, with no `.` or `..` segment, so they stay inside the version directory.
 - A generated completion is for one of the tool's own commands.
+- No integration link goes under `bash-completion/`, which `completions` owns. Its `dest` follows the path rules above, so it stays under `/usr/local/share`. Its `src` may end in a glob, `*` or `?` in its last segment only, exactly when `dest` ends in `/`. Integration link destinations are unique within the list as written, and again after globs expand, before pruning.
 
 Uniqueness holds within one list. Two roles that each include `pinned_install` with their own list are checked separately, so a command both lists link would still collide; command names must be unique across callers.
 
@@ -77,7 +96,7 @@ After the install, the role prepares, in the installed version, any completion l
 
 ## Links
 
-After installing every tool in its list, the role removes the links it made that no entry names any more, such as the link of a command dropped from `links`, or of a dropped completion. It recognizes its own links by their targets: a link in `/usr/local/bin` or `/usr/local/share/bash-completion/completions` that points through the `current` link of a tool its list installs. Links into any other directory, such as another caller's tools, are left alone.
+After installing every tool in its list, the role removes the links it made that no entry names any more, such as the link of a command dropped from `links`, of a dropped completion, or of a dropped integration link. It recognizes its own links by their targets: a link in `/usr/local/bin` or anywhere under `/usr/local/share` that points through the `current` link of a tool its list installs. A removed integration link can leave its directory empty, such as `/usr/local/share/icons/hicolor/128x128/apps`; the role leaves directories in place. Links into any other directory, such as another caller's tools, are left alone.
 
 ## Removing
 
@@ -98,7 +117,7 @@ The entry point removes only what `pinned_install` installed:
 
 - Each name must be a plain directory name, as a tool's `name` must, so `/usr/local/lib/<name>` cannot point outside `/usr/local/lib`. A bad name fails the run before anything is removed.
 - It removes a directory only if the directory has its own `current` link, which every tool `pinned_install` installs has. A directory without one was put there by something else, such as Python packages in `/usr/local/lib/python3.x` on standard Fedora; the entry point reports it and leaves it in place.
-- It removes the links in `/usr/local/bin` and `/usr/local/share/bash-completion/completions` that point through the tool's `current` link, also for a tool whose directory is already gone, as after an interrupted removal.
+- It removes the links in `/usr/local/bin` and under `/usr/local/share` that point through the tool's `current` link, also for a tool whose directory is already gone, as after an interrupted removal.
 
 A run that removes nothing changes nothing, so the include can stay until every host has run it.
 

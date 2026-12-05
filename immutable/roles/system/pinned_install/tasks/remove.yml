@@ -52,11 +52,11 @@
 
 # A removed tool's links point through its current link. GNU find prints each
 # link's own target, which find in Ansible does not report.
-- name: command and completion links into pinned tools are registered
+- name: command, completion, and integration links into pinned tools are registered
   ansible.builtin.command:
     cmd: >-
-      find /usr/local/bin /usr/local/share/bash-completion/completions
-      -maxdepth 1 -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
+      find /usr/local/bin /usr/local/share
+      -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
   register: pinned_install_links
   changed_when: false
 

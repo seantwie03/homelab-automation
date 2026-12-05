@@ -1,0 +1,47 @@
+---
+# Emacs comes from the image: GNU publishes no Linux build of it. pandoc, which
+# it previews and exports documents with, is in cli_pinned_tools.
+- name: /home/{{ user }}/.config/emacs directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config/emacs
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: emacs config files and test support are symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/emacs/{{ item }}"
+    dest: /home/{{ user }}/.config/emacs/{{ item }}
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - early-init.el
+    - init.el
+    - scripts
+    - tests
+
+# The entry replaces the image's /usr/share/applications/emacs.desktop for the
+# user, under the same name, so pins and file associations keep using it. It
+# opens a frame on the Emacs server, starting the daemon if none is running.
+- name: user applications directories exist
+  ansible.builtin.file:
+    path: /home/{{ user }}/{{ item }}
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+  loop:
+    - .local
+    - .local/share
+    - .local/share/applications
+
+- name: emacs desktop entry opens frames on the emacs server
+  ansible.builtin.copy:
+    src: emacs.desktop
+    dest: /home/{{ user }}/.local/share/applications/emacs.desktop
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0644

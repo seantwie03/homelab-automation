@@ -1,6 +1,6 @@
 # CLI
 
-Installs and configures the command-line environment for the user named in the `user` variable: everyday tools, Neovim, the bash dotfiles, and `locate`.
+Installs and configures the command-line environment for the user named in the `user` variable: everyday tools, Neovim, Emacs, the bash dotfiles, and `locate`.
 
 The role depends on the Node.js and .NET runtime roles. Neovim plugins use Node.js, and Mason requires `dotnet` to install the Roslyn language server.
 
@@ -17,6 +17,9 @@ Tools with release builds are pinned downloads, as D4 in `immutable/docs/archite
 | `agg`         | `agg`         |
 | `yazi`        | `yazi`, `ya`  |
 | `pyroclear`   | `pyroclear`   |
+| `pandoc`      | `pandoc`      |
+
+Neovim's desktop entry, icon, and man page, and gh's man pages, through a glob, are linked into `/usr/local/share` through `pinned_install`'s `integration_links`, so the desktop's application menu lists Neovim, which opens in a terminal, and `man nvim` and `man gh-pr-create` work.
 
 Each tool's bash completion is installed with it, where it has one: a file the release ships, for `yazi` and `ya`, or one the tool generates, for `gh` and `tree-sitter`. Neovim, `asciinema`, `agg`, and pyroclear have none.
 
@@ -24,7 +27,13 @@ To update a tool, change its version and URL together in `cli_pinned_tools`, and
 
 ## Image requirements
 
-The image provides the Fedora packages the role needs: `git`, `tree`, `bind-utils`, `wl-clipboard`, and ImageMagick from the base image, and `gcc`, `inotify-tools`, `plocate`, `fd`, `bat`, `ripgrep`, and `fzf` from `images/scripts/base.sh`. `fd`, `bat`, `ripgrep`, and `fzf` are fine at whatever version Fedora packages, and their packages ship their bash completions. fzf's is in `/etc/bash_completion.d`, so it loads when the shell starts and its `**` trigger completes other commands' arguments. The role rebuilds `bat`'s cache on every run, so it matches the `bat` each image build brings. `gcc` compiles Neovim's tree-sitter parsers, and Neovim's LSP client watches files with `inotifywait`.
+The image provides the Fedora packages the role needs: `git`, `tree`, `bind-utils`, `wl-clipboard`, and ImageMagick from the base image, and `gcc`, `inotify-tools`, `plocate`, `fd`, `bat`, `ripgrep`, `fzf`, and Emacs from `images/scripts/base.sh`. `fd`, `bat`, `ripgrep`, and `fzf` are fine at whatever version Fedora packages, and their packages ship their bash completions. fzf's is in `/etc/bash_completion.d`, so it loads when the shell starts and its `**` trigger completes other commands' arguments. The role rebuilds `bat`'s cache on every run, so it matches the `bat` each image build brings. `gcc` compiles Neovim's tree-sitter parsers, and Neovim's LSP client watches files with `inotifywait`.
+
+## Emacs
+
+Emacs comes from the image, since GNU publishes no Linux build of it. Pandoc, which it previews and exports documents with, is a pinned release in `/usr/local` like the other tools, there only for Emacs: drop it from `cli_pinned_tools` once the Emacs configuration stops using it. The role configures Emacs: it links `early-init.el`, `init.el`, `scripts`, and `tests` from `dotfiles/emacs` into `~/.config/emacs`, where Emacs also keeps the packages, caches, and history it generates, outside the repository. Emacs finds Neovim's Mason language servers and tree-sitter parsers through `dotfiles/emacs/init.el`.
+
+It also installs `~/.local/share/applications/emacs.desktop`, which replaces the image's entry of the same name for the user, so taskbar pins and file associations still use it. It runs `emacsclient --alternate-editor= --create-frame`, so every launch opens a frame on the running Emacs server and starts the daemon if none is running; the daemon stops when its last frame closes (`server-stop-automatically` in `init.el`). The bash `em` and `emg` functions work the same way. The role installs it on every host, since it does nothing without a desktop. Compare it with `/usr/share/applications/emacs.desktop` after a major Emacs update, since it replaces the whole entry.
 
 ## Dotfiles
 

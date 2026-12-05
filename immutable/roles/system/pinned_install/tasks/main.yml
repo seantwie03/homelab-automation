@@ -24,6 +24,12 @@
     group: root
     mode: 0755
 
+# Each tool adds its integration link destinations, with globs expanded, for
+# pruning below. Facts outlive an include, so each include starts empty.
+- name: integration link destinations start empty
+  ansible.builtin.set_fact:
+    pinned_install_integration_dests: []
+
 - name: pinned tools are installed
   ansible.builtin.include_tasks: tool.yml
   loop: "{{ pinned_install_tools }}"
@@ -31,20 +37,33 @@
     loop_var: tool
     label: "{{ tool.name }} {{ tool.version }}"
 
+# Input validation checks destinations as written. This checks them after
+# globs expand, which can make two entries link the same file.
+- name: integration link destinations are unique after globs expand
+  ansible.builtin.assert:
+    that:
+      - pinned_install_integration_dests | unique | length == pinned_install_integration_dests | length
+    quiet: true
+    fail_msg: >-
+      pinned_install: more than one integration link would be
+      {% for dest in pinned_install_integration_dests | unique
+      %}{% if pinned_install_integration_dests | select('equalto', dest) | list | length > 1 %}{{ dest }} {% endif %}{% endfor %}
+
 # Links through the current link of a tool this list installs, but that no
-# entry names, such as a command dropped from links. Links into any other
+# entry names, such as a command dropped from links, a dropped integration
+# link, or one to a file a glob no longer matches. Links into any other
 # directory, such as another caller's tools, are left alone. GNU find prints
 # each link's own target, which find in Ansible does not report; commands and
 # targets contain no spaces, which input validation ensures.
-- name: command and completion links into pinned tools are registered
+- name: command, completion, and integration links into pinned tools are registered
   ansible.builtin.command:
     cmd: >-
-      find /usr/local/bin /usr/local/share/bash-completion/completions
-      -maxdepth 1 -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
+      find /usr/local/bin /usr/local/share
+      -type l -lname '/usr/local/lib/*/current/*' -printf '%p %l\n'
   register: pinned_install_links
   changed_when: false
 
-- name: links of dropped commands and completions are absent
+- name: links of dropped commands, completions, and integration links are absent
   ansible.builtin.file:
     path: "{{ item }}"
     state: absent
@@ -58,4 +77,5 @@
       {{ pinned_install_tools | map(attribute='links') | flatten | map(attribute='command')
           | map('regex_replace', '^', '/usr/local/bin/') | list
         + pinned_install_tools | map(attribute='completions', default=[]) | flatten | map(attribute='command')
-          | map('regex_replace', '^', '/usr/local/share/bash-completion/completions/') | list }}
+          | map('regex_replace', '^', '/usr/local/share/bash-completion/completions/') | list
+        + pinned_install_integration_dests | map('regex_replace', '^', '/usr/local/share/') | list }}

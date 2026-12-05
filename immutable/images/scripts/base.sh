@@ -10,6 +10,7 @@ set -euo pipefail
 # the cli role configures plocate's updatedb timer.
 # fzf's package installs its completion in /etc/bash_completion.d, so its **
 # trigger loads with every shell.
+# Emacs has no release build; the cli role configures it.
 dnf install -y \
     wget2-wget \
     7zip \
@@ -21,7 +22,8 @@ dnf install -y \
     fd-find \
     bat \
     ripgrep \
-    fzf
+    fzf \
+    emacs
 dnf clean all
 # tailscale ships its state and cache directories under /var, which bootc
 # copies only at install, so systemd-tmpfiles creates them at boot instead.

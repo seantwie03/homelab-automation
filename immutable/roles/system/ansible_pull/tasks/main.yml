@@ -20,13 +20,6 @@
       -exec chmod u=rwX,g=rwX,o=rX {} +
   changed_when: false
 
-# h and ansible-pull.service carry their own settings. Earlier versions of
-# this role wrote them to this file instead.
-- name: /etc/ansible-pull.conf is absent
-  ansible.builtin.file:
-    path: /etc/ansible-pull.conf
-    state: absent
-
 - name: ansible-pull service is templated
   ansible.builtin.template:
     src: ansible-pull.service.j2
