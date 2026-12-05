@@ -1,0 +1,17 @@
+---
+# KDE apps list a theme's icon directories when they load it, so an icon
+# directory created during a session stays unsearched until it is reloaded.
+# This sends each logged-in user's session the signal System Settings sends
+# when the icon theme changes, which makes KDE apps reload it. Sessions on
+# other desktops ignore it, and with nobody logged in it sends nothing.
+- name: desktop sessions reload their icons
+  ansible.builtin.shell:
+    cmd: |
+      for bus in /run/user/*/bus; do
+          [ -S "$bus" ] || continue
+          uid=${bus#/run/user/}
+          uid=${uid%/bus}
+          runuser -u "$(id -nu "$uid")" -- dbus-send --bus="unix:path=$bus" \
+              --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0 || true
+      done
+  changed_when: true

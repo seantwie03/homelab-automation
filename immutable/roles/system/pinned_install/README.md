@@ -45,7 +45,7 @@ In short, each entry is one tool:
 - `completions`: each command's bash completion, of one of two kinds, which loads on the command's first completion from `/usr/local/share/bash-completion/completions`:
   - `path`: a file the release ships, in the version directory.
   - `args`: arguments that make the tool print its completion, generated once per version, during the staged install, into `<command>.bash` in the version directory.
-- `integration_links`: files that integrate the tool with the system, such as desktop entries, icons, and man pages, each as `src`, its path in the version directory, and `dest`, the link's path under `/usr/local/share`. Desktop sessions find desktop entries in `/usr/local/share/applications` and icons in `/usr/local/share/icons`, and `man` finds pages in `/usr/local/share/man` for commands in `/usr/local/bin`. Neovim's, for example:
+- `integration_links`: files that integrate the tool with the system, such as desktop entries, icons, and man pages, each as `src`, its path in the version directory, and `dest`, the link's path under `/usr/local/share`. Desktop sessions find desktop entries in `/usr/local/share/applications` and icons in `/usr/local/share/icons`; KDE apps search an icon directory created during a session only after reloading the icon theme, so when the role creates integration links, a handler sends each logged-in user's session the signal that reloads it, and `man` finds pages in `/usr/local/share/man` for commands in `/usr/local/bin`. Neovim's, for example:
 
   ```yaml
   integration_links:

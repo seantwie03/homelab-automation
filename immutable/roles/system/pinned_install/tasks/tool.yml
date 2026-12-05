@@ -287,3 +287,4 @@
     links: "{{ pinned_install_tool_missing | map('last') | map('regex_replace', '^', '/usr/local/share/') | list }}"
   when: pinned_install_tool_missing | length > 0
   changed_when: true
+  notify: desktop sessions reload their icons
