@@ -1,17 +1,10 @@
 ---
-# The flatpak CLI rather than community.general's modules, which the image's
-# Ansible collections do not include.
-- name: system flatpak remotes are registered
-  ansible.builtin.command:
-    cmd: flatpak remotes --system --show-disabled --columns=name
-  register: flatpak_remotes
-  changed_when: false
-
 - name: flathub repository is added
-  ansible.builtin.command:
-    cmd: flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-  when: "'flathub' not in flatpak_remotes.stdout_lines"
-  changed_when: true
+  community.general.flatpak_remote:
+    name: flathub
+    flatpakrepo_url: https://dl.flathub.org/repo/flathub.flatpakrepo
+    method: system
+    state: present
 
 - name: flatpak system overrides directory exists
   ansible.builtin.file:
@@ -19,17 +12,8 @@
     state: directory
     mode: 0755
 
-- name: installed system flatpak apps are registered
-  ansible.builtin.command:
-    cmd: flatpak list --system --app --columns=application
-  register: flatpak_apps
-  changed_when: false
-  when: is_graphical_system
-
 - name: flatseal is installed on graphical systems
-  ansible.builtin.command:
-    cmd: flatpak install --system --noninteractive flathub com.github.tchx84.Flatseal
-  when:
-    - is_graphical_system
-    - "'com.github.tchx84.Flatseal' not in flatpak_apps.stdout_lines"
-  changed_when: true
+  ansible.builtin.include_tasks: install.yml
+  vars:
+    flatpak_apps: [com.github.tchx84.Flatseal]
+  when: is_graphical_system

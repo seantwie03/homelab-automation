@@ -6,7 +6,7 @@ Bootable container images for bootc hosts. A host boots one of these images, the
 
 - `Containerfile.<flavor>`: one per image, such as `Containerfile.kde` for `workstation-kde`.
 - `scripts/`: the build steps the Containerfiles run, one shell script each.
-- `keys/`: signing keys of the package repositories the scripts add.
+- `keys/`: signing keys of the package repositories and release packages the scripts install from.
 - `kickstart/`: one kickstart per host, `<host>.ks`, which installs the host on its hardware or as a VM.
 - `hosts.toml`: the hosts a VM can stand in for, with each host's flavor and VM resources.
 
@@ -20,6 +20,8 @@ Each image starts from a Fedora base pinned to a major version by the `FEDORA_MA
 - Tailscale. The `tailscale` role enables and configures it, and `systemd-tmpfiles` creates its state and cache directories under `/var` at boot.
 - The 1Password app and CLI, described under [1Password](#1password).
 - Google Chrome, described under [Google Chrome](#google-chrome).
+- Zoom, described under [Zoom](#zoom).
+- No Firefox package. `scripts/remove-firefox.sh` removes Kinoite's, and the `gui` role installs Mozilla's own build from Flathub, `org.mozilla.firefox`, the desktop entry Fedora's default browser settings already name.
 - Staged OS updates. `bootc-fetch-apply-updates.timer` is enabled, with a drop-in that runs `bootc upgrade` without `--apply`: it downloads a newer image and stages it an hour after boot and every 8 hours, and the host boots into it at the next reboot you do. Nothing reboots the host on its own.
 
 ## Changing an image
@@ -34,7 +36,7 @@ Each image starts from a Fedora base pinned to a major version by the `FEDORA_MA
 - Pin base images to a Fedora major version through `FEDORA_MAJOR_VERSION`. Never build from `:latest`.
 - Leave `/var` and `/run` empty. bootc copies the image's `/var` only at install, so anything left there never reaches upgraded hosts. Every Containerfile ends with `RUN bootc container lint --fatal-warnings`, which fails the build on leftovers and on any other lint warning. If a base image update introduces a warning you can't fix, skip that lint with `--skip NAME` and a comment explaining why. `bootc container lint --list` lists the lints.
 - To add a package repository with a signing key, check the key into `images/keys/`, install it under `/etc/pki/rpm-gpg/`, import it from that file, verify its full fingerprint, and keep `gpgcheck` enabled. Document how to rotate the key in this README.
-- To add an Ansible collection a role needs, add its `ansible-collection-*` package to `scripts/ansible.sh`.
+- To add an Ansible collection a role needs, add its `ansible-collection-*` package to `scripts/ansible.sh`. It installs `ansible.posix` and `community.general`.
 - After every change, build the image with `imgman image build`, which also runs the lint. Before committing, test it in VMs with `imgman test image --all`, which installs a host's disk again only if the image or the host's kickstart changed. See [imgman](../imgman/README.md).
 
 ## 1Password
@@ -66,6 +68,27 @@ gpg --show-keys --with-fingerprint images/keys/google.asc
 ```
 
 Check the new fingerprint against the one on Google's [Linux Software Repositories](https://www.google.com/linuxrepositories/) page, then set `fingerprint` in `scripts/google-chrome.sh` to it, with no spaces.
+
+## Zoom
+
+`scripts/zoom.sh` installs Zoom from its release RPM, to `/opt/zoom`. Zoom's programs look for their files under `/opt/zoom`, so it cannot run from `/usr/local` as a pinned release, which nixpkgs also works around by mounting it there. Graphical images run the script; a headless image leaves it out.
+
+Zoom has no package repository, so the script pins a release by version and SHA-256 checksum, then checks the package's signature with Zoom's key, `keys/zoom.asc`, whose fingerprint it verifies before importing it. To update Zoom, find the latest release, then set `version` and `sha256` in `scripts/zoom.sh`:
+
+```sh
+curl -fsSI https://zoom.us/client/latest/zoom_x86_64.rpm | grep -i '^location'
+curl -fsSL -o /tmp/zoom_x86_64.rpm https://zoom.us/client/VERSION/zoom_x86_64.rpm
+sha256sum /tmp/zoom_x86_64.rpm
+```
+
+If Zoom signs a release with a new key, the build fails at the signature check until the key is updated:
+
+```sh
+curl -fsSL https://zoom.us/linux/download/pubkey -o images/keys/zoom.asc
+gpg --show-keys --with-fingerprint images/keys/zoom.asc
+```
+
+Check the new fingerprint against the one on Zoom's [download page for Linux](https://zoom.us/download?os=linux), then set `fingerprint` in `scripts/zoom.sh` to it, with no spaces.
 
 ## Building
 

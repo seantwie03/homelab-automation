@@ -19,7 +19,7 @@ Runtime: ansible-pull on each host, writing /etc, /var, and home directories
 
 A change belongs in the image if it installs software or writes under `/usr`, apart from `/usr/local`. Everything else belongs in a runtime role.
 
-Software that can run from `/usr/local`, a Flatpak, or a home directory installs at runtime (D4). The image keeps only what must integrate with the system, such as kernel modules, system services, and PAM or polkit modules, what Ansible needs to run, tools with no release build, and tools fine at whatever version Fedora packages, which each image build keeps current.
+Software that can run from `/usr/local`, a Flatpak, or a home directory installs at runtime (D4). The image keeps only what must integrate with the system, such as kernel modules, system services, and PAM or polkit modules, what must run from `/opt`, what Ansible needs to run, tools with no release build, and tools fine at whatever version Fedora packages, which each image build keeps current.
 
 ## Images
 
@@ -329,7 +329,7 @@ reboots matter.
 
 Every image ships `/opt` as a directory, read-only on a running host, as fedora-bootc does. Kinoite links `/opt` to `/var/opt`, so images built on it replace the link with a directory (`images/scripts/opt.sh`).
 
-**Why:** bootc copies an image's `/var` only at install. Under Kinoite's link, a package that installs to `/opt` lands in `/var/opt` and never updates on an installed host. In the image, `/opt` updates with it, so packages such as 1Password and Google Chrome install unchanged, and every image has the same layout.
+**Why:** bootc copies an image's `/var` only at install. Under Kinoite's link, a package that installs to `/opt` lands in `/var/opt` and never updates on an installed host. In the image, `/opt` updates with it, so packages such as 1Password, Google Chrome, and Zoom install unchanged, and every image has the same layout.
 
 **Alternatives rejected:**
 
@@ -337,5 +337,5 @@ Every image ships `/opt` as a directory, read-only on a running host, as fedora-
 
 **Consequences:**
 
-- Runtime roles cannot write to `/opt`. The repository checkout lives at `/var/lib/homelab-automation`, writable on every image, and other runtime data goes under `/srv` or `/var`.
+- Runtime roles cannot write to `/opt`, so software that must run from there, such as Zoom, which looks for its files under `/opt/zoom`, goes in the image. The repository checkout lives at `/var/lib/homelab-automation`, writable on every image, and other runtime data goes under `/srv` or `/var`.
 - The checkout's SELinux label is the one for `/var/lib`, not `/opt`'s, and dotfiles in home directories link into it.

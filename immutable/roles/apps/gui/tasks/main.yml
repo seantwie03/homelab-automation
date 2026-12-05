@@ -1,0 +1,17 @@
+---
+# Zoom and Google Chrome come from the image, which puts them in /opt.
+- name: release builds are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+  vars:
+    pinned_install_tools: "{{ gui_pinned_tools }}"
+
+- name: kitty is configured
+  ansible.builtin.include_tasks: kitty.yml
+
+- name: graphical apps are installed from flathub
+  ansible.builtin.include_role:
+    name: flatpak
+    tasks_from: install
+  vars:
+    flatpak_apps: "{{ gui_flatpaks }}"

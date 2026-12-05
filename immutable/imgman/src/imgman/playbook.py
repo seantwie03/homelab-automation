@@ -87,10 +87,16 @@ def rsync_args(run_dir: Path, source: Path) -> list[str]:
 
 
 def playbook_command(playbook: str, config: str) -> list[str]:
-    """Returns the command that runs the playbook in the VM, as the ansible_pull unit does."""
+    """Returns the command that runs the playbook in the VM, as the ansible_pull unit does.
+
+    It also empties flatpak_apps, the list of apps each role passes to the flatpak role's
+    install entry point. Extra variables override every role's list, so tests install no
+    Flatpaks, which would download gigabytes into every fresh VM.
+    """
     return [
         "env", f"ANSIBLE_CONFIG={GUEST_CHECKOUT}/{config}", "PYTHONUNBUFFERED=True",
         "ansible-playbook", "--inventory", "localhost,", "--limit", "localhost",
+        "--extra-vars", '{"flatpak_apps": []}',
         "--diff", f"{GUEST_CHECKOUT}/{playbook}",
     ]  # fmt: skip
 

@@ -38,16 +38,17 @@ Flatpaks, scripts, user-space tools, and dotfiles.
 
 Install software with the `pinned_install` role (D4 in `immutable/docs/architecture.md`), except:
 
-- Install it in the image when it ships only as an RPM, something in the image needs it, or it integrates with the OS.
+- Install it in the image when it ships only as an RPM, it must run from `/opt`, something in the image needs it, or it integrates with the OS.
 - Install it in the image when it is a basic tool that rarely gains features, Fedora packages it, and any recent version will do, such as 7-Zip or `wget`. Image builds keep it current, with no version to bump.
+- Install it as a Flatpak when it's a graphical app that Flathub verifies, or that more than 25,000 people install a month, by Flathub's statistics. The image rules above come first.
 - Install it with mise when it's a development tool whose version can differ from project to project.
 - Install it with a bespoke Ansible task when it updates itself, such as Claude Code. The task runs the software's own installer once, into the user's home, and leaves updates to the software, since pinning a version would undo every update.
 
 Ask before adding anything to the image, even when one of these rules allows it. An image change costs a rebuild and a test of every host, and `images/scripts/base.sh` installs on every host, so it holds only what every host needs. Software one role needs belongs with that role, and software only some images need belongs in those images' own scripts.
 
-A development tool that also updates itself, such as Rust, which rustup updates, goes with mise. Flatpak stays available for trying software out; software you keep follows the rules above.
+A development tool that also updates itself, such as Rust, which rustup updates, goes with mise. Flatpak updates the apps it installs, so a graphical app whose upgrades must be chosen, such as Kitty, which teaching depends on, goes through `pinned_install` even if Flathub has it. Any app can also be tried out as a Flatpak first.
 
-Software that integrates with the OS includes kernel modules and drivers, system services with their units and SELinux policy, and PAM or polkit modules. Google Chrome is in the image because 1Password's browser integration needs it outside a Flatpak.
+Software that integrates with the OS includes kernel modules and drivers, system services with their units and SELinux policy, and PAM or polkit modules. Google Chrome is in the image because 1Password's browser integration needs it outside a Flatpak, and Zoom because its programs look for their files under `/opt/zoom`.
 
 Runtime roles must not:
 

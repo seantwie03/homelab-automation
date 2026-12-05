@@ -1,0 +1,24 @@
+---
+argument_specs:
+  main:
+    short_description: Adds the Flathub remote, and installs Flatseal on graphical systems.
+    description:
+      - >-
+        Adds Flathub as a system remote, creates /var/lib/flatpak/overrides
+        for system-wide permission overrides, and installs Flatseal through
+        the install entry point when is_graphical_system is true.
+    options: {}
+  install:
+    short_description: Installs Flathub apps as system Flatpaks.
+    description:
+      - >-
+        Include with tasks_from: install, after the main entry point has
+        added Flathub. Installs every app in flatpak_apps that is not
+        installed, with one flatpak install, and reports a change only then.
+        Flatpak updates the apps; the role never pins or updates them.
+    options:
+      flatpak_apps:
+        description: Flathub application IDs, such as org.mozilla.firefox.
+        type: list
+        elements: str
+        required: true

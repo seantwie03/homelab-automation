@@ -66,6 +66,11 @@ def test_playbook_command_uses_the_overlay_configuration() -> None:
     assert command[-1] == "/var/lib/homelab-automation/immutable/x1carbon18.yml"
 
 
+def test_playbook_command_installs_no_flatpaks() -> None:
+    command = playbook_command("immutable/x1carbon18.yml", "immutable/ansible.cfg")
+    assert command[command.index("--extra-vars") + 1] == '{"flatpak_apps": []}'
+
+
 def vm_dir(tmp_path: Path) -> Path:
     (tmp_path / "cid").write_text("1234\n")
     return tmp_path

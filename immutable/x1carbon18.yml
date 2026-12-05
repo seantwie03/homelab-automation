@@ -23,4 +23,4 @@
     - role: rust
     - role: dotnet
     - role: cli
-
+    - role: gui

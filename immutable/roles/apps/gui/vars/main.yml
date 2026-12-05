@@ -1,0 +1,38 @@
+---
+playbook_path: /var/lib/homelab-automation
+dotfiles_path: "{{ playbook_path }}/dotfiles"
+
+# Release builds in /usr/local (D4), installed by the pinned_install role,
+# whose README describes each field. To update Kitty, follow "Updating Kitty"
+# in this role's README: change its version and URL together, take the new
+# checksum from GitHub's digest of the asset, and check its signature.
+gui_pinned_tools:
+  - name: kitty
+    version: 0.51.1
+    url: https://github.com/kovidgoyal/kitty/releases/download/v0.51.1/kitty-0.51.1-x86_64.txz
+    checksum: sha256:d309be978f017dbdcccae175d281092fefe7c8bc64478fa620581604ab0b53c0
+    format: tar
+    links:
+      - {command: kitty, path: bin/kitty}
+      - {command: kitten, path: bin/kitten}
+    # Each generates the same script, which completes kitty and kitten both;
+    # bash-completion loads a command's file only when that command completes.
+    completions:
+      - {command: kitty, args: +complete setup bash}
+      - {command: kitten, args: __complete__ setup bash}
+    integration_links:
+      - {src: share/applications/kitty.desktop, dest: applications/kitty.desktop}
+      - {src: share/applications/kitty-open.desktop, dest: applications/kitty-open.desktop}
+      - {src: share/icons/hicolor/256x256/apps/kitty.png, dest: icons/hicolor/256x256/apps/kitty.png}
+      - {src: share/icons/hicolor/scalable/apps/kitty.svg, dest: icons/hicolor/scalable/apps/kitty.svg}
+      - {src: share/man/man1/*.1, dest: man/man1/}
+      - {src: share/man/man5/kitty.conf.5, dest: man/man5/kitty.conf.5}
+
+# Apps from Flathub, installed by the flatpak role, which Flatpak updates.
+# README.md explains which apps are Flatpaks.
+gui_flatpaks:
+  - org.mozilla.firefox
+  - org.inkscape.Inkscape
+  - org.qbittorrent.qBittorrent
+  - org.kde.haruna
+  - org.kde.skanpage

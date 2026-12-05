@@ -60,14 +60,7 @@ and prints `PASS` or `FAIL` for each check:
 With a current disk, `test image` takes about 20 seconds per host. A reinstall
 adds about 7 minutes.
 
-`test playbook` is the check to run before committing a change to a playbook,
-role, or dotfile. It copies the working tree, including uncommitted and
-untracked changes but not `.git` or ignored files, into the VM's
-`/var/lib/homelab-automation`, then runs the host's playbook twice as the
-`ansible_pull` unit runs it. The first run must succeed, and the second must
-change nothing. It reuses the host's running VM, so repeated runs take seconds;
-`machine run` gives it a fresh overlay first. `--verbose` prints each run's
-output.
+`test playbook` is the check to run before committing a change to a playbook, role, or dotfile. It copies the working tree, including uncommitted and untracked changes but not `.git` or ignored files, into the VM's `/var/lib/homelab-automation`, then runs the host's playbook twice as the `ansible_pull` unit runs it, plus `--extra-vars '{"flatpak_apps": []}'`, which overrides every role's list of Flatpak apps, so tests install none of them; they would download gigabytes into every fresh VM. The first run must succeed, and the second must change nothing. It reuses the host's running VM, so repeated runs take seconds; `machine run` gives it a fresh overlay first. `--verbose` prints each run's output.
 
 ## Exit status
 

@@ -8,7 +8,8 @@ dnf install -y \
     git \
     python3 \
     ansible-core \
-    ansible-collection-ansible-posix
+    ansible-collection-ansible-posix \
+    ansible-collection-community-general
 dnf clean all
 # bootc copies /var from the image only on first install, so leave nothing
 # there or in /run.

@@ -1,0 +1,28 @@
+---
+- name: /home/{{ user }}/.config directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: kitty dotfiles directory is symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/kitty"
+    dest: /home/{{ user }}/.config/kitty
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+# kitty.conf includes machine-specific.conf, which git ignores, so each host
+# links its own settings there.
+- name: machine-specific kitty config is symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/kitty/{{ ansible_facts['hostname'] }}.conf"
+    dest: "{{ dotfiles_path }}/kitty/machine-specific.conf"
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
