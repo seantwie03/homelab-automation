@@ -1,10 +1,6 @@
 ---
-# Bash completions, each with the version it is generated for. rustup
-# updates itself outside Ansible, so the version is the one it reports.
-rust_completions:
-  - command: rustup
-    version: "{{ rustup_reported.stdout.split()[1] }}"
-    cmd: "/home/{{ user }}/.cargo/bin/rustup completions bash rustup"
-  - command: cargo
-    version: "{{ rustup_reported.stdout.split()[1] }}"
-    cmd: "/home/{{ user }}/.cargo/bin/rustup completions bash cargo"
+# Each command's bash completion, loaded the first time the command is
+# completed in a shell.
+rust_completion_loaders:
+  - {command: rustup, generator: rustup completions bash rustup}
+  - {command: cargo, generator: rustup completions bash cargo}

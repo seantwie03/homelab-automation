@@ -28,7 +28,7 @@ The image provides the Fedora packages the role needs: `git`, `tree`, `bind-util
 
 ## Dotfiles
 
-The role links `dotfiles/bash/*` into the home directory, replacing the files a new home directory starts with, and links `dotfiles/nvim`, `dotfiles/bat`, and `dotfiles/asciinema` into `~/.config`.
+The role links `dotfiles/bash/*` into the home directory, replacing the files a new home directory starts with, and links `dotfiles/nvim`, `dotfiles/bat`, and `dotfiles/asciinema` into `~/.config`. It also puts `~/.local/bin`, where tools that update themselves install, on the desktop session's `PATH` through `~/.config/environment.d/50-local-bin.conf`; the bash dotfiles put it on shells' `PATH`.
 
 ## pyroclear
 

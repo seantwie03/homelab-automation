@@ -1,6 +1,5 @@
 ---
-# Bash completions, each with the version it is generated for.
-dotnet_completions:
-  - command: dotnet
-    version: "{{ dotnet_sdk_version }}"
-    cmd: "/home/{{ user }}/.dotnet/dotnet completions script bash"
+# Each command's bash completion, loaded from whichever SDK is active in the
+# current directory the first time the command is completed.
+dotnet_completion_loaders:
+  - {command: dotnet, generator: dotnet completions script bash}

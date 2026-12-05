@@ -1,3 +1,4 @@
 ---
-rustup_version: 1.29.3
-rustup_checksum: sha256:b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
+# The toolchain every user gets outside a project whose rust-toolchain.toml
+# names its own. mise installs rustup, then this toolchain through it.
+rust_version: 1.100.1

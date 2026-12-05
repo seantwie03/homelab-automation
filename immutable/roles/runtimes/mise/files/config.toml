@@ -5,5 +5,9 @@
 # A project's version files never make mise download what they name: run
 # `mise install` in the project to install its versions.
 auto_install = false
-# .nvmrc and .node-version select a project's Node.js version.
-idiomatic_version_file_enable_tools = ["node"]
+# .nvmrc and .node-version select a project's Node.js version, and
+# rust-toolchain.toml its Rust toolchain. Add a runtime's tool here, not in its
+# role's conf.d file: mise does not merge this list across files, and the last
+# file read replaces it. It accepts no wildcard. python is left out on
+# purpose: uv, not mise, chooses a project's Python from .python-version.
+idiomatic_version_file_enable_tools = ["node", "rust"]

@@ -8,7 +8,7 @@ The `pinned_install` role installs mise from `mise_pinned_tools` in `vars/main.y
 
 ## Configuration for every user
 
-- `/etc/mise/config.toml` turns off automatic installs, so a project's version files never make mise download what they name; a user runs `mise install` in the project instead. It also lets `.nvmrc` and `.node-version` select Node.js versions.
+- `/etc/mise/config.toml` turns off automatic installs, so a project's version files never make mise download what they name; a user runs `mise install` in the project instead. It also lets `.nvmrc` and `.node-version` select Node.js versions, and `rust-toolchain.toml` a Rust toolchain, so mise's shims agree with rustup's proxies.
 - `/etc/profile.d/mise.sh` puts `~/.local/share/mise/shims` on login shells' `PATH`, and `/usr/local/lib/environment.d/60-mise.conf` puts it on the desktop session's, for programs started outside a shell, such as editors' language servers. The file is not in `/etc/environment.d`: PAM reads that directory too, without expanding variables, so `$HOME` and `$PATH` there would leave every login, `su`, and `sudo` session with a broken `PATH`. A shim runs the version the current directory selects, so it also serves scripts and non-interactive commands.
 
 Each user's tools install into that user's home directory, `~/.local/share/mise`.

@@ -1,0 +1,4 @@
+# Managed by the rust role. The toolchain every user gets outside a project
+# whose rust-toolchain.toml names its own.
+[tools]
+rust = { version = "{{ rust_version }}", profile = "minimal", components = "clippy,rust-src" }

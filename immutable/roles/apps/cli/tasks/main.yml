@@ -53,6 +53,26 @@
       loop_control:
         label: "Symlinking {{ item.path | basename }}"
 
+# Tools that update themselves, such as Claude Code, install into
+# ~/.local/bin. The bash dotfiles put it on shells' PATH; this puts it on the
+# desktop session's, for programs started outside a shell.
+- name: /home/{{ user }}/.config/environment.d directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config/environment.d
+    state: directory
+    mode: 0700
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: /home/{{ user }}/.local/bin is on the session path
+  ansible.builtin.copy:
+    dest: /home/{{ user }}/.config/environment.d/50-local-bin.conf
+    content: |
+      PATH=${HOME}/.local/bin:${PATH}
+    mode: 0644
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
 - name: bat dotfiles directory is symlinked
   ansible.builtin.file:
     src: "{{ dotfiles_path }}/bat"
