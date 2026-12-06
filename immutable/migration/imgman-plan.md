@@ -172,11 +172,11 @@ imgman
 - **Purpose:** Tests Ansible playbook convergence and idempotence for a host against uncommitted local code.
 - **Under the hood:**
   1. Ensures the host's VM is running; if not, boots it with a fresh throwaway overlay, as `machine run` does: installing the disk only if it is missing and warning if it is stale (virtual graphics enabled by default; inspect live via `imgman machine gui` unless `--no-gui` is specified).
-  2. Uses `rsync --delete` over vsock SSH to sync the host's working tree, including uncommitted and untracked changes, into `/opt/homelab-automation` inside the VM (< 200ms).
+  2. Uses `rsync --delete` over vsock SSH to sync the host's working tree, including uncommitted and untracked changes, into `/var/lib/homelab-automation` inside the VM (< 200ms).
      - Excludes `.git` and anything matched by `.gitignore` (`--exclude=.git --filter=':- .gitignore'`), to keep the sync fast.
      - Once the playbook converges, `ansible-pull.timer` is enabled in the VM. A `systemd.unit-dropin.ansible-pull.service` credential, passed at every boot, adds `ConditionVirtualization=!vm` to the service, so the timer fires but the service is skipped instead of replacing the synced tree with the published branch. A skipped unit is not a failed unit, and the playbook's timer tasks still pass. The drop-in exists only while imgman boots the VM and is never written to the disk.
      - rsync treats `vsock/CID:/path` as a local path, because a slash comes before the colon. imgman gives rsync a plain host alias and passes the vsock target through `-e 'ssh -o ProxyCommand=...'` instead.
-  3. **First Run (Convergence):** Runs `ansible-playbook` against the synced tree, with the same playbook, inventory, and limit that the `ansible_pull` unit on `HOST` passes to `ansible-pull`. `ansible-pull` is not used because it requires `--url` and updates the checkout from git, which would discard or refuse the synced changes. Asserts a zero exit status and `failed=0`.
+  3. **First Run (Convergence):** Runs `ansible-playbook` against the synced tree, with the same playbook, inventory, and limit that the `ansible_pull` unit on `HOST` passes to `ansible-pull`, plus `--extra-vars '{"flatpak_apps": []}'`, which overrides every role's list of Flatpak apps so tests install none (until Phase 16 drops it). `ansible-pull` is not used because it requires `--url` and updates the checkout from git, which would discard or refuse the synced changes. Asserts a zero exit status and `failed=0`.
   4. **Second Run (Idempotency):** Runs the same `ansible-playbook` command a second time. Asserts **`changed=0`** and `failed=0` in the play recap.
   5. Leaves the VM running for immediate debugging unless `--rm` is passed.
 - **Options:**
