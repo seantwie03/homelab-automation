@@ -29,6 +29,10 @@ The system instance runs QEMU as the `qemu` user, which cannot read files in a h
 cp ~/Downloads/rhel-10.0-x86_64-dvd.iso /var/lib/libvirt/images/isos/
 ```
 
+## Snapshots
+
+virt-manager's snapshot dialog makes external snapshots by default: each writes an overlay file beside every disk with a file, and, for a running guest, a file of the guest's memory, which virt-manager puts in the directory of the guest's first disk with a file unless told otherwise. The dialog shows that path only for a running guest. Attach a guest's ISO after its hard disks, as `rhel-lab` does, so memory files land beside the OS disk in the `default` pool rather than in `isos/`. Each revert still adds a small overlay beside the ISO, in `isos/`: libvirt includes a read-only ISO in snapshots and reverts, and marking its disk `snapshot='no'` does not last, because libvirt drops the setting from a read-only disk's saved definition.
+
 ## virt-install
 
 The image's `virt-install` is on `PATH` and runs unconfined, as `rhel-lab` needs: its `create_vms.yml` runs `virt-install --location` on an ISO in `isos/` and injects a kickstart with `--initrd-inject`. virt-manager's Flatpak also bundles `virt-install`, but it runs in the sandbox, which cannot read `/var/lib/libvirt` or files outside the folders the Flatpak may use.
