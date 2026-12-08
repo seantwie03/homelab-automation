@@ -1,0 +1,64 @@
+---
+# A snapshot directory is a subvolume, so a snapshot of the subvolume that
+# holds it, such as var, leaves the snapshots out.
+- name: btrbk snapshot directories are subvolumes
+  ansible.builtin.command:
+    argv: [btrfs, subvolume, create, "{{ item.snapshot_dir }}"]
+    creates: "{{ item.snapshot_dir }}"
+  loop: "{{ btrbk_subvolumes }}"
+  loop_control:
+    label: "{{ item.snapshot_dir }}"
+
+# A snapshot keeps each file's mode from when it was taken, so a file made
+# private since would stay readable in older snapshots: only root reads them.
+# A new subvolume's top directory is unlabeled_t, so it gets the policy's
+# type, var_t under /var. The snapshots keep their source's labels.
+- name: btrbk snapshot directories are readable only by root
+  ansible.builtin.file:
+    path: "{{ item.snapshot_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: 0700
+    setype: _default
+  loop: "{{ btrbk_subvolumes }}"
+  loop_control:
+    label: "{{ item.snapshot_dir }}"
+
+- name: btrbk configuration file exists
+  ansible.builtin.template:
+    src: btrbk.conf.j2
+    dest: /etc/btrbk/btrbk.conf
+    owner: root
+    group: root
+    mode: 0644
+    validate: btrbk -c %s config print
+
+- name: btrbk.timer override directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/btrbk.timer.d
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+# The package's timer runs daily; the 24h retention needs hourly snapshots.
+- name: btrbk.timer runs hourly
+  ansible.builtin.copy:
+    src: btrbk-timer-override.conf
+    dest: /etc/systemd/system/btrbk.timer.d/override.conf
+    owner: root
+    group: root
+    mode: 0644
+  notify: btrbk.timer is restarted
+
+- name: systemd daemon is reloaded for btrbk.timer
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
+
+- name: btrbk.timer is enabled and started
+  ansible.builtin.service:
+    name: btrbk.timer
+    enabled: true
+    state: started

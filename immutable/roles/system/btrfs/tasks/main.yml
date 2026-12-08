@@ -1,0 +1,6 @@
+---
+- name: btrfs file systems are scrubbed monthly
+  ansible.builtin.include_tasks: scrub.yml
+
+- name: subvolumes are snapshotted hourly
+  ansible.builtin.include_tasks: btrbk.yml

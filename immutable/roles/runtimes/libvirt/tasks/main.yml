@@ -1,0 +1,78 @@
+---
+# libvirt, QEMU, and virt-install come from the image, whose presets enable
+# the sockets of libvirt's modular daemons, such as virtqemud.socket. The role
+# adds who manages virtual machines, where their ISOs go, and virt-manager.
+
+# libvirt's polkit rule lets the libvirt group manage qemu:///system without
+# a password.
+- name: user {{ user }} is in the libvirt group
+  ansible.builtin.user:
+    name: "{{ user }}"
+    groups: libvirt
+    append: true
+
+# The system instance runs QEMU as qemu, which cannot read a home directory,
+# so installer ISOs go here, where wheel adds them without sudo. Its parent is
+# systemd-tmpfiles', from the image.
+- name: iso directory exists
+  ansible.builtin.file:
+    path: /var/lib/libvirt/images/isos
+    state: directory
+    owner: root
+    group: wheel
+    mode: 0775
+
+- name: libvirt storage pools are listed
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-list, --all, --name]
+  register: libvirt_pool_list
+  changed_when: false
+
+- name: libvirt storage pools are defined
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-define-as, --name, "{{ item.name }}", --type, dir, --target, "{{ item.path }}"]
+  loop: "{{ libvirt_pools | rejectattr('name', 'in', libvirt_pool_list.stdout_lines | map('trim') | list) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+
+- name: libvirt storage pools' states are read
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-info, --pool, "{{ item.name }}"]
+  loop: "{{ libvirt_pools }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: libvirt_pool_info
+  changed_when: false
+
+- name: libvirt storage pools start at boot
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-autostart, --pool, "{{ item.item.name }}"]
+  loop: "{{ libvirt_pool_info.results | rejectattr('stdout', 'search', 'Autostart:\\s+yes') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  changed_when: true
+
+- name: libvirt storage pools are running
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-start, --pool, "{{ item.item.name }}"]
+  loop: "{{ libvirt_pool_info.results | rejectattr('stdout', 'search', 'State:\\s+running') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  changed_when: true
+
+- name: start-latest-snapshot script is deployed
+  ansible.builtin.copy:
+    src: start-latest-snapshot.py
+    dest: /usr/local/bin/start-latest-snapshot
+    owner: root
+    group: root
+    mode: 0755
+
+- name: virt-manager is installed from flathub
+  ansible.builtin.include_role:
+    name: flatpak
+    tasks_from: install
+  vars:
+    flatpak_apps: "{{ libvirt_flatpaks }}"
+  when: is_graphical_system

@@ -1,0 +1,12 @@
+# /etc/btrbk/btrbk.conf
+# This file is managed by Ansible. DO NOT EDIT MANUALLY.
+# See btrbk.conf(5). Paths are absolute, with no volume section.
+
+timestamp_format      long-iso
+snapshot_preserve_min latest
+{% for subvolume in btrbk_subvolumes %}
+
+subvolume {{ subvolume.path }}
+    snapshot_dir      {{ subvolume.snapshot_dir }}
+    snapshot_preserve {{ subvolume.snapshot_preserve }}
+{% endfor %}

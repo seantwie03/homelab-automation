@@ -75,8 +75,7 @@ adds about 7 minutes.
 
 ## Prerequisites
 
-Before doing any work, imgman checks what the command needs and lists
-everything missing at once.
+Before doing any work, imgman checks what the command needs and lists everything missing at once. On a bootc host, the image provides all of it except `uv`, which the `python` role installs, the installer ISO, and the disk space; `remote-viewer` comes only with graphical images.
 
 - Python 3.14 or later and `uv`.
 - `podman`, `qemu-system-x86_64`, `qemu-img`, and the OVMF firmware

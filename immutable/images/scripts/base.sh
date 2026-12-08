@@ -24,6 +24,13 @@ dnf install -y \
     ripgrep \
     fzf \
     emacs
+# Every host keeps its data on btrfs. The btrfs role configures btrbk's
+# snapshots and btrfsmaintenance's monthly scrub. Weak dependencies are left
+# out: btrbk's are mbuffer and pv, which only its send and receive to backup
+# targets use, and no host has one.
+dnf install -y --setopt=install_weak_deps=False \
+    btrbk \
+    btrfsmaintenance
 dnf clean all
 # tailscale ships its state and cache directories under /var, which bootc
 # copies only at install, so systemd-tmpfiles creates them at boot instead.

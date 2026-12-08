@@ -1,0 +1,37 @@
+---
+# btrfsmaintenance's scrub script reads its mount points from
+# /etc/sysconfig/btrfsmaintenance. Its default, /, is not btrfs on a bootc
+# host, where / is the composefs image, so it would scrub nothing. Its auto
+# setting takes each file system's first mount in findmnt's order, /etc on
+# a bootc host today, but /sysroot is on the same file system and read-only,
+# and a scrub through a read-only mount fails with EROFS. So the role lists
+# the first writable mount of each btrfs file system, whatever the order. A
+# scrub through any mount covers the whole file system.
+- name: btrfsmaintenance scrubs one writable mount of each btrfs file system
+  ansible.builtin.lineinfile:
+    path: /etc/sysconfig/btrfsmaintenance
+    regexp: ^{{ item.key }}=
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop:
+    - {key: BTRFS_SCRUB_MOUNTPOINTS, value: "{{ btrfs_scrub_mountpoints | join(':') }}"}
+    - {key: BTRFS_BALANCE_PERIOD, value: none}
+    - {key: BTRFS_TRIM_PERIOD, value: none}
+  loop_control:
+    label: "{{ item.key }}"
+  vars:
+    btrfs_scrub_mountpoints: >-
+      {{ ansible_facts['mounts'] | selectattr('fstype', 'equalto', 'btrfs')
+        | selectattr('options', 'match', 'rw(,|$)')
+        | groupby('device') | map(attribute='list') | map('first')
+        | map(attribute='mount') | list }}
+
+- name: systemd daemon is reloaded for btrfs-scrub.timer
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
+
+- name: btrfs-scrub.timer is enabled and started
+  ansible.builtin.service:
+    name: btrfs-scrub.timer
+    enabled: true
+    state: started

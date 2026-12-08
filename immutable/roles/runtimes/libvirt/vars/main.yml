@@ -1,0 +1,14 @@
+---
+# Storage pools of the system instance. virt-manager's Flatpak sees only its
+# sandbox, not /var/lib/libvirt, so it finds disks and ISOs through the pools
+# the host's libvirt lists for it.
+libvirt_pools:
+  - name: default
+    path: /var/lib/libvirt/images
+  - name: isos
+    path: /var/lib/libvirt/images/isos
+
+# virt-manager.org's own Flatpak. It reaches the host's libvirt through
+# /run/libvirt and bundles virsh and virt-install for its own use.
+libvirt_flatpaks:
+  - org.virt_manager.virt-manager

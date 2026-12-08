@@ -1,0 +1,8 @@
+---
+# The subvolumes btrbk snapshots, by absolute path. Each snapshot_dir is a
+# subvolume on the same file system, which the role creates, and
+# snapshot_preserve is btrbk's retention policy for its snapshots.
+btrbk_subvolumes:
+  - path: /var/home
+    snapshot_dir: /var/.btrbk_snapshots
+    snapshot_preserve: 24h 7d 4w

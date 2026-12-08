@@ -17,6 +17,12 @@ RUN /tmp/scripts/base.sh && rm -rf /tmp/scripts
 COPY scripts/updates.sh /tmp/scripts/
 RUN /tmp/scripts/updates.sh && rm -rf /tmp/scripts
 
+COPY scripts/virtualization.sh /tmp/scripts/
+RUN /tmp/scripts/virtualization.sh && rm -rf /tmp/scripts
+
+COPY scripts/virt-viewer.sh /tmp/scripts/
+RUN /tmp/scripts/virt-viewer.sh && rm -rf /tmp/scripts
+
 COPY keys/1password.asc /tmp/keys/
 COPY scripts/onepassword.sh /tmp/scripts/
 RUN /tmp/scripts/onepassword.sh && rm -rf /tmp/scripts /tmp/keys

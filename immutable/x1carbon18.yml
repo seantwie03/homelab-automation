@@ -13,11 +13,13 @@
   roles:
     - role: ansible_pull
     - role: podman
+    - role: btrfs
     - role: fonts
     - role: onepassword
     - role: tailscale
     - role: nextdns
     - role: flatpak
+    - role: libvirt
     - role: mise
     - role: nodejs
     - role: python
