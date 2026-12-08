@@ -1,0 +1,9 @@
+---
+# Each user's fontconfig finds the fonts in /usr/local/share/fonts and caches
+# them on first use. The system cache, /usr/lib/fontconfig/cache, is in the
+# read-only image, so the role has no cache to rebuild.
+- name: fonts are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+  vars:
+    pinned_install_tools: "{{ fonts_pinned_tools }}"

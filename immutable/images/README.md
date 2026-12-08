@@ -22,6 +22,7 @@ Each image starts from a Fedora base pinned to a major version by the `FEDORA_MA
 - Google Chrome, described under [Google Chrome](#google-chrome).
 - Zoom, described under [Zoom](#zoom).
 - No Firefox package. `scripts/remove-firefox.sh` removes Kinoite's, and the `gui` role installs Mozilla's own build from Flathub, `org.mozilla.firefox`, the desktop entry Fedora's default browser settings already name.
+- Fonts that web pages name without serving them, so the pages render as designed: Cascadia Mono, Roboto, and Lato. `scripts/fonts.sh` installs them on graphical images. Fonts a role needs at a pinned version, such as the terminal's, come from the `fonts` role.
 - Staged OS updates. `bootc-fetch-apply-updates.timer` is enabled, with a drop-in that runs `bootc upgrade` without `--apply`: it downloads a newer image and stages it an hour after boot and every 8 hours, and the host boots into it at the next reboot you do. Nothing reboots the host on its own.
 
 ## Changing an image

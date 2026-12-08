@@ -57,6 +57,10 @@
             if tool.format == 'tar' else [] }}
         owner: root
         group: root
+        # Every user reads what an archive holds, whatever modes it stores:
+        # Ubuntu's font zip, for one, stores its files 0600. X keeps execute
+        # bits only on directories and on files that already had one.
+        mode: u+rwX,go+rX,go-w
       when: tool.format in ['tar', 'zip']
 
     # get_url moves the download into place only once its checksum matches.
@@ -69,6 +73,16 @@
         group: root
         mode: 0755
       when: tool.format == 'binary'
+
+    - name: "{{ tool.name }} {{ tool.version }}'s file is downloaded"
+      ansible.builtin.get_url:
+        url: "{{ tool.url }}"
+        dest: "{{ pinned_install_staging.path }}/{{ tool.version }}/{{ tool.file }}"
+        checksum: "{{ tool.checksum }}"
+        owner: root
+        group: root
+        mode: 0644
+      when: tool.format == 'file'
 
     - name: "{{ tool.name }} {{ tool.version }}'s completions are staged"
       ansible.builtin.include_tasks: completions.yml
@@ -202,7 +216,7 @@
     src: /usr/local/lib/{{ tool.name }}/current/{{ item.path }}
     dest: /usr/local/bin/{{ item.command }}
     state: link
-  loop: "{{ tool.links }}"
+  loop: "{{ tool.links | default([]) }}"
   loop_control:
     label: "{{ item.command }}"
 

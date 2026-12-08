@@ -13,6 +13,7 @@
   roles:
     - role: ansible_pull
     - role: podman
+    - role: fonts
     - role: onepassword
     - role: tailscale
     - role: nextdns

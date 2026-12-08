@@ -39,9 +39,10 @@ In short, each entry is one tool:
 - `name`: its directory under `/usr/local/lib`.
 - `version`: names its version directory.
 - `url` and `checksum`: the release asset and its checksum, such as `sha256:<hex>`.
-- `format`: `tar` for a tar archive, `zip`, or `binary` for a single executable.
+- `format`: `tar` for a tar archive, `zip`, `binary` for a single executable, or `file` for a single file that is not a program, such as a font published only as a file in its repository.
 - `strip`: for a `tar`, how many leading directories to remove when unpacking.
-- `links`: each command to link into `/usr/local/bin`, as `command` and its `path` in the version directory. For a `binary`, the path names the downloaded file.
+- `file`: for a `file`, the name it is saved as at the top of its version directory, with mode `0644`. A name of your choosing works around a download's own name that the path rules below reject, such as `MPLUS1Code[wght].ttf`.
+- `links`: each command to link into `/usr/local/bin`, as `command` and its `path` in the version directory. For a `binary`, the path names the downloaded file. A tool with no commands, such as a font, leaves it out.
 - `completions`: each command's bash completion, of one of two kinds, which loads on the command's first completion from `/usr/local/share/bash-completion/completions`:
   - `path`: a file the release ships, in the version directory.
   - `args`: arguments that make the tool print its completion, generated once per version, during the staged install, into `<command>.bash` in the version directory.
@@ -63,6 +64,15 @@ In short, each entry is one tool:
 
   The role reads the version directory on every run, so a new version's files are linked, and pruning removes the links of files a glob no longer matches. A glob that matches nothing fails the run, since the release has changed its layout, and so does a match whose name holds a line break. Both checks run before `current` switches to the new version, so after a failed version bump, the previous version stays in use with its links. Any other character is fine: links travel through the role as `[src, dest]` pairs, never as text split at a separator. A run creates only the links that are missing, all with one `xargs ln` command rather than a module call per link, so a glob over hundreds of files adds well under a second to a first install, as in each `imgman test playbook`, and one `find` to later runs.
 
+  A `src` of `.` links the version directory itself, through `current`, such as a font's, which fontconfig finds in `/usr/local/share/fonts`:
+
+  ```yaml
+  integration_links:
+    - {src: ., dest: fonts/iosevka-curly}
+  ```
+
+  The link stays the same across versions, and resolves to the new version's directory once `current` switches. Fontconfig rescans a font directory when its modification time changes, and each version's directory has its own, so a new version's fonts are found without anything else noticing the switch. Linking each font file instead would keep the same link names across versions, and fontconfig would keep its cache of the old files.
+
 ## Input Validation
 
 Ansible enforces what the argument spec can express: required fields, types, `format`'s choices, and that a completion has exactly one kind. The spec cannot express patterns or conditions between fields, so the role checks those for every tool before installing any, and a bad entry fails the run before anything changes. The spec states each of these rules in its field's description, marked "Checked by the role":
@@ -71,11 +81,12 @@ Ansible enforces what the argument spec can express: required fields, types, `fo
 - Tool names, link commands, completion commands, integration link destinations, and URLs are each unique across the list. Each tool has one `current` link, each command one link, each completion one file, and each integration link one destination, so two entries naming the same one would replace each other on every run. A repeated URL is usually an entry copied from another tool and not fully updated. The failure names the repeated values.
 - `name` and `version` are plain directory names, and `version` is not `current`. Pruning removes directories beside a version, so neither may reach outside its tool's directory.
 - `strip` is 0 or more, and only for a `tar`.
-- A tool has at least one command. A `binary` links one file at the top of its version directory, though more than one command may link it.
+- A `binary` has at least one command, and links one file at the top of its version directory, though more than one command may link it. Other tools may have none.
+- A `file`, and only a `file`, has a `file` field, a plain name other than `.` and `..`, and it has no commands or completions, since it is not a program.
 - Command names are plain names, so links stay in their directories.
 - Paths are relative, made of letters, digits, and `._+-` separated by single slashes, with no `.` or `..` segment, so they stay inside the version directory.
 - A generated completion is for one of the tool's own commands.
-- No integration link goes under `bash-completion/`, which `completions` owns. Its `dest` follows the path rules above, so it stays under `/usr/local/share`. Its `src` may end in a glob, `*` or `?` in its last segment only, exactly when `dest` ends in `/`. Integration link destinations are unique within the list as written, and again after globs expand, before pruning.
+- No integration link goes under `bash-completion/`, which `completions` owns. Its `dest` follows the path rules above, so it stays under `/usr/local/share`. Its `src` is either `.`, the version directory, or a path that may end in a glob, `*` or `?` in its last segment only, exactly when `dest` ends in `/`. Integration link destinations are unique within the list as written, and again after globs expand, before pruning.
 
 Uniqueness holds within one list. Two roles that each include `pinned_install` with their own list are checked separately, so a command both lists link would still collide; command names must be unique across callers.
 
@@ -84,7 +95,7 @@ Uniqueness holds within one list. Two roles that each include `pinned_install` w
 A version directory appears only when its install is complete, so its existence marks the version as installed:
 
 1. The role creates a staging directory under `/var/tmp`, called `<staging>` in the steps below. It has a random name, such as `/var/tmp/pinned_install-gh-2.106.0-k3x9q1`, and only root can read it. `/var/tmp` is writable by every user, so a fixed name would let another user create it in advance, or change what is staged before root moves it into `/usr/local`.
-2. For a `tar` or `zip`, it downloads the release to `<staging>/release`, verifies its checksum, and unpacks it into `<staging>/<version>`. For a `binary`, it downloads the file straight into `<staging>/<version>`; `get_url` writes the file there only once its checksum matches, so a failed check leaves no partial binary.
+2. For a `tar` or `zip`, it downloads the release to `<staging>/release`, verifies its checksum, and unpacks it into `<staging>/<version>`, owned by root and readable by every user, whatever modes the archive stores: a release zipped with private modes, such as Ubuntu's font zip with its `0600` files, would otherwise install files only root can read. Nothing it unpacks is writable by group or others, and only directories and files the archive marks executable are executable. For a `binary` or a `file`, it downloads the file straight into `<staging>/<version>`, a `binary` as `0755` under its command's path and a `file` as `0644` under its `file` name; `get_url` writes the file there only once its checksum matches, so a failed check leaves no partial download.
 3. It generates the tool's completions in `<staging>/<version>`: runs the staged command for each one, without a shell, and writes its output with `copy`, which sets mode `0644` whatever the umask of whoever runs the playbook, and writes each file whole. A command that fails stops the install before anything is written.
 4. It renames `<staging>/<version>` to `/usr/local/lib/<name>/<version>`, first creating `/usr/local/lib/<name>` for a tool's first install. The rename is atomic, so the version appears all at once.
 5. It restores the version's SELinux labels with `restorecon`, where SELinux is enabled. Files created under `/var/tmp` carry its label, `tmp_t`, and moving the files won't change it. The role gathers the SELinux fact itself if its caller has not, so a caller with `gather_facts: false` still gets correct labels.

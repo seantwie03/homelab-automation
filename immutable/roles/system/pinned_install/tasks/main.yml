@@ -84,7 +84,7 @@
         | map('first') | reject('in', expected) | list }}
     managed: "{{ pinned_install_tools | map(attribute='name') | map('regex_escape') | join('|') }}"
     expected: >-
-      {{ pinned_install_tools | map(attribute='links') | flatten | map(attribute='command')
+      {{ pinned_install_tools | map(attribute='links', default=[]) | flatten | map(attribute='command')
           | map('regex_replace', '^', '/usr/local/bin/') | list
         + pinned_install_tools | map(attribute='completions', default=[]) | flatten | map(attribute='command')
           | map('regex_replace', '^', '/usr/local/share/bash-completion/completions/') | list

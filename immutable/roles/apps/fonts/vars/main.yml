@@ -1,0 +1,41 @@
+---
+# Font releases in /usr/local (D4), installed by the pinned_install role,
+# whose README describes each field. Each links a directory of its version,
+# usually the whole version directory, into /usr/local/share/fonts, where
+# fontconfig finds it. To update a font, change its version, URL, and
+# checksum together, as README.md shows.
+fonts_pinned_tools:
+  # Kitty's font, and Emacs's first choice. The hinted TTF package, as
+  # Kitty has always rendered it.
+  - name: iosevka-curly
+    version: 34.9.2
+    url: https://github.com/be5invis/Iosevka/releases/download/v34.9.2/PkgTTF-IosevkaCurly-34.9.2.zip
+    checksum: sha256:e9874b466ed7a213792bc50f622cc4828831a4debce412056e5a45daa89b0ac3
+    format: zip
+    integration_links:
+      - {src: ., dest: fonts/iosevka-curly}
+
+  # Ubuntu Mono, a terminal font to switch to, with the rest of the classic
+  # Ubuntu family. 0.83, from 2011, is Canonical's last release of it. The
+  # zip also holds macOS metadata files named ._*.ttf, under __MACOSX/, so
+  # only its font directory is linked.
+  - name: ubuntu-font-family
+    version: "0.83"
+    url: https://assets.ubuntu.com/v1/0cef8205-ubuntu-font-family-0.83.zip
+    checksum: sha256:61a2b342526fd552f19fef438bb9211a8212de19ad96e32a1209c039f1d68ecf
+    format: zip
+    integration_links:
+      - {src: ubuntu-font-family-0.83, dest: fonts/ubuntu-font-family}
+
+  # M+ 1 Code, the other terminal font to switch to. Upstream publishes no
+  # releases, only font files in its repository, so this pins the variable
+  # font, every weight in one file, at a commit. Upstream fixes can leave the
+  # font's own version unchanged, so the version adds the commit.
+  - name: mplus-1code
+    version: 1.100-616fd674
+    url: https://raw.githubusercontent.com/coz-m/MPLUS_FONTS/616fd674c00945376bf7bacc2eb92f24a630674e/fonts/MPLUS1Code/variable/MPLUS1Code%5Bwght%5D.ttf
+    checksum: sha256:acfe950f6a69b191f9c194616ea2ef78d7faa8f67a5460eae7af116ebad62042
+    format: file
+    file: MPLUS1Code.ttf
+    integration_links:
+      - {src: ., dest: fonts/mplus-1code}

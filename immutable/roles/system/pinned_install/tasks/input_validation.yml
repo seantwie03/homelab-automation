@@ -32,7 +32,7 @@
   vars:
     duplicate_names: "{{ pinned_install_tools | groupby('name') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}"
     duplicate_commands: >-
-      {{ pinned_install_tools | map(attribute='links') | flatten
+      {{ pinned_install_tools | map(attribute='links', default=[]) | flatten
         | groupby('command') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}
     duplicate_completions: >-
       {{ pinned_install_tools | map(attribute='completions', default=[]) | flatten
@@ -54,35 +54,42 @@
       - tool.version != 'current'
       - tool.format == 'tar' or tool.strip | default(0) == 0
       - tool.strip | default(0) >= 0
-      - tool.links | length > 0
+      - tool.format != 'binary' or links | length > 0
       - tool.format != 'binary' or (link_paths | unique | length == 1 and '/' not in link_paths | first)
+      - (tool.format == 'file') == (tool.file is defined)
+      - tool.file is not defined or (tool.file is match('^[A-Za-z0-9._+-]+$') and tool.file not in ['.', '..'])
+      - tool.format != 'file' or (links + completions) | length == 0
       - commands | reject('match', '^[A-Za-z0-9][A-Za-z0-9._+-]*$') | list | length == 0
       - paths | reject('match', '^[A-Za-z0-9._+-]+(/[A-Za-z0-9._+-]+)*$') | list | length == 0
       - integration_srcs | reject('match', '^([A-Za-z0-9._+-]+/)*[A-Za-z0-9._+*?-]+$') | list | length == 0
       - integration_dests | reject('match', '^[A-Za-z0-9._+-]+(/[A-Za-z0-9._+-]+)*/?$') | list | length == 0
-      - (paths + integration_srcs + integration_dests) | select('search', '(^|/)[.]{1,2}(/|$)') | list | length == 0
+      - (paths + integration_srcs | reject('equalto', '.') | list + integration_dests) | select('search', '(^|/)[.]{1,2}(/|$)') | list | length == 0
       - integration | selectattr('src', 'search', '[*?]') | rejectattr('dest', 'search', '/$') | list | length == 0
       - integration | rejectattr('src', 'search', '[*?]') | selectattr('dest', 'search', '/$') | list | length == 0
-      - generated | difference(tool.links | map(attribute='command')) | length == 0
+      - generated | difference(links | map(attribute='command')) | length == 0
       - integration | map(attribute='dest') | select('match', '^bash-completion(/|$)') | list | length == 0
     quiet: true
     fail_msg: >-
       pinned_install: {{ tool.name }} {{ tool.version }} is invalid. Its name and
       version must be plain directory names, strip applies only to a tar, a
-      binary links one file at the top of its version directory, every
-      command must be a plain name, every path must be relative, made of
-      letters, digits, and ._+- with no . or .. segment, a generated
-      completion must be for one of the tool's own commands, no integration
-      link may go under bash-completion/, and an integration link's src may
-      end in a glob, * or ? in its last segment only, exactly when its dest
-      ends in /, naming the directory its matches link into.
+      binary has at least one command and links one file at the top of its
+      version directory, a file, and only a file, names its file with a
+      plain name and has no links or completions, every command must be a
+      plain name, every path must be relative, made of letters, digits, and
+      ._+- with no . or .. segment,
+      a generated completion must be for one of the tool's own commands, no
+      integration link may go under bash-completion/, and an integration
+      link's src is either . for the whole version directory or a path that
+      may end in a glob, * or ? in its last segment only, exactly when its
+      dest ends in /, naming the directory its matches link into.
   vars:
+    links: "{{ tool.links | default([]) }}"
     completions: "{{ tool.completions | default([]) }}"
     integration: "{{ tool.integration_links | default([]) }}"
-    link_paths: "{{ tool.links | map(attribute='path') | list }}"
-    commands: "{{ tool.links | map(attribute='command') | list + completions | map(attribute='command') | list }}"
+    link_paths: "{{ links | map(attribute='path') | list }}"
+    commands: "{{ links | map(attribute='command') | list + completions | map(attribute='command') | list }}"
     paths: >-
-      {{ tool.links | map(attribute='path') | list
+      {{ links | map(attribute='path') | list
         + completions | selectattr('path', 'defined') | map(attribute='path') | list }}
     integration_srcs: "{{ integration | map(attribute='src') | list }}"
     integration_dests: "{{ integration | map(attribute='dest') | list }}"

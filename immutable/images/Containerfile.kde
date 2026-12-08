@@ -32,4 +32,7 @@ RUN /tmp/scripts/zoom.sh && rm -rf /tmp/scripts /tmp/keys
 COPY scripts/remove-firefox.sh /tmp/scripts/
 RUN /tmp/scripts/remove-firefox.sh && rm -rf /tmp/scripts
 
+COPY scripts/fonts.sh /tmp/scripts/
+RUN /tmp/scripts/fonts.sh && rm -rf /tmp/scripts
+
 RUN bootc container lint --fatal-warnings
