@@ -1,0 +1,27 @@
+---
+playbook_path: /var/lib/homelab-automation
+dotfiles_path: "{{ playbook_path }}/dotfiles"
+
+# Coding agents that update themselves, each installed once by its vendor's
+# own installer, which the role runs when the file in creates, relative to
+# the home directory, is missing. args are passed to the installer.
+ai_installers:
+  - name: claude code
+    url: https://claude.ai/install.sh
+    shell: bash
+    creates: .local/bin/claude
+  - name: codex
+    url: https://chatgpt.com/codex/install.sh
+    shell: sh
+    creates: .local/bin/codex
+  # OpenCode 2. Without --no-modify-path, its installer adds ~/.opencode/bin
+  # to the shell startup files, which are the repository's bash dotfiles.
+  - name: opencode
+    url: https://opencode.ai/v2/install
+    shell: bash
+    args: [--no-modify-path]
+    creates: .opencode/bin/opencode
+  - name: antigravity cli
+    url: https://antigravity.google/cli/install.sh
+    shell: bash
+    creates: .local/bin/agy

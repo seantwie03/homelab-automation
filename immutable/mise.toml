@@ -1,0 +1,5 @@
+# Tools this repository's checks use, pinned for every checkout. In a new
+# checkout, run `mise trust` once, then `mise install`; the mise role turns
+# off automatic installs.
+[tools]
+shellcheck = "0.12.0"

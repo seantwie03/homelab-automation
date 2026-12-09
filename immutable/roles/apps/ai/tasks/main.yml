@@ -1,0 +1,103 @@
+---
+- name: ai tool directories exist in /home/{{ user }}
+  ansible.builtin.file:
+    path: /home/{{ user }}/{{ item }}
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+  loop:
+    - .local
+    - .local/bin
+    - .config
+    - bin
+    - .claude
+    - .codex
+    - .gemini
+    - .opencode
+    - .opencode/bin
+
+# Each tool updates itself, so its vendor's installer runs once, as the user
+# from the home directory, and the tool keeps itself current afterwards.
+# ~/.local/bin is on PATH, as in the user's shells, so an installer that
+# would otherwise add it to a shell startup file, such as Codex's, leaves the
+# bash dotfiles alone.
+- name: self-updating ai tools are installed for {{ user }}
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      curl -fsSL {{ item.url | quote }} | {{ item.shell }} -s --
+      {{ item.args | default([]) | map('quote') | join(' ') }}
+    executable: /bin/bash
+    chdir: /home/{{ user }}
+    creates: /home/{{ user }}/{{ item.creates }}
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+    PATH: /home/{{ user }}/.local/bin:/usr/local/bin:/usr/bin
+  loop: "{{ ai_installers }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: ai_install
+  retries: 3
+  delay: 10
+  until: ai_install is succeeded
+
+# OpenCode's installer always uses ~/.opencode/bin, which no shell or session
+# PATH includes, so its command is linked beside the others.
+- name: opencode is linked into /home/{{ user }}/.local/bin
+  ansible.builtin.file:
+    src: /home/{{ user }}/.opencode/bin/opencode
+    dest: /home/{{ user }}/.local/bin/opencode
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: antigravity dotfiles directory is symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/antigravity"
+    dest: /home/{{ user }}/.config/antigravity
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: codex openrouter profile is symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/codex/openrouter.config.toml"
+    dest: /home/{{ user }}/.codex/openrouter.config.toml
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: codex-openrouter wrapper is installed
+  ansible.builtin.copy:
+    src: codex-openrouter.sh
+    dest: /home/{{ user }}/bin/codex-openrouter
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0550
+
+- name: shared agent instructions are symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/agents/AGENTS.md"
+    dest: "{{ item }}"
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+  loop:
+    - /home/{{ user }}/.claude/CLAUDE.md
+    - /home/{{ user }}/.codex/AGENTS.md
+    - /home/{{ user }}/.gemini/GEMINI.md
+
+- name: align-tables is installed
+  ansible.builtin.copy:
+    src: align-tables.el
+    dest: /home/{{ user }}/bin/align-tables
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0550

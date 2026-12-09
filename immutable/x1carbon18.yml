@@ -26,4 +26,5 @@
     - role: rust
     - role: dotnet
     - role: cli
+    - role: ai
     - role: gui

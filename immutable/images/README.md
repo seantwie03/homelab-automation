@@ -30,7 +30,7 @@ Each image starts from a Fedora base pinned to a major version by the `FEDORA_MA
 ## Changing an image
 
 - Put build logic in `scripts/*.sh`. Containerfiles stay thin: each step copies one script and runs it.
-- Start scripts with `set -euo pipefail`, indent them with 4 spaces, and keep them ShellCheck clean:
+- Start scripts with `set -euo pipefail`, indent them with 4 spaces, and keep them ShellCheck clean, with the ShellCheck that the repository's `mise.toml` pins. In a new checkout, run `mise trust` once and `mise install`, then:
 
   ```sh
   shellcheck images/scripts/*.sh
