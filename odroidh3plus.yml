@@ -28,7 +28,6 @@
     - role: cli
     - role: ai
     - role: orbit
-    - role: karakeep
     - role: retrogaming
       vars:
         user: retrogaming
