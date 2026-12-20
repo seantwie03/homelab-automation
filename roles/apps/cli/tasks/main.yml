@@ -27,6 +27,17 @@
       - gh
     state: present
 
+# ansible-pull resets the origin of /opt/homelab-automation to its HTTPS URL on
+# every run, so pushes are redirected to SSH instead.
+- name: git pushes to github over ssh
+  community.general.git_config:
+    name: url.git@github.com:.pushInsteadOf
+    value: https://github.com/
+    scope: file
+    file: /home/{{ user }}/.gitconfig
+  become: true
+  become_user: "{{ user }}"
+
 - name: neovim is installed and configured
   ansible.builtin.include_tasks: neovim.yml
 

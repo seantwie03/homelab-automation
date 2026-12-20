@@ -1,5 +1,22 @@
+---
 - name: restart btrbk.timer
   ansible.builtin.systemd:
     name: btrbk.timer
+    daemon_reload: true
+    state: restarted
+
+- name: restore /.snapshots SELinux labels
+  ansible.builtin.command:
+    cmd: restorecon -RF /.snapshots
+  changed_when: true
+
+- name: regenerate grub.cfg
+  ansible.builtin.command:
+    cmd: grub2-mkconfig -o /boot/grub2/grub.cfg
+  changed_when: true
+
+- name: restart grub-btrfsd.service
+  ansible.builtin.systemd:
+    name: grub-btrfsd.service
     daemon_reload: true
     state: restarted

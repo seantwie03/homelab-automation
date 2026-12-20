@@ -1,0 +1,106 @@
+---
+# Every tool is checked before any is installed, so an invalid entry fails
+# the run before anything changes.
+- name: pinned tools' input is validated
+  ansible.builtin.import_tasks: input_validation.yml
+
+# An install relabels its files with restorecon where SELinux is enabled,
+# which the selinux fact reports. Without it, a caller that does not
+# gather facts, the role would skip restorecon silently and leave moved files
+# with /var/tmp's label.
+- name: selinux facts are gathered
+  ansible.builtin.setup:
+    gather_subset:
+      - "!all"
+      - "!min"
+      - selinux
+  when: ansible_facts.selinux is not defined
+
+- name: pinned_install prerequisites are installed
+  ansible.builtin.package:
+    name:
+      - tar
+      - unzip
+      - bash-completion
+    state: present
+
+- name: shared bash completion directory exists
+  ansible.builtin.file:
+    path: /usr/local/share/bash-completion/completions
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+# Each tool adds its integration link destinations, with globs expanded, for
+# pruning below. Facts outlive an include, so each include starts empty.
+- name: integration link destinations start empty
+  ansible.builtin.set_fact:
+    pinned_install_integration_dests: []
+
+# The role's result for its caller: the names of the tools whose current
+# link moved during this include. Facts outlive an include, so each include
+# starts empty, and a caller reads only its own include's result.
+- name: changed pinned tools start empty
+  ansible.builtin.set_fact:
+    pinned_install_changed_tools: []
+
+- name: pinned tools are installed
+  ansible.builtin.include_tasks: tool.yml
+  loop: "{{ pinned_install_tools }}"
+  loop_control:
+    loop_var: tool
+    label: "{{ tool.name }} {{ tool.version }}"
+
+# Input validation checks destinations as written. This checks them after
+# globs expand, which can make two entries link the same file.
+- name: integration link destinations are unique after globs expand
+  ansible.builtin.assert:
+    that:
+      - pinned_install_integration_dests | unique | length == pinned_install_integration_dests | length
+    quiet: true
+    fail_msg: >-
+      pinned_install: more than one integration link would be
+      {% for dest in pinned_install_integration_dests | unique
+      %}{% if pinned_install_integration_dests | select('equalto', dest) | list | length > 1 %}{{ dest }} {% endif %}{% endfor %}
+
+# Links through the current link of a tool this list installs, but that no
+# entry names, such as a command dropped from links, a dropped integration
+# link, or one to a file a glob no longer matches. Links into any other
+# directory, such as another caller's tools, are left alone. GNU find prints
+# each link's own target, which find in Ansible does not report, on the line
+# after its path; stdout is split only at line breaks, unlike stdout_lines.
+- name: command, completion, and integration links into pinned tools are registered
+  ansible.builtin.command:
+    argv:
+      - find
+      - /usr/local/bin
+      - /usr/local/share
+      - -type
+      - l
+      - -lname
+      - /usr/local/lib/*/current/*
+      - -printf
+      - '%p\n%l\n'
+  register: pinned_install_links
+  changed_when: false
+
+# One rm for every stale link, rather than a module call per link.
+- name: links of dropped commands, completions, and integration links are absent
+  ansible.builtin.command:
+    argv: "{{ ['rm', '-f', '--'] + stale }}"
+  when: stale | length > 0
+  changed_when: true
+  vars:
+    lines: "{{ (pinned_install_links.stdout | default('')).split('\n') }}"
+    stale: >-
+      {{ lines[0::2] | zip(lines[1::2])
+        | selectattr('1', 'match', '^/usr/local/lib/(' ~ managed ~ ')/current/')
+        | map('first') | reject('in', expected) | list }}
+    managed: "{{ pinned_install_tools | map(attribute='name') | map('regex_escape') | join('|') }}"
+    expected: >-
+      {{ pinned_install_tools | map(attribute='links', default=[]) | flatten | map(attribute='command')
+          | map('regex_replace', '^', '/usr/local/bin/') | list
+        + pinned_install_tools | map(attribute='completions', default=[]) | flatten | map(attribute='command')
+          | map('regex_replace', '^', '/usr/local/share/bash-completion/completions/') | list
+        + pinned_install_integration_dests | map('regex_replace', '^', '/usr/local/share/') | list }}

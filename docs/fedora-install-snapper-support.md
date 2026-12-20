@@ -1,15 +1,15 @@
 # Fedora Install with Snapper Support
 
-How to install Fedora KDE on a btrfs layout that Snapper can snapshot and roll back. Sections 1 and 2 follow [SysGuides' Fedora 44 guide](https://sysguides.com/fedora-44-with-btrfs-snapshot-and-rollback-support) (updated 2026-05-23), adapted for KDE. Sections 3 and 4 take the guide's post-install steps that run once, and the README's Getting Started steps. The [last section](#remaining-steps-playbook) lists the steps that belong in the playbook instead.
+How to install Fedora KDE on a btrfs layout that Snapper can snapshot and roll back. Sections 1 and 2 follow [SysGuides' Fedora 44 guide](https://sysguides.com/fedora-44-with-btrfs-snapshot-and-rollback-support) (updated 2026-05-23), adapted for KDE. Sections 3 and 4 take the guide's post-install steps that run once, and the README's Getting Started steps. The [last section](#what-the-playbook-does) lists what the playbook sets up instead.
 
 ## Differences from the guide
 
 - KDE Plasma uses Plasma Login Manager, so the layout has a `plasmalogin` subvolume at `/var/lib/plasmalogin` where the guide's GNOME layout has `gdm` at `/var/lib/gdm`.
-- The guide's post-install script, `sysguides-snapper-fedora/install.sh`, is not used. It installs libdnf5 actions that take a Snapper snapshot around every dnf transaction. Here, Snapper snapshots are taken around `ansible-pull.service` and `dnf5-automatic.service` instead, by the `ansible_pull` and `dnf` roles. The rest of what the script does goes in the playbook, as the last section describes.
+- The guide's post-install script, `sysguides-snapper-fedora/install.sh`, is not used. It installs libdnf5 actions that take a Snapper snapshot around every dnf transaction. Here, Snapper snapshots are taken around `ansible-pull.service` and `dnf5-automatic.service` instead, by the `ansible_pull` and `dnf` roles. The rest of what the script does is in the playbook, as the last section describes.
 
 ## Prerequisites
 
-- A UEFI machine.
+- A UEFI machine. Secure Boot can stay on: Fedora's shim, GRUB, and kernels are signed, and grub-btrfs boots snapshots with the same signed kernels.
 - The Fedora KDE Plasma Desktop live ISO, written to a USB drive.
 
 ## 1. Partitions and subvolumes
@@ -104,7 +104,7 @@ btrbk snapshots `/home` every hour and keeps the snapshots for 4 weeks. A subvol
 - `~/.local/share/containers`: rootless Podman's images and containers, which churn whenever an image is pulled.
 - `~/Downloads`: downloads, which can be fetched again or are moved somewhere else once kept.
 - `~/.local/share/Trash`: deleted files. Without its own subvolume, a file emptied from the Trash keeps its space in the snapshots for 4 weeks.
-- `~/.ssh`: SSH keys and configuration, kept out of the snapshots so that a key that is deleted or replaced is gone. The snapshots are no backup of the keys, so keep a copy of each private key in 1Password.
+- `~/.ssh`: SSH keys and configuration, kept out of the snapshots so that a key that is deleted or replaced is gone. The snapshots are no backup of the keys, so keep each private key somewhere else too, such as 1Password or the repository it belongs to.
 - `~/Games` and `~/.local/share/Steam`: games, which can be downloaded again. They are created on every host, even one that does not play games yet, so that a later Steam or Heroic install lands in them.
 
 A nested subvolume counts as a separate device, so moving a file into or out of one copies it rather than renaming it. Because the Trash is nested, deleting a file to the Trash from anywhere in the home directory copies it into the Trash, which takes a while for a large file; `Shift+Delete` deletes a file without the Trash.
@@ -178,33 +178,20 @@ sudo ansible-pull \
 
 `/opt` is its own subvolume, so the clone in `/opt/homelab-automation` keeps uncommitted changes when the system rolls back.
 
-## Remaining steps: playbook
+## What the playbook does
 
-The steps of the guide's section 3 and the README's Getting Started section that belong in the playbook rather than in this document. The rule of thumb: a step goes in this document if it runs once or must happen before the playbook can run. A step goes in the playbook if it is a package, a configuration file, or a service that the playbook can keep in the desired state on every run.
+The rest of SysGuides' post-install script is in the playbook, so every host gets it on each run and odroidh3plus and desktop25, which were set up by hand, converge on the same configuration:
 
-Dropped from the document: turning on compression, which Fedora 45's installer already does, and setting the hostname and connecting to Wi-Fi, which KDE's setup wizard does.
+- The `btrfs` role installs Snapper, creates its `root` configuration, and sets `ALLOW_USERS`, `SYNC_ACL=yes`, `TIMELINE_CREATE=no`, `NUMBER_LIMIT=35`, and `NUMBER_LIMIT_IMPORTANT=5`. It enables `snapper-cleanup.timer`, which prunes the snapshots that `ansible-pull.service` and `dnf5-automatic.service` take, and installs Btrfs Assistant on graphical systems.
+- The `btrfs` role builds grub-btrfs from a pinned release, sets Fedora's GRUB 2 paths in its configuration, and enables `grub-btrfsd.service`, which adds Snapper's snapshots to the GRUB menu.
+- The `cli` role sets git to push to GitHub over SSH.
 
-### Playbook
+The `btrfs` role's [README](../roles/system/btrfs/README.md) describes these, and how to roll back.
 
-These are what the guide's `install.sh` does, less the dnf hooks, plus one README step. They fit in the `btrfs` role, which already manages btrbk and btrfsmaintenance and runs on every host. odroidh3plus and desktop25 have all of these set up by hand today, so the tasks must accept that state without changing it.
+Left out on purpose:
 
-- **Snapper is installed and its `root` configuration exists.** Install `snapper`, then `snapper -c root create-config /` with `creates: /.snapshots`, then `restorecon -RF /.snapshots`, as the script does. The `ansible_pull` and `dnf` roles already take snapshots with `snapper` but install nothing, so today their snapshot commands fail quietly on a host without it. The bootstrap run from the command line does not go through `ansible-pull.service`, so it takes no snapshot either way; every run of the service after it does.
-  - Yes, I think the `btrfs` role would be the appropriate place for these tasks.
-- **Snapper's `root` configuration has the desired settings.** The script sets `ALLOW_USERS` and `SYNC_ACL=yes`. desktop25 also has `TIMELINE_CREATE=no` and `NUMBER_LIMIT=35`. Set them with `snapper -c root set-config`, or with `lineinfile` on `/etc/snapper/configs/root`, which shows a diff and needs no `changed_when` logic.
-  - Yes, add this to the role
-- **No Snapper `home` configuration.** The script creates one with timeline snapshots off. Here, btrbk snapshots `/home` hourly, so a second tool for the same subvolume adds nothing.
-  - Agreed. Do not add this.
-- **Snapper's timers.** The script enables `snapper-timeline.timer` and `snapper-cleanup.timer`. `snapper-cleanup.timer` prunes the `number` snapshots that `ansible-pull` and `dnf5-automatic` take, so it is needed. With `TIMELINE_CREATE=no`, `snapper-timeline.timer` does nothing; leave it off unless hourly root snapshots are wanted.
-  - Agree
-- **Btrfs Assistant is installed.** The `btrfs-assistant` package, gated on `is_graphical_system`. It gives the graphical rollback from a snapshot booted through GRUB.
-  - Agree with gated install in the btrfs role
-- **grub-btrfs is installed and `grub-btrfsd.service` is running.** Fedora does not package grub-btrfs, so the script builds it from `https://github.com/Antynea/grub-btrfs` and sets `GRUB_BTRFS_SNAPSHOT_KERNEL_PARAMETERS="rd.live.overlay.overlayfs=1"`, `GRUB_BTRFS_GRUB_DIRNAME="/boot/grub2"`, `GRUB_BTRFS_MKCONFIG=/usr/bin/grub2-mkconfig`, and `GRUB_BTRFS_SCRIPT_CHECK=grub2-script-check`. In the role: install `inotify-tools`, `make`, and `git`; clone a pinned release tag rather than the default branch; set those four values in its `config` with `lineinfile`; run `make install` only when the clone or the configuration changed; enable `grub-btrfsd.service`; and run `grub2-mkconfig -o /boot/grub2/grub.cfg` from a handler.
-  - Agreed. Let's make this a separate task file in the btrfs role
-- **`.snapshots` is excluded from locate.** Already done: the `cli` role's `plocate_prunenames` includes `.snapshots` and `.btrbk_snapshots`. The script's edit of `/etc/updatedb.conf` is not needed.
-- **Git pushes over SSH.** The README's `git config --global url."git@github.com:".pushInsteadOf "https://github.com/"`. It could be a `community.general.git_config` task for `sean`, likely in the `cli` role. It can also stay a manual step, since it matters only on hosts where commits are pushed.
-  - Agree
-
-### Skip
-
+- **Snapper's `home` configuration:** btrbk snapshots `/home` every hour.
 - **The libdnf5 actions and SysGuides' scripts** (`libdnf5-plugin-actions`, `snapper.actions`, `/usr/local/bin/snapper-*.sh`): replaced by the snapshots around `ansible-pull.service` and `dnf5-automatic.service`. A manual `dnf install` takes no snapshot; take one by hand before a risky change.
-- **The guide's section 6, upgrading from Fedora 42 or 43,** and its switch from SDDM to Plasma Login Manager: they apply to upgraded systems, not fresh installs. Release upgrades have their own routine.
+- **The edit to `/etc/updatedb.conf`:** the `cli` role already keeps `.snapshots` out of the locate database.
+- **Compression in `/etc/fstab`:** Fedora 45's installer already adds `compress=zstd:1`.
+- **The guide's section 6, upgrading from Fedora 42 or 43,** and its switch from SDDM to Plasma Login Manager: they apply to upgraded systems, not fresh installs.

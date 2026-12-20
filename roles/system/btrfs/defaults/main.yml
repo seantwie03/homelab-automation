@@ -1,3 +1,4 @@
+---
 btrbk_volumes:
   - volume: /
     snapshot_dir: /.btrbk_snapshots
@@ -5,3 +6,10 @@ btrbk_volumes:
     subvolumes:
       - home
 
+# Settings in /etc/snapper/configs/root, applied with snapper set-config.
+snapper_root_config:
+  ALLOW_USERS: "{{ user }}"
+  SYNC_ACL: "yes"
+  TIMELINE_CREATE: "no"
+  NUMBER_LIMIT: 35
+  NUMBER_LIMIT_IMPORTANT: 5

@@ -12,6 +12,34 @@
   loop_control:
     label: "{{ item.snapshot_dir }}"
 
+# A snapshot keeps each file's mode from when it was taken, so a file made
+# private since would stay readable in older snapshots: only root reads them.
+- name: btrbk snapshot directories are readable only by root
+  ansible.builtin.file:
+    path: "{{ item.snapshot_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: 0700
+  loop: "{{ btrbk_volumes }}"
+  loop_control:
+    label: "{{ item.snapshot_dir }}"
+
+# A new subvolume's top directory has no SELinux label. restorecon gives it
+# the policy's type for a directory at its path, such as default_t for
+# /.btrbk_snapshots. setype: _default would not: it looks the path up without
+# its file type, and under / that matches the rule for regular files,
+# etc_runtime_t. Not recursive, since the snapshots keep the labels of the
+# files they hold.
+- name: btrbk snapshot directories have their SELinux type
+  ansible.builtin.command:
+    argv: [restorecon, -v, "{{ item.snapshot_dir }}"]
+  loop: "{{ btrbk_volumes }}"
+  loop_control:
+    label: "{{ item.snapshot_dir }}"
+  register: btrbk_snapshot_dir_labels
+  changed_when: "'Relabeled' in btrbk_snapshot_dir_labels.stdout"
+
 - name: btrbk configuration file exists
   ansible.builtin.template:
     src: btrbk.conf.j2

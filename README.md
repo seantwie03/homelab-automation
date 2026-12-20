@@ -39,11 +39,7 @@ The `ansible_pull` role also configures `dnf-automatic` to apply all system pack
 
 ### Use SSH for `git` operations
 
-Ansible pull needs to use https because the playbook itself install the password manager. Pulling a public repo via https works fine without authentication. This means it can be used in scripts and services as well. The problem is, everytime the `ansible-pull` service runs it will set the git origin to https:... instead of `ssh`. The fix is to run this:
-
-```sh
-git config --global url."git@github.com:".pushInsteadOf "https://github.com/"
-```
+Ansible pull needs to use https because the playbook itself install the password manager. Pulling a public repo via https works fine without authentication. This means it can be used in scripts and services as well. The problem is, everytime the `ansible-pull` service runs it will set the git origin to https:... instead of `ssh`. The `cli` role fixes this by setting `url.git@github.com:.pushInsteadOf` in `~/.gitconfig`, so pushes go over SSH while pulls stay on HTTPS.
 
 ## WiFi Setup (Optional)
 

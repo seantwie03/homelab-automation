@@ -6,6 +6,10 @@ The role depends on the Node.js, .NET, and Rust runtime roles. Neovim plugins
 use Node.js, Mason requires `dotnet` to install the Roslyn language server, and
 `cargo` installs pyroclear.
 
+## git
+
+The role sets `url.git@github.com:.pushInsteadOf https://github.com/` in the user's `~/.gitconfig`. ansible-pull resets the origin of `/opt/homelab-automation` to its HTTPS URL on every run, so pulls stay anonymous over HTTPS while pushes, such as `h c`, go over SSH.
+
 ## agg
 
 The asciinema GIF generator is installed from the x86_64 standalone binary

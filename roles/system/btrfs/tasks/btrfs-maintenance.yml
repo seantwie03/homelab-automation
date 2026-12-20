@@ -1,21 +1,30 @@
 ---
-- name: set BTRFS_SCRUB_MOUNTPOINTS to auto
-  ansible.builtin.lineinfile:
-    path: /etc/sysconfig/btrfsmaintenance
-    regexp: '^BTRFS_SCRUB_MOUNTPOINTS='
-    line: 'BTRFS_SCRUB_MOUNTPOINTS="auto"'
+- name: btrfsmaintenance is installed
+  ansible.builtin.package:
+    name: btrfsmaintenance
+    state: present
 
-- name: set BTRFS_BALANCE_MOUNTPOINTS to auto
+# The scrub reads its mount points from this file; auto scrubs each btrfs
+# file system once, through its first mount, which is / here. The role
+# schedules no balance and no btrfs trim, so their periods are none to match:
+# a balance is rarely needed on a single device, and / is mounted with
+# discard=async, with Fedora's fstrim.timer trimming every file system weekly.
+- name: btrfsmaintenance scrubs every btrfs file system and schedules nothing else
   ansible.builtin.lineinfile:
     path: /etc/sysconfig/btrfsmaintenance
-    regexp: '^BTRFS_BALANCE_MOUNTPOINTS='
-    line: 'BTRFS_BALANCE_MOUNTPOINTS="auto"'
+    regexp: ^{{ item.key }}=
+    line: '{{ item.key }}="{{ item.value }}"'
+  loop:
+    - {key: BTRFS_SCRUB_MOUNTPOINTS, value: auto}
+    - {key: BTRFS_BALANCE_PERIOD, value: none}
+    - {key: BTRFS_TRIM_PERIOD, value: none}
+  loop_control:
+    label: "{{ item.key }}"
 
-- name: set BTRFS_TRIM_MOUNTPOINTS to auto
-  ansible.builtin.lineinfile:
-    path: /etc/sysconfig/btrfsmaintenance
-    regexp: '^BTRFS_TRIM_MOUNTPOINTS='
-    line: 'BTRFS_TRIM_MOUNTPOINTS="auto"'
+- name: systemd daemon is reloaded
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
 
 - name: btrfs-scrub.timer is enabled and started
   ansible.builtin.service:
@@ -23,21 +32,17 @@
     enabled: true
     state: started
 
-- name: btrfs-balance.timer is enabled and started
+- name: btrfs-balance.timer and btrfs-trim.timer are disabled and stopped
   ansible.builtin.service:
-    name: btrfs-balance.timer
-    enabled: true
-    state: started
-
-- name: btrfs-trim.timer is enabled and started
-  ansible.builtin.service:
-    name: btrfs-trim.timer
-    enabled: true
-    state: started
-
-- name: disable generic fstrim timer to avoid conflicts with btrfs-trim
-  ansible.builtin.service:
-    name: fstrim.timer
+    name: "{{ item }}"
     enabled: false
     state: stopped
+  loop:
+    - btrfs-balance.timer
+    - btrfs-trim.timer
 
+- name: fstrim.timer is enabled and started
+  ansible.builtin.service:
+    name: fstrim.timer
+    enabled: true
+    state: started

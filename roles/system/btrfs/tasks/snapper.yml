@@ -1,0 +1,47 @@
+---
+- name: snapper is installed
+  ansible.builtin.package:
+    name: snapper
+    state: present
+
+- name: snapper root configuration exists
+  ansible.builtin.command:
+    cmd: snapper -c root create-config /
+    creates: /etc/snapper/configs/root
+  notify: restore /.snapshots SELinux labels
+
+- name: snapper root configuration is read
+  ansible.builtin.command:
+    cmd: snapper --jsonout -c root get-config
+  register: snapper_root_config_current
+  changed_when: false
+  check_mode: false
+
+# set-config, rather than editing the file, also applies SYNC_ACL to
+# /.snapshots and tells a running snapperd about the change.
+- name: snapper root configuration has the desired settings
+  ansible.builtin.command:
+    cmd: snapper -c root set-config {{ item.key }}={{ item.value }}
+  loop: "{{ snapper_root_config | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}={{ item.value }}"
+  when: (snapper_root_config_current.stdout | from_json)[item.key] != item.value | string
+  changed_when: true
+
+- name: btrfs-assistant is installed
+  ansible.builtin.package:
+    name: btrfs-assistant
+    state: present
+  when: is_graphical_system
+
+- name: systemd daemon is reloaded
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
+
+# Prunes the number snapshots that ansible-pull and dnf5-automatic take.
+- name: snapper-cleanup.timer is enabled and started
+  ansible.builtin.service:
+    name: snapper-cleanup.timer
+    enabled: true
+    state: started

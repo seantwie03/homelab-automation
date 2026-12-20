@@ -5,3 +5,8 @@
 - name: setup btrbk
   ansible.builtin.include_tasks: btrbk.yml
 
+- name: setup snapper
+  ansible.builtin.include_tasks: snapper.yml
+
+- name: setup grub-btrfs
+  ansible.builtin.include_tasks: grub-btrfs.yml

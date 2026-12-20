@@ -48,7 +48,7 @@ A new Python script, designed from scratch with imgman's lessons, replaces imgma
 - [ ] Standard Fedora kickstarts for every host, odroidh3plus included, with the same user and the same disk layout as the real machine, and data disks that stand in for real ones where a host has them. Each desktop a host can run gets its own kickstart.
   - Kickstarts are named for their host and desktop, such as `x1carbon18-kde.ks`; VMs, and their hostnames, add `-vm`.
   - The KDE kickstarts reproduce an install from Fedora 45's KDE ISO with the netinst, with the package set the workflow plan lists, checked against x1carbon18's packages, enabled units, and failed units. The kickstart the KDE ISO's installer wrote is no template: a live install copies its image, so it has no `%packages`, and the Web UI's storage editor builds the layout itself, so it has only `mount` lines and a wrong timezone.
-  - Set up by hand on every host, outside any role, and to be reproduced by the kickstart or a role: Snapper's `root` configuration, grub-btrfs built from source, SysGuides' dnf snapshot hooks (on odroidh3plus, not desktop25), the nested home subvolumes, and the fstab compression option.
+  - Set up by hand on every host, outside any role, and to be reproduced by the kickstart: the nested home subvolumes, which [`docs/fedora-install-snapper-support.md`](docs/fedora-install-snapper-support.md) lists. Since 2026-12-20 the `btrfs` role sets up Snapper's `root` configuration and grub-btrfs, and Fedora 45's installer adds the fstab compression option. SysGuides' dnf snapshot hooks, on odroidh3plus only, are not reproduced: the snapshots around `ansible-pull.service` and `dnf5-automatic.service` replace them.
 - [ ] The first commands:
   - install a host's VM from its kickstart;
   - take, list, and revert to named snapshots of it. The VM keeps its state between sessions, so work in it can continue across days, unlike imgman's overlays, which discarded every change when the VM stopped;
@@ -98,6 +98,8 @@ Each host's update cadence becomes configurable in the root `dnf` role. odroidh3
 One role at a time, in the VM test loop: baseline, port, run the playbook twice and the capability tests, inspect over a shell. Then the role reaches `main`.
 
 - [ ] Port in dependency order: `pinned_install` and `mise` first, then the roles that use them, such as `cli`, `nodejs`, `python`, `rust`, and `dotnet`, then the rest from step 1's inventory, such as `fonts`, `ai`, `gui`, `flatpak`, `libvirt`, and `btrfs`.
+  - `pinned_install` was ported early, on 2026-12-20, so the `btrfs` role could install grub-btrfs from a pinned release; it has no other caller yet. The port dropped `format: file` and its `file` field, which only M+ 1 Code used.
+  - When porting `fonts`, take M+ 1 Code from Nerd Fonts' `MPlus.tar.xz` release, which includes `M_Plus_1_code`, as an ordinary `tar` entry. Check the archive's layout first, and change Kitty's `font_family` to the patched font's name, "M+1Code Nerd Font".
 - [ ] For each role, decide what the coding agent's users need beside `sean`: tools that every user shares, in `/usr/local`, and tools each user installs for itself, such as the agents that update themselves.
 - [ ] Packages the overlay roles left to the image become package tasks again under the install rules, where Fedora packages them.
 - [ ] Each ported role's README and MONITORING describe it on standard Fedora.
@@ -109,7 +111,8 @@ Done early, during step 2, by hand from Fedora 45's KDE ISO (`Fedora-KDE-Desktop
 - [ ] Back up what lives only on x1carbon18, above all `/srv/s`: its btrbk snapshots are on the same disk. Record its current state with `homelab-vm-spike/collect-host-facts.sh`.
 - [x] Installed 2026-12-12 by hand from the KDE ISO with SysGuides' full-disk encryption guide: LUKS2, `/boot` inside the encrypted btrfs root, and the guide's subvolumes, with `gdm` where KDE needs `plasmalogin`, replaced by a `plasmalogin` subvolume on 2026-12-19. TPM2-enrolled, with Secure Boot on.
 - [x] Recorded its state with `collect-host-facts.sh` right after the first boot, keeping `/root/anaconda-ks.cfg`: `homelab-vm-spike/output/facts-x1carbon18-fresh.txt`, 2026-12-12.
-- [x] Decided 2026-12-19: x1carbon18 keeps SysGuides' manual install with full-disk encryption and Secure Boot, and is not reinstalled from a kickstart. The kickstart pilot moves to the first desktop in step 9.
+- [x] Decided 2026-12-19: x1carbon18 is installed by hand and not from a kickstart. The kickstart pilot moves to the first desktop in step 9.
+- [ ] Decided 2026-12-20: reinstall x1carbon18 without encryption, with Secure Boot on, following [`docs/fedora-install-snapper-support.md`](docs/fedora-install-snapper-support.md) rather than SysGuides' full-disk encryption guide and post-install script.
 - [ ] Run the root `x1carbon18.yml`, from before the spike; it gains the spike's improvements as step 5 ports them.
 - [ ] Run the capability tests and the hardware checks on the laptop.
 

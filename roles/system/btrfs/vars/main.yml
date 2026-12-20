@@ -1,0 +1,21 @@
+---
+# grub-btrfs's release, installed by the pinned_install role into
+# /usr/local/lib/grub-btrfs. To update it, change the version and checksum
+# together, as README.md shows.
+grub_btrfs_version: "4.14"
+grub_btrfs_pinned_tools:
+  - name: grub-btrfs
+    version: "{{ grub_btrfs_version }}"
+    url: https://github.com/Antynea/grub-btrfs/archive/refs/tags/v{{ grub_btrfs_version }}.tar.gz
+    checksum: sha256:4fe2f8a49b39e3e561fc51bbc5a0f81a7222c1e9ef8672e014e0ba3bedad20c6
+    format: tar
+    strip: 1
+
+# Settings in /etc/default/grub-btrfs/config for Fedora's GRUB 2 paths.
+# rd.live.overlay.overlayfs=1 boots a read-only snapshot with a writable
+# overlay, so the system starts normally from it.
+grub_btrfs_config:
+  GRUB_BTRFS_SNAPSHOT_KERNEL_PARAMETERS: '"rd.live.overlay.overlayfs=1"'
+  GRUB_BTRFS_GRUB_DIRNAME: '"/boot/grub2"'
+  GRUB_BTRFS_MKCONFIG: /usr/bin/grub2-mkconfig
+  GRUB_BTRFS_SCRIPT_CHECK: grub2-script-check

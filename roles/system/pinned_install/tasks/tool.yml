@@ -1,0 +1,302 @@
+---
+# Installs one tool into /usr/local/lib/<name>/<version>, points
+# /usr/local/lib/<name>/current at it, removes old versions past
+# pinned_install_keep_old, and links its commands and completions through
+# current, so a version switch changes only the current link.
+# A version directory appears only when its install is complete, completions
+# included: everything is prepared in a staging directory under /var/tmp and
+# moved into place. So the directory's existence marks the version as
+# installed, and a failed install leaves nothing behind for pruning to count.
+- name: "{{ tool.name }} {{ tool.version }} is registered"
+  ansible.builtin.stat:
+    path: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+  register: pinned_install_installed
+
+- name: "{{ tool.name }} {{ tool.version }} is installed"
+  when: not pinned_install_installed.stat.exists
+  block:
+    # /var/tmp is writable by every user, so the staging directory gets a
+    # random name and mode 0700, which tempfile always gives the directories it
+    # creates: no other user can create it in advance or change what is staged
+    # in it.
+    - name: "{{ tool.name }} {{ tool.version }}'s staging directory exists"
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/tmp
+        prefix: pinned_install-{{ tool.name }}-{{ tool.version }}-
+      register: pinned_install_staging
+
+    # 0755, because the rename makes this directory the installed version,
+    # which every user reads. The 0700 staging directory around it keeps other
+    # users out until then.
+    - name: "{{ tool.name }} {{ tool.version }}'s staged version directory exists"
+      ansible.builtin.file:
+        path: "{{ pinned_install_staging.path }}/{{ tool.version }}"
+        state: directory
+        owner: root
+        group: root
+        mode: 0755
+
+    - name: "{{ tool.name }} {{ tool.version }}'s archive is downloaded"
+      ansible.builtin.get_url:
+        url: "{{ tool.url }}"
+        dest: "{{ pinned_install_staging.path }}/release"
+        checksum: "{{ tool.checksum }}"
+        mode: 0600
+      when: tool.format in ['tar', 'zip']
+
+    - name: "{{ tool.name }} {{ tool.version }} is unpacked"
+      ansible.builtin.unarchive:
+        src: "{{ pinned_install_staging.path }}/release"
+        dest: "{{ pinned_install_staging.path }}/{{ tool.version }}"
+        remote_src: true
+        # --no-overwrite-dir keeps the version directory's 0755 when an
+        # archive starts with an entry for ./ that has another mode.
+        extra_opts: >-
+          {{ (['--no-overwrite-dir'] + (['--strip-components=' ~ tool.strip] if tool.strip | default(0) > 0 else []))
+            if tool.format == 'tar' else [] }}
+        owner: root
+        group: root
+        # Every user reads what an archive holds, whatever modes it stores:
+        # Ubuntu's font zip, for one, stores its files 0600. X keeps execute
+        # bits only on directories and on files that already had one.
+        mode: u+rwX,go+rX,go-w
+      when: tool.format in ['tar', 'zip']
+
+    # get_url moves the download into place only once its checksum matches.
+    - name: "{{ tool.name }} {{ tool.version }}'s binary is downloaded"
+      ansible.builtin.get_url:
+        url: "{{ tool.url }}"
+        dest: "{{ pinned_install_staging.path }}/{{ tool.version }}/{{ (tool.links | first).path }}"
+        checksum: "{{ tool.checksum }}"
+        owner: root
+        group: root
+        mode: 0755
+      when: tool.format == 'binary'
+
+    - name: "{{ tool.name }} {{ tool.version }}'s completions are staged"
+      ansible.builtin.include_tasks: completions.yml
+      vars:
+        pinned_install_dir: "{{ pinned_install_staging.path }}/{{ tool.version }}"
+
+    # Created only now, so a failed first install leaves nothing behind.
+    - name: "{{ tool.name }}'s directory exists"
+      ansible.builtin.file:
+        path: /usr/local/lib/{{ tool.name }}
+        state: directory
+        owner: root
+        group: root
+        mode: 0755
+
+    # A rename only when /var/tmp and /usr/local share a file system. In this
+    # repository's btrfs layout /var/tmp is its own subvolume, so mv copies,
+    # and an interrupted copy leaves a partial version directory; the README's
+    # "Limits" says how to recover.
+    - name: "{{ tool.name }} {{ tool.version }} is moved into place"
+      ansible.builtin.command:
+        cmd: >-
+          mv -T {{ (pinned_install_staging.path ~ '/' ~ tool.version) | quote }}
+          /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+        creates: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+
+    # Files created under /var/tmp carry its SELinux label, tmp_t
+    - name: "{{ tool.name }} {{ tool.version }}'s selinux labels are restored"
+      ansible.builtin.command:
+        cmd: restorecon -R /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+      changed_when: true
+      when: ansible_facts.selinux.status == 'enabled'
+
+  rescue:
+    - name: "{{ tool.name }} {{ tool.version }}'s failed install is reported"
+      ansible.builtin.fail:
+        msg: >-
+          pinned_install: {{ tool.name }} {{ tool.version }} failed to install,
+          and nothing was installed: {{ ansible_failed_result.msg | default('see the failed task above') }}
+
+  always:
+    - name: "{{ tool.name }} {{ tool.version }}'s staging directory is removed"
+      ansible.builtin.file:
+        path: "{{ pinned_install_staging.path }}"
+        state: absent
+      when: pinned_install_staging.path is defined
+
+# The block above runs only for a version not yet on disk. Everything below
+# runs on every run, so it also sets right a version already there: a
+# rollback, a run interrupted after the rename, or a change by hand.
+
+# Adds a completion listed after the version was installed; changes nothing
+# for one installed just now.
+- name: "{{ tool.name }} {{ tool.version }}'s completions are complete"
+  ansible.builtin.include_tasks: completions.yml
+  vars:
+    pinned_install_dir: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+
+# Integration links: desktop entries, icons, man pages, and other files the
+# system finds under /usr/local/share, each linked through current. An entry
+# whose src ends in a glob, such as share/man/man1/*.1, stands for every file
+# it matches, each linked by its own name into the directory its dest names.
+# Links travel as [src, dest] pairs, so a matched name may hold any character
+# but a line break. A run creates only the links that are missing, all with
+# one command, so a glob over hundreds of files costs little on a first
+# install and one find on later runs.
+- name: "{{ tool.name }} {{ tool.version }}'s integration link globs are expanded"
+  ansible.builtin.find:
+    paths: /usr/local/lib/{{ tool.name }}/{{ tool.version }}/{{ item.src | dirname }}
+    patterns: "{{ item.src | basename }}"
+  loop: "{{ tool.integration_links | default([]) | selectattr('src', 'search', '[*?]') | list }}"
+  loop_control:
+    label: "{{ item.src }}"
+  register: pinned_install_globs
+
+# A glob that matches nothing means the release changed its layout. A line
+# break would split a name in the commands below. Both checks run before
+# current switches, so a failure leaves the previous version in use.
+- name: "{{ tool.name }} {{ tool.version }}'s integration link globs match files"
+  ansible.builtin.assert:
+    that:
+      - item.files | length > 0
+      - item.files | map(attribute='path') | select('search', '\n') | list | length == 0
+    quiet: true
+    fail_msg: >-
+      pinned_install: {{ tool.name }} {{ tool.version }}'s integration link
+      {{ item.item.src }} matches no file in its version directory, or a file
+      whose name holds a line break
+  loop: "{{ pinned_install_globs.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.src }}"
+
+# Current and old versions.
+- name: "{{ tool.name }}'s current version is {{ tool.version }}"
+  ansible.builtin.file:
+    src: "{{ tool.version }}"
+    dest: /usr/local/lib/{{ tool.name }}/current
+    state: link
+  register: pinned_install_current
+
+# Version directories' modification times record when each last became
+# current, which decides the old versions pruning keeps. Not a handler:
+# handlers run after the loop, and this tool's pruning below needs it first.
+- name: "{{ tool.name }} {{ tool.version }} is marked as current most recently"
+  ansible.builtin.file:
+    path: /usr/local/lib/{{ tool.name }}/{{ tool.version }}
+    state: touch
+    mode: 0755
+  when: pinned_install_current is changed  # noqa: no-handler
+
+# Not a handler, for the same reason: the caller reads it right after the
+# include.
+- name: "{{ tool.name }} is listed as changed"
+  ansible.builtin.set_fact:
+    pinned_install_changed_tools: "{{ pinned_install_changed_tools + [tool.name] }}"
+  when: pinned_install_current is changed  # noqa: no-handler
+
+- name: "{{ tool.name }}'s installed versions are registered"
+  ansible.builtin.find:
+    paths: /usr/local/lib/{{ tool.name }}
+    file_type: directory
+  register: pinned_install_versions
+
+- name: "{{ tool.name }} keeps its current version and the {{ pinned_install_keep_old }} most recently current others"
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: >-
+    {{ (pinned_install_versions.files
+        | rejectattr('path', 'equalto', '/usr/local/lib/' ~ tool.name ~ '/' ~ tool.version)
+        | sort(attribute='mtime', reverse=true))[pinned_install_keep_old | int:] }}
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+# Links. Each goes through current, so a version switch leaves it unchanged,
+# and pruning above never removes what it points to.
+- name: "{{ tool.name }}'s commands are linked into /usr/local/bin"
+  ansible.builtin.file:
+    src: /usr/local/lib/{{ tool.name }}/current/{{ item.path }}
+    dest: /usr/local/bin/{{ item.command }}
+    state: link
+  loop: "{{ tool.links | default([]) }}"
+  loop_control:
+    label: "{{ item.command }}"
+
+# bash-completion loads each one on its command's first completion.
+- name: "{{ tool.name }}'s bash completions are linked"
+  ansible.builtin.file:
+    src: /usr/local/lib/{{ tool.name }}/current/{{ item.path | default(item.command ~ '.bash') }}
+    dest: /usr/local/share/bash-completion/completions/{{ item.command }}
+    state: link
+  loop: "{{ tool.completions | default([]) }}"
+  loop_control:
+    label: "{{ item.command }}"
+
+# Integration links, through current, from the entries and the globs expanded
+# above. Each link as [src, dest], relative to the version directory and to
+# /usr/local/share: a plain entry is one pair, and a glob one per match.
+- name: "{{ tool.name }}'s integration links are listed"
+  ansible.builtin.set_fact:
+    pinned_install_tool_links: "{{ plain | map(attribute='src') | zip(plain | map(attribute='dest')) | map('list') | list }}"
+  vars:
+    plain: "{{ tool.integration_links | default([]) | rejectattr('src', 'search', '[*?]') | list }}"
+
+- name: "{{ tool.name }}'s integration links from globs are listed"
+  ansible.builtin.set_fact:
+    pinned_install_tool_links: "{{ pinned_install_tool_links + srcs | zip(dests) | map('list') | list }}"
+  loop: "{{ pinned_install_globs.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.src }}"
+  vars:
+    names: "{{ item.files | map(attribute='path') | map('basename') | list }}"
+    srcs: "{{ names | map('regex_replace', '^', (item.item.src | dirname) ~ '/') | list }}"
+    dests: "{{ names | map('regex_replace', '^', item.item.dest) | list }}"
+
+# GNU find prints each link's own target, which find in Ansible does not
+# report, on the line after its path.
+- name: "{{ tool.name }}'s existing integration links are registered"
+  ansible.builtin.command:
+    argv:
+      - find
+      - /usr/local/share
+      - -type
+      - l
+      - -lname
+      - /usr/local/lib/{{ tool.name }}/current/*
+      - -printf
+      - '%P\n%l\n'
+  register: pinned_install_tool_existing
+  changed_when: false
+  when: pinned_install_tool_links | length > 0
+
+# A link that already points where it should is left alone. The destinations
+# also go to pruning, in main.yml. stdout is split only at line breaks, unlike
+# stdout_lines, which also splits at characters a name may hold.
+- name: "{{ tool.name }}'s missing integration links are listed"
+  ansible.builtin.set_fact:
+    pinned_install_tool_missing: "{{ pinned_install_tool_links | reject('in', present) | list }}"
+    pinned_install_integration_dests: "{{ pinned_install_integration_dests + pinned_install_tool_links | map('last') | list }}"
+  vars:
+    lines: "{{ (pinned_install_tool_existing.stdout | default('')).split('\n') }}"
+    present: >-
+      {{ lines[1::2] | map('regex_replace', '^' ~ ('/usr/local/lib/' ~ tool.name ~ '/current/') | regex_escape, '')
+        | zip(lines[0::2]) | map('list') | list }}
+
+- name: "{{ tool.name }}'s integration link directories exist"
+  ansible.builtin.file:
+    path: /usr/local/share/{{ item }}
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+  loop: "{{ pinned_install_tool_missing | map('last') | map('dirname') | select | unique }}"
+
+# One ln per missing link, all run by one xargs: a module call per link would
+# cost seconds for each hundred. xargs reads a target, then its link, one per
+# line; -T treats the link as a file, never a directory to link into.
+- name: "{{ tool.name }}'s integration links are in /usr/local/share"
+  ansible.builtin.command:
+    argv: [xargs, --no-run-if-empty, '--delimiter=\n', --max-args=2, ln, -sfnT]
+    stdin: "{{ targets | zip(links) | map('list') | flatten(levels=1) | join('\n') }}"
+  vars:
+    targets: "{{ pinned_install_tool_missing | map('first') | map('regex_replace', '^', '/usr/local/lib/' ~ tool.name ~ '/current/') | list }}"
+    links: "{{ pinned_install_tool_missing | map('last') | map('regex_replace', '^', '/usr/local/share/') | list }}"
+  when: pinned_install_tool_missing | length > 0
+  changed_when: true
+  notify: desktop sessions reload their icons

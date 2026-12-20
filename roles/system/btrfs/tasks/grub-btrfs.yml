@@ -1,0 +1,81 @@
+---
+# Fedora does not package grub-btrfs, so it is built from a pinned release.
+# pinned_install downloads and unpacks the release only when its version is
+# not installed yet, so a run that changes nothing needs no network.
+- name: grub-btrfs build dependencies are installed
+  ansible.builtin.package:
+    name:
+      - make
+      - inotify-tools
+    state: present
+
+- name: grub-btrfs release is unpacked into /usr/local/lib
+  ansible.builtin.include_role:
+    name: pinned_install
+  vars:
+    pinned_install_tools: "{{ grub_btrfs_pinned_tools }}"
+
+# make install runs when pinned_install moved grub-btrfs's current link, or
+# when grub-btrfsd is missing, as after a first install whose make install
+# failed: pinned_install lists a tool only in the run that moves its link.
+- name: grub-btrfsd binary is registered
+  ansible.builtin.stat:
+    path: /usr/bin/grub-btrfsd
+  register: grub_btrfsd_binary
+
+- name: grub-btrfs is installed from the release
+  when: "'grub-btrfs' in pinned_install_changed_tools or not grub_btrfsd_binary.stat.exists"
+  block:
+    # make install recreates TEMP_DIR with mode 0777, so it goes inside a
+    # private directory rather than in the release, which stays as unpacked.
+    - name: grub-btrfs build directory exists
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: grub-btrfs-
+      register: grub_btrfs_build
+
+    # make install overwrites /etc/default/grub-btrfs/config, which the next
+    # task configures again. GRUB_UPDATE_EXCLUDE leaves grub2-mkconfig to the
+    # handler.
+    - name: grub-btrfs make install has run
+      ansible.builtin.command:
+        argv:
+          - make
+          - install
+          - GRUB_UPDATE_EXCLUDE=true
+          - TEMP_DIR={{ grub_btrfs_build.path }}/temp
+        chdir: /usr/local/lib/grub-btrfs/current
+      changed_when: true
+      notify:
+        - regenerate grub.cfg
+        - restart grub-btrfsd.service
+
+  always:
+    - name: grub-btrfs build directory is absent
+      ansible.builtin.file:
+        path: "{{ grub_btrfs_build.path }}"
+        state: absent
+      when: grub_btrfs_build.path is defined
+
+- name: grub-btrfs is configured for fedora
+  ansible.builtin.lineinfile:
+    path: /etc/default/grub-btrfs/config
+    regexp: ^#?{{ item.key }}=
+    line: "{{ item.key }}={{ item.value }}"
+  loop: "{{ grub_btrfs_config | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  notify:
+    - regenerate grub.cfg
+    - restart grub-btrfsd.service
+
+- name: systemd daemon is reloaded
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
+
+- name: grub-btrfsd.service is enabled and started
+  ansible.builtin.service:
+    name: grub-btrfsd.service
+    enabled: true
+    state: started

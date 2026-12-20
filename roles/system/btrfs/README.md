@@ -1,85 +1,54 @@
 # BTRFS Ansible Role
 
-This role configures automated maintenance and local snapshotting for BTRFS filesystems. It handles two primary responsibilities:
+This role configures automated maintenance and local snapshotting for BTRFS filesystems. It handles four responsibilities:
 
-1.  **Periodic Maintenance:** Enables and configures the standard BTRFS maintenance jobs (scrub, balance, trim) provided by the `btrfs-progs` package.
-2.  **Automated Snapshots:** Uses `btrbk` to create and prune snapshots of critical user-data subvolumes.
+1.  **Scrub:** Scrubs every btrfs file system monthly with btrfsmaintenance.
+2.  **Home Snapshots:** Snapshots `/home` hourly with btrbk.
+3.  **System Snapshots:** Configures Snapper's `root` configuration, whose snapshots the `ansible_pull` and `dnf` roles take around each run, and installs Btrfs Assistant.
+4.  **Bootable Snapshots:** Builds grub-btrfs, which adds Snapper's snapshots to the GRUB menu.
 
-## 1. Automated BTRFS Maintenance
+The role expects the btrfs layout from [`docs/fedora-install-snapper-support.md`](../../../docs/fedora-install-snapper-support.md): a `root` subvolume at `/`, with `/home`, `/opt`, `/var/log`, and the other directories that must survive a rollback in subvolumes of their own.
 
-This role enables systemd timers that perform essential, low-priority maintenance tasks on all mounted BTRFS filesystems.
+## 1. Scrub
 
-### Maintenance Tasks Explained
+`btrfs-scrub.timer` runs btrfsmaintenance's scrub monthly. A scrub reads all data and metadata and checks them against their checksums, so it finds silent corruption. It repairs what has a second copy and reports the rest: on a single device, btrfs keeps metadata twice (`DUP`) and data once.
 
-*   **Scrub (`btrfs-scrub.timer`):** A BTRFS scrub reads all data and metadata on the filesystem and verifies it against its checksums. This is the primary defense against "bit rot" (silent data corruption).
-    *   On a single drive, it reports any corruption it finds.
-    *   On a RAID1 volume, it not only reports corruption but also automatically repairs the bad block using the good copy from the other disk.
-    *   This is configured to run **monthly**.
+The role installs `btrfsmaintenance` and sets `BTRFS_SCRUB_MOUNTPOINTS="auto"` in `/etc/sysconfig/btrfsmaintenance`, which scrubs each btrfs file system once, through its first mount. A scrub through any mount covers the whole file system, so the logs say `Running scrub on /` for a scrub of everything, `/home` included.
 
-*   **Balance (`btrfs-balance.timer`):** Re-stripes data across the disks in the filesystem. This is useful for ensuring data is evenly distributed, especially after adding or removing devices, but is generally good practice to run periodically to consolidate metadata.
-    *   This is configured to run **monthly**.
+The role schedules no balance and no btrfs trim, and sets `BTRFS_BALANCE_PERIOD` and `BTRFS_TRIM_PERIOD` to `none` to match:
 
-*   **TRIM (`btrfs-trim.timer`):** Informs SSDs which data blocks are no longer in use, allowing the drive's internal garbage collection to work more efficiently. This is crucial for maintaining SSD performance and longevity. This timer is used in place of the generic `fstrim.timer`.
-    *   This is configured to run **monthly**.
+- **Trim:** `/` is mounted with `discard=async`, which tells the SSD about freed blocks as they are freed, and Fedora's `fstrim.timer`, which the role keeps enabled, trims every mounted file system weekly, the vfat ESP included. The role disables `btrfs-trim.timer`.
+- **Balance:** a balance is rarely needed on a single device. The role disables `btrfs-balance.timer`; [MONITORING](MONITORING.md) describes when to run one by hand.
 
-### How to Inspect Maintenance Routines
+btrfsmaintenance's `btrfsmaintenance-refresh.path`, which would rewrite the timers' schedules from the periods in that file, stays disabled; the role enables and disables the timers itself.
 
-To ensure these maintenance tasks are scheduled and have been running correctly, you can use the following commands:
+### How to Inspect the Scrub
 
-1.  **Check the Timer Schedules:**
-    See when each maintenance task is scheduled to run next.
-    ```bash
-    sudo systemctl list-timers 'btrfs-*.timer'
-    ```
+```bash
+systemctl list-timers btrfs-scrub.timer fstrim.timer
+sudo btrfs scrub status /
+journalctl -u btrfs-scrub.service --since '40 days ago'
+```
 
-2.  **Review Service Logs:**
-    Check the output from the last run of a specific service. For example, to see the results of the last BTRFS scrub:
-    ```bash
-    sudo journalctl -u btrfs-scrub.service
-    sudo journalctl -u btrfs-balance.service
-    sudo journalctl -u btrfs-trim.service
-    ```
+## 2. Home Snapshots with btrbk
 
-3.  **Check Scrub Status Directly:**
-    To see the status of the last scrub on a specific filesystem:
-    ```bash
-    # Check status for the root filesystem
-    sudo btrfs scrub status /
+`btrbk.timer` runs `btrbk run`, which takes the snapshots and prunes old ones. The package's timer runs daily; the role's drop-in, `/etc/systemd/system/btrbk.timer.d/override.conf`, makes it hourly, which the hourly part of the retention needs. These snapshots are separate from the system snapshots that Snapper takes of `/`, described in section 3.
 
-    # Check status for a different BTRFS mount, e.g., /srv
-    sudo btrfs scrub status /srv
-    ```
+The role writes `/etc/btrbk/btrbk.conf` from `btrbk_volumes`. By default:
 
-## 2. Automated Snapshots with `btrbk`
+- Snapshots of the `home` subvolume go in `/.btrbk_snapshots`, on the same file system.
+- The snapshot directory is itself a subvolume, which the role creates, so Snapper's snapshots of `/` leave btrbk's snapshots out.
+- The snapshot directory is mode `0700`, owned by root. A snapshot keeps each file's mode from when it was taken, so a file made private since would stay readable to other users in older snapshots. The role also gives the directory the SELinux type the policy names for it, since a new subvolume's top directory has no label; the snapshots keep the labels of the files they hold.
+- Each snapshot is read-only and named for its subvolume and time, such as `home.20261208T140000-0600`.
+- The retention policy, `24h 7d 4w`, keeps hourly snapshots for 24 hours, then one a day for 7 days, then one a week for 4 weeks, and `snapshot_preserve_min latest` always keeps the newest.
+- Nested subvolumes are not part of a snapshot. The install creates subvolumes for caches, downloads, container images, the Trash, and `~/.ssh` inside the home directory, as [`docs/fedora-install-snapper-support.md`](../../../docs/fedora-install-snapper-support.md) describes, so they stay out of every snapshot.
+- `locate` skips the snapshots: the `cli` role's `plocate_prunenames` includes `.btrbk_snapshots`.
 
-This role uses `btrbk`, a dedicated tool for managing BTRFS snapshots, to provide a robust, point-in-time recovery solution for user data. This is separate from any system-level snapshots that might be taken by other tools like `snapper`.
+These are snapshots on the same disk, not backups: they do not survive the disk failing.
 
-### Snapshot Configuration
-
-The snapshot configuration is managed via the `btrbk_volumes` variable in Ansible. This variable is a list of dictionaries, where each dictionary defines a BTRFS filesystem (`volume`) to be snapshotted.
-
-This structure allows for different snapshot policies and storage locations for different filesystems (e.g., the root filesystem vs. a dedicated data filesystem).
-
-*   **Target Subvolumes:** By default, the role is configured to take snapshots of the `/home` subvolume on the root (`/`) filesystem.
-
-*   **Snapshot Storage:** Snapshot storage directories are defined on a per-volume basis to ensure snapshots are stored on the same filesystem as their source.
-    *   The default snapshot directory for the root filesystem is `./.btrbk_snapshots`.
-    *   **Important:** These snapshot directories (e.g., `/.btrbk_snapshots`, `/srv/.btrbk_snapshots`) are created as **BTRFS subvolumes themselves**. This prevents their contents from being redundantly included when other tools snapshot their parent filesystem.
-
-*   **Retention Policy:** The role implements a Grandfather-Father-Son (GFS) retention scheme, which is also defined on a per-volume basis. The default policy is `24h 7d 4w`:
-    *   Keeps hourly snapshots for the last **24 hours**.
-    *   Of those, it keeps one daily snapshot for the last **7 days**.
-    *   Of those, it keeps one weekly snapshot for the last **4 weeks**.
-    *   Older snapshots are automatically pruned.
-
-*   **Timer Override:** The default `btrbk.timer` is configured to run daily. This role overrides it to run **hourly** to ensure the `24h` retention policy can be fulfilled.
-
-### Example Multi-Volume Configuration
-
-To configure snapshots for both the root filesystem and a separate `/srv` data filesystem, you would define the `btrbk_volumes` variable in your playbook as follows:
+To snapshot another file system, such as a data volume mounted at `/srv`, add a volume with its own snapshot directory and policy in the host's playbook, as `odroidh3plus.yml` does:
 
 ```yaml
-# In your playbook's vars section:
 btrbk_volumes:
   - volume: /
     snapshot_dir: /.btrbk_snapshots
@@ -88,41 +57,87 @@ btrbk_volumes:
       - home
   - volume: /srv
     snapshot_dir: /srv/.btrbk_snapshots
-    snapshot_preserve: 7d 8w 12m
+    snapshot_preserve: 24h 7d 4w 6m
     subvolumes:
-      - .  # The dot refers to the volume mounted at /srv itself
+      - .  # the subvolume mounted at /srv itself
 ```
 
-### How to Inspect Snapshot Routines
+### How to Inspect btrbk
 
-1.  **Check the Snapshot Timer:**
-    Verify that the timer is running hourly.
-    ```bash
-    sudo systemctl status btrbk.timer
-    ```
+```bash
+systemctl list-timers btrbk.timer
+sudo btrbk dryrun
+sudo btrbk list snapshots
+journalctl -u btrbk.service --since '2 days ago'
+```
 
-2.  **Review `btrbk` Service Logs:**
-    See the detailed output from every `btrbk` execution, including which snapshots were created and which were pruned.
-    ```bash
-    sudo journalctl -u btrbk.service
-    ```
+`btrbk dryrun` shows what the next run would create and delete, which is the quickest check that the configuration does what it should.
 
-3.  **Perform a Dry Run (Most useful command):**
-    To see exactly what `btrbk` *would* do for all configured volumes, use the `dryrun` command. This is the best way to verify that your configuration is correct.
-    ```bash
-    sudo btrbk -c /etc/btrbk/btrbk.conf dryrun
-    ```
+## 3. System Snapshots with Snapper
 
-4.  **List Managed Snapshots with `btrbk`:**
-    To see a structured list of all snapshots currently managed by `btrbk`:
-    ```bash
-    sudo btrbk list
-    ```
+The role installs `snapper`, creates its `root` configuration for `/` if it does not exist, and keeps the settings in `snapper_root_config` applied with `snapper -c root set-config`:
 
-5.  **List Snapshot Subvolumes Directly:**
-    To see the raw BTRFS subvolumes that have been created, you must check each configured snapshot directory:
-    ```bash
-    sudo btrfs subvolume list /.btrbk_snapshots
-    sudo btrfs subvolume list /srv/.btrbk_snapshots
-    ```
+| Setting                  | Default | Why                                                                |
+|--------------------------|---------|--------------------------------------------------------------------|
+| `ALLOW_USERS`            | `user`  | Lets the playbook's user list and compare snapshots without `sudo` |
+| `SYNC_ACL`               | `yes`   | Grants `ALLOW_USERS` read access to `/.snapshots`                  |
+| `TIMELINE_CREATE`        | `no`    | No hourly snapshots; only the pre/post pairs below                 |
+| `NUMBER_LIMIT`           | `35`    | Keeps the latest 35 `number` snapshots                             |
+| `NUMBER_LIMIT_IMPORTANT` | `5`     | Keeps the latest 5 snapshots marked important                      |
 
+Snapshots are taken around services rather than around every dnf transaction:
+
+*   `ansible-pull.service` takes a pre snapshot before each run and a post snapshot after it (the `ansible_pull` role).
+*   `dnf5-automatic.service` does the same around each automatic update (the `dnf` role).
+
+A manual `dnf install` takes no snapshot. Before a risky manual change, take one by hand:
+
+```bash
+sudo snapper -c root create --description 'Before CHANGE' --cleanup-algorithm number
+```
+
+`snapper-cleanup.timer` prunes the `number` snapshots down to `NUMBER_LIMIT`. The role does not manage `snapper-timeline.timer`: with `TIMELINE_CREATE=no` it creates nothing, whether it is enabled or not.
+
+There is no Snapper configuration for `/home`; btrbk snapshots it (section 2).
+
+On graphical systems, the role also installs Btrfs Assistant, a GUI for browsing, comparing, and restoring Snapper snapshots.
+
+### How to Inspect Snapper
+
+```bash
+snapper -c root list
+snapper -c root get-config
+systemctl status snapper-cleanup.timer
+```
+
+## 4. Bootable Snapshots with grub-btrfs
+
+Fedora does not package grub-btrfs, so the role builds it from a pinned release of [its repository](https://github.com/Antynea/grub-btrfs). The `pinned_install` role downloads the release's tarball, checks it against the pinned checksum, and unpacks it into `/usr/local/lib/grub-btrfs/<version>`, with `current` pointing at it. It downloads only when that version is not installed yet, so a run that changes nothing needs no network.
+
+The role then runs `make install` from `/usr/local/lib/grub-btrfs/current` when `pinned_install` reports, in `pinned_install_changed_tools`, that it moved grub-btrfs's `current` link: a first install, a new version, or a rollback to an older one. It also runs it when `/usr/bin/grub-btrfsd` is missing, as after a first install whose `make install` failed. Any other failed `make install` is not retried, since the next run finds `current` unchanged; run `sudo make -C /usr/local/lib/grub-btrfs/current install TEMP_DIR="$(mktemp -d)/temp"` by hand after fixing the cause; `TEMP_DIR` keeps `make` from writing into the release. `make install` overwrites `/etc/default/grub-btrfs/config`, so the role sets Fedora's GRUB 2 paths in it again afterward, from `grub_btrfs_config` in `vars/main.yml`. A change to either regenerates `/boot/grub2/grub.cfg` and restarts `grub-btrfsd.service`.
+
+`grub-btrfsd.service` watches `/.snapshots` and regenerates the snapshot submenu whenever Snapper creates or deletes a snapshot. Snapshots boot read-only, with a writable overlay from `rd.live.overlay.overlayfs=1`, so a broken system can be booted from its last good snapshot.
+
+To update grub-btrfs, check the [releases](https://github.com/Antynea/grub-btrfs/releases) for changes to the configuration file or the install. Then take the new tarball's checksum, and change `grub_btrfs_version` and the checksum in `grub_btrfs_pinned_tools`, in `vars/main.yml`, together:
+
+```bash
+curl -fsSL https://github.com/Antynea/grub-btrfs/archive/refs/tags/vVERSION.tar.gz | sha256sum
+```
+
+`pinned_install` keeps the two previous versions, so going back is the same change in reverse.
+
+### Rolling Back
+
+Neither rollback below has been rehearsed on these hosts yet; `post-bootc-spike-plan.md` tracks the rehearsal.
+
+*   **Whole system:** reboot, choose **Fedora Linux snapshots** in the GRUB menu, and boot the snapshot to return to. In Btrfs Assistant, open **Snapper**, then **Browse/Restore**, select the snapshot, choose **Restore**, and reboot.
+*   **One run's changes:** `sudo snapper -c root undochange PRE..POST` reverts the files that changed between a pre and post snapshot, then relabel with `sudo restorecon -RF /`. `undochange` restores files without their SELinux labels: in a VM test, undoing an update that included systemd left `/usr/lib/systemd/systemd` labeled `lib_t`, and the system froze at boot until it was booted permissive.
+
+### How to Inspect grub-btrfs
+
+```bash
+systemctl status grub-btrfsd.service
+journalctl -u grub-btrfsd.service --since '7 days ago'
+sudo grep -c menuentry /boot/grub2/grub-btrfs.cfg
+readlink /usr/local/lib/grub-btrfs/current
+```
