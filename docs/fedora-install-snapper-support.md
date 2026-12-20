@@ -166,8 +166,9 @@ These steps run once, before Ansible is on the host. After the first run, the `a
 ```sh
 rm ~/.bashrc # the cli role replaces it with a link to dotfiles/bash/.bashrc
 sudo dnf install python3-libdnf5 python3-pip git wget hostname
-sudo python3 -m pip install ansible-core
 sudo git clone https://github.com/seantwie03/homelab-automation.git /opt/homelab-automation
+version=$(sed -n 's/^ansible_pip_version: "\(.*\)"$/\1/p' /opt/homelab-automation/roles/system/ansible_pull/defaults/main.yml)
+sudo python3 -m pip install "ansible-core~=$version"
 sudo ansible-galaxy collection install -r /opt/homelab-automation/collections/requirements.yml
 sudo ansible-pull \
     --limit localhost \
@@ -175,6 +176,8 @@ sudo ansible-pull \
     --url https://github.com/seantwie03/homelab-automation.git \
     $(hostname --short).yml
 ```
+
+ansible-core is installed at the minor version the `ansible_pull` role pins, `ansible_pip_version` in its `defaults/main.yml`. The role's first task installs that version too, and if the two differed, pip would replace ansible-core underneath the running `ansible-pull`, whose next task then fails with "Module result deserialization failed: No start of json char found". Run the playbook again if that happens: the second run starts on the pinned version.
 
 `/opt` is its own subvolume, so the clone in `/opt/homelab-automation` keeps uncommitted changes when the system rolls back.
 
