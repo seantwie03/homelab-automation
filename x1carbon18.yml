@@ -24,7 +24,6 @@
     - role: rust
     - role: cli
     - role: ai
-    - role: network_storage
     - role: devops
     - role: gui
 

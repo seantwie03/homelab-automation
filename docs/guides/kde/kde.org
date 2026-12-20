@@ -69,7 +69,10 @@
 - Software Update
   - Notification fequency: Never
 - Session
-  - Ask for confirmation: unchecked
+  - General
+    - Ask for confirmation: unchecked
+  - Session Restore
+    - Start with an empty session
 
 * Panel Configuration
 
