@@ -18,3 +18,6 @@ __pycache__/
 # Ignore machine-specific symlinks
 machine-specific.conf
 machine-specific.el
+
+# Editor backup files
+*~

@@ -86,7 +86,9 @@ Return non-nil if an aligned table is too wide."
               (my--align-tables-markdown file))
         (setq too-wide t))
       (when (buffer-modified-p)
-        (let ((inhibit-message t))
+        ;; --script skips init.el, so Emacs's default FILE~ backups are on.
+        (let ((inhibit-message t)
+              (make-backup-files nil))
           (save-buffer)))
       (kill-buffer)))
   (kill-emacs (if too-wide 3 0)))
