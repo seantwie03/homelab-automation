@@ -361,6 +361,9 @@ Intended as `:after' advice for `evil-yank'."
 (use-package evil-collection
   :ensure t
   :after evil
+  :custom
+  ;; Keep SPC free for the global leader in every mode, such as dired.
+  (evil-collection-key-blacklist '("SPC"))
   :config
   (evil-collection-init))
 
