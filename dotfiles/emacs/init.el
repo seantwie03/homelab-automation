@@ -75,7 +75,7 @@ Uses `font-family-list' rather than `fac-efont-family-alternatives' because
 the Windows (GDI) font backend silently substitutes a missing family instead
 of reporting it absent, which defeats the alternatives fallback."
     (when (display-graphic-p)
-      (when-let ((font (seq-find (lambda (f) (member f (font-family-list)))
+      (when-let* ((font (seq-find (lambda (f) (member f (font-family-list)))
                                  '("Iosevka Curly"
                                    "Iosevka Nerd Font"
                                    "Ubuntu Mono"))))
@@ -154,7 +154,7 @@ of reporting it absent, which defeats the alternatives fallback."
   :preface
   (defun my/tty-clipboard-paste ()
     "Return the OS clipboard contents as a string or nil."
-    (when-let ((cmd (cond
+    (when-let* ((cmd (cond
                      ((eq system-type 'darwin) '("pbpaste"))
                      ((eq system-type 'windows-nt)
                       '("powershell.exe" "-NoProfile" "-Command" "Get-Clipboard"))
@@ -792,7 +792,7 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   :config
   (defun my/angular-project-root (&optional directory)
     "Return the nearest Angular workspace above DIRECTORY, or nil."
-    (when-let ((root (locate-dominating-file
+    (when-let* ((root (locate-dominating-file
                       (or directory default-directory)
                       (lambda (candidate)
                         (or (file-exists-p
@@ -803,12 +803,12 @@ When CHILDP is non-nil, make the new heading a child of the current one."
 
   (defun my/project-try-angular (directory)
     "Return a transient project rooted at the Angular workspace for DIRECTORY."
-    (when-let ((root (my/angular-project-root directory)))
+    (when-let* ((root (my/angular-project-root directory)))
       (cons 'transient root)))
 
   (defun my/kotlin-project-root (&optional directory)
     "Return the nearest Kotlin build root above DIRECTORY, or nil."
-    (when-let ((root
+    (when-let* ((root
                 (locate-dominating-file
                  (or directory default-directory)
                  (lambda (candidate)
@@ -821,7 +821,7 @@ When CHILDP is non-nil, make the new heading a child of the current one."
 
   (defun my/project-try-kotlin (directory)
     "Return a transient project rooted at the Kotlin build for DIRECTORY."
-    (when-let ((root (my/kotlin-project-root directory)))
+    (when-let* ((root (my/kotlin-project-root directory)))
       (cons 'transient root)))
 
   ;; Prefer the nearest Angular workspace to a higher-level Git root so that
@@ -920,14 +920,14 @@ When CHILDP is non-nil, make the new heading a child of the current one."
 
   (defun my/eglot-typescript-contact (&optional _interactive _project)
     "Return TypeScript LS directly, or multiplex it with Angular LS."
-    (if-let ((root (my/angular-project-root)))
+    (if-let* ((root (my/angular-project-root)))
         (append '("rass" "--" "typescript-language-server" "--stdio" "--")
                 (my/angular-language-server-command root))
       '("typescript-language-server" "--stdio")))
 
   (defun my/eglot-angular-contact (&optional _interactive _project)
     "Return the multiplexed language-server command for an Angular template."
-    (if-let ((root (my/angular-project-root)))
+    (if-let* ((root (my/angular-project-root)))
         (append '("rass" "--" "typescript-language-server" "--stdio" "--")
                 (my/angular-language-server-command root))
       (error "Not in an Angular workspace")))
@@ -977,7 +977,7 @@ Eglot, which then reports each diagnostic as it arrives."
 
   (defun my/eglot-clear-connected-message ()
     "Clear Eglot's connection notice when it is still in the echo area."
-    (when-let ((current (current-message)))
+    (when-let* ((current (current-message)))
       (when (string-prefix-p "[eglot] Connected!" current)
         (message nil))))
 
@@ -1001,7 +1001,7 @@ Eglot, which then reports each diagnostic as it arrives."
         (if solution
             (jsonrpc-notify server :solution/open
                             (list :solution (eglot-path-to-uri solution)))
-          (when-let ((projects
+          (when-let* ((projects
                       (seq-filter (lambda (file)
                                     (string-match-p "\\.csproj\\'" file))
                                   files)))
