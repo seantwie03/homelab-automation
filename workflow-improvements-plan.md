@@ -1,6 +1,6 @@
 # Workflow improvements plan
 
-Each homelab host gets a VM that stands in for it, so that playbook changes are developed and tested before they are committed and reach the real host through ansible-pull. This plan details step 2 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md), and draws on what the bootc spike's imgman did; [`docs/bootc-spike-2026.md`](docs/bootc-spike-2026.md) describes it.
+Each homelab host gets a VM that stands in for it, so that playbook changes are developed and tested before they are committed and reach the real host through ansible-pull. This plan details step 8 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md), and draws on what the bootc spike's imgman did; [`docs/bootc-spike-2026.md`](docs/bootc-spike-2026.md) describes it.
 
 ## One VM for each host
 

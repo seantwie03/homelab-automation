@@ -101,6 +101,23 @@ and update any content made inaccurate by the change.
 - The `ansible_pull` role depends on `core`, so roles can use the `is_graphical_system` fact from `core` to gate graphical-only packages.
 - Prefer **generic modules** (`package`, `service`) over distro-specific ones (`dnf`, `systemd`).
 
+## Install Rules
+
+Before choosing where a program comes from, decide who controls its version:
+
+- **The project:** a development tool whose version differs between projects, such as Node.js, Python, or .NET, goes through mise and is declared in the project's `mise.toml`. Rust goes here too, although rustup updates it.
+- **The program:** a tool that updates itself, such as Claude Code, is installed once into the user's home directory with its vendor's installer. The task never pins a version, since pinning would undo every update.
+- **The host:** everything else, one version for every user. Take it from the highest source on this list that has it:
+  1. Fedora's repositories.
+  2. The vendor's official repository.
+  3. A pinned release from the official source through the `pinned_install` role, or a verified Flatpak.
+  4. A community COPR.
+  5. A community Flatpak with more than 20,000 installs a month, by Flathub's statistics.
+
+If a program is critical to a workflow, such as Kitty, the user may prefer a pinned release. A vendor's repository follows the Repository Signing Key Conventions below.
+
+Scripts that systemd, root, or `sudo` run, and tools that every user shares, go in `/usr/local/bin`. Tools that update themselves, and tools only one user needs, go in that user's home directory.
+
 ## Shell Script Conventions
 
 - Indent with **4 spaces** in all `.sh` and `.sh.j2` files.
@@ -117,6 +134,7 @@ When a role installs a CLI tool that offers shell completions, it also installs 
   - A completion that also completes other commands, such as `fzf`'s `**` trigger, must load when the shell starts: `/etc/bash_completion.d/<command>`.
 - Run a generating command from the user's home directory, as that user with `HOME` set. Some tools, such as `uv`, read configuration from the current directory.
 - A tool installed as a package usually ships its completion already. Check before adding one.
+- A tool that mise manages gets a one-line loader in `/usr/local/share/bash-completion/completions/<command>`, such as `source <(npm completion 2>/dev/null)`, instead of a file generated once per version. Its version depends on the current directory, and the loader runs whichever version is active there.
 
 ## Emacs Lisp Conventions
 
