@@ -1222,4 +1222,48 @@
       (should (string-match-p "First text" html))
       (should (string-match-p "Second text" html)))))
 
+(ert-deftest my/agent-shell-dot-subdir-is-outside-the-project ()
+  (with-environment-variables (("XDG_STATE_HOME" "/home/user/.local/state"))
+    (cl-letf (((symbol-function 'agent-shell-cwd)
+               (lambda () "/home/user/src/project/")))
+      (should (equal (my/agent-shell-dot-subdir "transcripts")
+                     (concat "/home/user/.local/state/emacs/agent-shell/"
+                             "home-user-src-project/transcripts"))))))
+
+(ert-deftest my/agent-shell-land-below-context-lands-after-the-text ()
+  (dolist (land '(t nil))
+    (with-temp-buffer
+      (insert "question")
+      (let* ((append-fn (lambda (&rest args)
+                          (should-not (plist-get args :land))
+                          (goto-char (point-max))
+                          (insert "\n\n" (plist-get args :text))
+                          (list (cons :landing nil))))
+             (result (my/agent-shell-land-below-context
+                      append-fn :text "foo.el:1" :land land)))
+        (should (equal (buffer-string)
+                       (concat "question\n\nfoo.el:1" (and land "\n\n"))))
+        (should (equal (alist-get :landing result)
+                       (and land (point-max))))))))
+
+(ert-deftest my/agent-shell-goto-line-can-be-undone-with-xref-go-back ()
+  (let ((xref--history (cons nil nil))
+        (xref-history-storage #'xref-global-history))
+    (with-temp-buffer
+      (switch-to-buffer (current-buffer))
+      (insert "one\ntwo\nthree")
+      (goto-char 5)
+      (my/agent-shell-goto-line)
+      (should (= (line-number-at-pos) 3))
+      (xref-go-back)
+      (should (= (point) 5)))))
+
+(ert-deftest my/agent-shell-setup-display-hides-editing-indicators ()
+  (with-temp-buffer
+    (setq-local show-trailing-whitespace t)
+    (display-line-numbers-mode 1)
+    (my/agent-shell-setup-display)
+    (should-not show-trailing-whitespace)
+    (should-not display-line-numbers-mode)))
+
 ;;; init-test.el ends here

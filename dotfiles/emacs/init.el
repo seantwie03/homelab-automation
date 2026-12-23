@@ -714,6 +714,8 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   :custom
   (delete-by-moving-to-trash t)
   (dired-recursive-copies 'always)
+  ;; Reread a directory when returning to its existing buffer, such as with `-'.
+  (dired-auto-revert-buffer t)
   (dired-kill-when-opening-new-dired-buffer t))
 
 ;;; Completion and navigation
@@ -1226,6 +1228,63 @@ untracked file beside Magit because it has no earlier revision to compare."
   :hook
   (ghostel-mode . evil-ghostel-mode))
 
+;;; Agents
+(use-package agent-shell
+  :ensure t
+  :commands (agent-shell-send-dwim agent-shell-send-file)
+  :preface
+  (defun my/agent-shell-dot-subdir (subdir)
+    "Return the directory for agent-shell's SUBDIR data on this project.
+Keep transcripts and screenshots in the XDG state directory rather than
+in a `.agent-shell' directory inside each project."
+    (require 'xdg)
+    (let ((project (replace-regexp-in-string
+                    "/" "-" (string-trim (agent-shell-cwd) "/+" "/+"))))
+      (expand-file-name (file-name-concat "emacs/agent-shell" project subdir)
+                        (xdg-state-home))))
+
+  (defun my/agent-shell-setup-display ()
+    "Hide line numbers and trailing whitespace in agent buffers."
+    (display-line-numbers-mode -1)
+    (setq-local show-trailing-whitespace nil))
+
+  (defun my/agent-shell-land-below-context (append-fn &rest args)
+    "Call APPEND-FN with ARGS, landing point below the added text, not above."
+    (let ((result (apply append-fn :land nil args)))
+      (when (plist-get args :land)
+        (save-excursion
+          (goto-char (point-max))
+          (insert "\n\n"))
+        (setf (alist-get :landing result) (point-max)))
+      result))
+
+  (defun my/agent-shell-goto-line ()
+    "Run `evil-goto-line', saving point for `xref-go-back'."
+    (interactive)
+    (xref-push-marker-stack)
+    (call-interactively #'evil-goto-line))
+  :config
+  (advice-add 'agent-shell--append-to-input
+              :around #'my/agent-shell-land-below-context)
+  ;; Keep point in place while a response arrives, so it can be read from the
+  ;; top, rather than scrolling to the newest output.
+  (setq shell-maker-inhibit-auto-scroll t)
+  ;; Evil's jump list covers only file buffers.  Agent-shell saves point for
+  ;; `xref-go-back' when quoting a region or arriving from another buffer.
+  (with-eval-after-load 'evil
+    (evil-define-key 'normal agent-shell-mode-map
+      (kbd "C-o") #'xref-go-back
+      "G" #'my/agent-shell-goto-line))
+  :custom
+  (agent-shell-preferred-agent-config 'antigravity)
+  ;; A prompt that stays at the end while the agent works would hold point there.
+  (agent-shell-persistent-prompt-enabled nil)
+  (agent-shell-dot-subdir-function #'my/agent-shell-dot-subdir)
+  :hook
+  ((agent-shell-mode agent-shell-viewport-edit-mode
+                     agent-shell-viewport-view-mode)
+   . my/agent-shell-setup-display))
+
 ;;; Org mode
 (use-package org
   :ensure nil
@@ -1729,6 +1788,16 @@ unsupported because the exported text must be available immediately."
 
 ;;; Evil keybindings
 ;;;; Leader keymaps
+(defvar-keymap my/leader-agents-map
+  :doc "Coding agent commands."
+  "a" #'agent-shell
+  "c" #'agent-shell-prompt-compose
+  "f" #'agent-shell-send-file
+  "n" #'agent-shell-new-shell
+  "q" #'agent-shell-quote-region
+  "s" #'agent-shell-send-dwim
+  "t" #'agent-shell-toggle)
+
 (defvar-keymap my/leader-buffers-map
   :doc "Buffer commands."
   "b" #'switch-to-buffer
@@ -1863,6 +1932,7 @@ unsupported because the exported text must be available immediately."
   "o" #'my/evil-open-line-below-and-stay-normal
   "u" #'universal-argument
   "w" my/leader-windows-map
+  "a" my/leader-agents-map
   "b" my/leader-buffers-map
   "c" my/leader-code-map
   "f" my/leader-files-map
@@ -1880,6 +1950,7 @@ unsupported because the exported text must be available immediately."
 
 (which-key-add-keymap-based-replacements
   my/leader-map
+  "a" (cons "agents" my/leader-agents-map)
   "b" (cons "buffers" my/leader-buffers-map)
   "c" (cons "code" my/leader-code-map)
   "f" (cons "files" my/leader-files-map)

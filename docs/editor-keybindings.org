@@ -95,6 +95,7 @@ contains a =.git= directory or =.project= marker.
 | SPC :   | normal | builtin        | execute-extended-command                | telescope.nvim | telescope.builtin.commands                                       |
 | SPC ;   | normal | builtin        | pp-eval-expression                      | builtin        | :lua =                                                           |
 | SPC `   | normal | evil           | evil-switch-to-windows-last-buffer      | builtin        | <C-^>                                                            |
+| SPC a   | normal | custom         | my/leader-agents-map                    | N/I            | N/I                                                              |
 | SPC b   | normal | custom         | my/leader-buffers-map                   | which-key.nvim | buffers group                                                    |
 | SPC c   | normal | custom         | my/leader-code-map                      | which-key.nvim | code group                                                       |
 | SPC C-a | normal | N/I            | N/I                                     | builtin        | <C-a>                                                            |
@@ -114,6 +115,19 @@ contains a =.git= directory or =.project= marker.
 | SPC u   | normal | builtin        | universal-argument                      | N/I            | N/I                                                              |
 | SPC w   | normal | custom         | my/leader-windows-map                   | which-key.nvim | windows group                                                    |
 | SPC y   | visual | custom         | my/copy-region-with-context             | custom         | Copy path:line and selection                                     |
+
+** Agents (=SPC a=) mappings
+
+| Key     | Mode   | Emacs Provider | Emacs Function             | Nvim Provider | Nvim Function |
+|---------+--------+----------------+----------------------------+---------------+---------------|
+| SPC a a | normal | agent-shell    | agent-shell                | N/I           | N/I           |
+| SPC a c | normal | agent-shell    | agent-shell-prompt-compose | N/I           | N/I           |
+| SPC a f | normal | agent-shell    | agent-shell-send-file      | N/I           | N/I           |
+| SPC a n | normal | agent-shell    | agent-shell-new-shell      | N/I           | N/I           |
+| SPC a q | visual | agent-shell    | agent-shell-quote-region   | N/I           | N/I           |
+| SPC a s | normal | agent-shell    | agent-shell-send-dwim      | N/I           | N/I           |
+| SPC a s | visual | agent-shell    | agent-shell-send-dwim      | N/I           | N/I           |
+| SPC a t | normal | agent-shell    | agent-shell-toggle         | N/I           | N/I           |
 
 ** Buffers (=SPC b=) mappings
 
@@ -343,6 +357,13 @@ for explicit LSP formatting in either editor.
 | \ s l | normal | markdown-mode  | markdown-demote-subtree    | N/I           | N/I           |
 | \ s n | normal | markdown-mode  | markdown-narrow-to-subtree | N/I           | N/I           |
 | \ s N | normal | builtin        | widen                      | N/I           | N/I           |
+
+* Agent Shell Mode
+
+| Key | Mode   | Emacs Provider | Emacs Function           | Nvim Provider | Nvim Function |
+|-----+--------+----------------+--------------------------+---------------+---------------|
+| C-o | normal | builtin        | xref-go-back             | N/A           | N/A           |
+| G   | normal | custom         | my/agent-shell-goto-line | N/A           | N/A           |
 
 * Org Mode
 

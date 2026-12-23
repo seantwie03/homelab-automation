@@ -55,6 +55,16 @@ wrapper in favor of native Eglot call hierarchy.  Also reconsider sharing
 nvim-treesitter parsers and evaluate =treesit-install-language-grammar= with
 =treesit-auto-install-grammar=.
 
+* Coding agents
+
+=agent-shell= runs coding agents in Emacs buffers through the Agent Client Protocol. New shells use Antigravity, whose CLI includes the protocol server: =agent-shell= starts =agy acp=. If it is not signed in, run =agy acp --login= once.
+
+Transcripts and screenshots are stored in =~/.local/state/emacs/agent-shell/=, in one directory per project, instead of a =.agent-shell= directory in the project.
+
+Point stays in place while a response arrives, so the response can be read from the top. The prompt returns when the agent finishes; until then, =g c= in normal state composes a prompt to queue.
+
+=SPC a a= adds the current file or selection to the end of the prompt and leaves point below it. =C-o= in normal state returns to where =SPC a a=, =SPC a q=, or =G= was pressed.
+
 * Tests
 
 Run the custom function tests against the installed configuration:
