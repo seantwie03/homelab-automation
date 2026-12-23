@@ -67,6 +67,7 @@ fi
 
 podman_mounts=(
     --tmpfs /root/.config/emacs
+    --tmpfs /root/.local/state
     --mount type=bind,source="$skill_dir",destination=/workspace/test-emacs-config,readonly
     --mount type=bind,source="$repo_root/dotfiles/emacs/tests",destination=/workspace/emacs-tests,readonly
     --mount type=bind,source="$repo_root/dotfiles/emacs/early-init.el",destination=/root/.config/emacs/early-init.el,readonly

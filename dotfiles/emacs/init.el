@@ -18,6 +18,11 @@
     (make-frame-visible)))
 
 ;;; Generated state
+(require 'xdg)
+
+(defvar my--state-directory (expand-file-name "emacs/" (xdg-state-home))
+  "Directory for backups, auto-saves, and agent transcripts.")
+
 (use-package cus-edit
   :ensure nil
   :custom
@@ -30,14 +35,14 @@
   :init
   ;; Keep generated backup and auto-save files out of project directories.
   (dolist (dir (list
-                (expand-file-name "backups/" user-emacs-directory)
-                (expand-file-name "auto-saves/" user-emacs-directory)))
+                (expand-file-name "backups/" my--state-directory)
+                (expand-file-name "auto-saves/" my--state-directory)))
     (make-directory dir t))
 
   :custom
-  (backup-directory-alist `(("." . ,(expand-file-name "backups/" user-emacs-directory))))
+  (backup-directory-alist `(("." . ,(expand-file-name "backups/" my--state-directory))))
   (auto-save-file-name-transforms
-   `((".*" ,(expand-file-name "auto-saves/" user-emacs-directory) t)))
+   `((".*" ,(expand-file-name "auto-saves/" my--state-directory) t)))
   (create-lockfiles nil))
 
 (use-package buffer-guardian
@@ -1235,13 +1240,12 @@ untracked file beside Magit because it has no earlier revision to compare."
   :preface
   (defun my/agent-shell-dot-subdir (subdir)
     "Return the directory for agent-shell's SUBDIR data on this project.
-Keep transcripts and screenshots in the XDG state directory rather than
-in a `.agent-shell' directory inside each project."
-    (require 'xdg)
+Keep transcripts and screenshots beneath `my--state-directory' rather
+than in a `.agent-shell' directory inside each project."
     (let ((project (replace-regexp-in-string
                     "/" "-" (string-trim (agent-shell-cwd) "/+" "/+"))))
-      (expand-file-name (file-name-concat "emacs/agent-shell" project subdir)
-                        (xdg-state-home))))
+      (expand-file-name (file-name-concat "agent-shell" project subdir)
+                        my--state-directory)))
 
   (defun my/agent-shell-setup-display ()
     "Hide line numbers and trailing whitespace in agent buffers."

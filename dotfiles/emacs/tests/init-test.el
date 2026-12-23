@@ -1223,7 +1223,7 @@
       (should (string-match-p "Second text" html)))))
 
 (ert-deftest my/agent-shell-dot-subdir-is-outside-the-project ()
-  (with-environment-variables (("XDG_STATE_HOME" "/home/user/.local/state"))
+  (let ((my--state-directory "/home/user/.local/state/emacs/"))
     (cl-letf (((symbol-function 'agent-shell-cwd)
                (lambda () "/home/user/src/project/")))
       (should (equal (my/agent-shell-dot-subdir "transcripts")
