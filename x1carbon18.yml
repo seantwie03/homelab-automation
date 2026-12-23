@@ -27,3 +27,43 @@
     - role: devops
     - role: gui
 
+  # One-time cleanup: remove once this host has run it and Discover's
+  # settings from docs/guides/kde/kde.org are applied by hand.
+  tasks:
+    # The timer is stopped before its package goes, so systemd does not keep
+    # a failed record of a unit whose file was removed while it was active.
+    - name: dnf5-automatic.timer unit file is checked
+      ansible.builtin.stat:
+        path: /usr/lib/systemd/system/dnf5-automatic.timer
+      register: dnf_automatic_timer_unit
+
+    - name: dnf5-automatic.timer is disabled and stopped
+      ansible.builtin.service:
+        name: dnf5-automatic.timer
+        enabled: false
+        state: stopped
+      when: dnf_automatic_timer_unit.stat.exists
+
+    - name: dnf5-plugin-automatic is absent
+      ansible.builtin.package:
+        name: dnf5-plugin-automatic
+        state: absent
+
+    # rpm leaves the role's changed automatic.conf in place, owned by no
+    # package.
+    - name: dnf-automatic configuration and overrides are absent
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/dnf/automatic.conf
+        - /etc/dnf/automatic.conf.rpmsave
+        - /etc/systemd/system/dnf5-automatic.timer.d
+        - /etc/systemd/system/dnf5-automatic.service.d
+        - /usr/local/bin/dnf-automatic-notify.sh
+
+    - name: systemd daemon is reloaded
+      ansible.builtin.systemd:
+        daemon_reload: true
+      changed_when: false
+

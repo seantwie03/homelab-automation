@@ -24,6 +24,7 @@
   roles:
     - role: ansible_pull
     - role: dnf
+    - role: dnf_automatic
     - role: btrfs
     - role: cli
     - role: ai

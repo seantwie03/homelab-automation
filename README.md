@@ -35,7 +35,7 @@ Notice that the command above installs `ansible-core` via `pip` rather than `dnf
 
 After the first successful run, the `ansible_pull` role takes over version management. It keeps `ansible-core` pinned to a minor version using pip's compatible release operator (`~=`), so patch updates apply automatically on every ansible-pull run. To adopt a new minor version, bump `ansible_pip_version` in `roles/system/ansible_pull/defaults/main.yml`.
 
-The `ansible_pull` role also configures `dnf-automatic` to apply all system package updates daily. It runs after `ansible-pull` completes and sends a desktop notification with the number of upgraded packages. On headless systems with no active user session, the notification is silently skipped.
+The `dnf_automatic` role applies all system package updates weekly on odroidh3plus. It runs after `ansible-pull` completes and sends a desktop notification with the number of upgraded packages; on headless systems with no active user session, the notification is silently skipped. The workstations take updates from Plasma Discover instead, installed at the next reboot, as `docs/guides/kde/kde.org` sets up.
 
 ### Use SSH for `git` operations
 

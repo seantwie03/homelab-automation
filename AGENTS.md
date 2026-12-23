@@ -225,7 +225,7 @@ until: package_install is succeeded
     state: started
 ```
 
-Reference implementation: `roles/system/dnf/tasks/dnf_automatic.yml`.
+Reference implementation: `roles/system/dnf_automatic/tasks/main.yml`.
 
 ## Role Documentation
 

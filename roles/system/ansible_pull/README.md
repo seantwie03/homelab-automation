@@ -26,24 +26,12 @@ While a run is in progress, the service holds a `systemd-inhibit` sleep lock in 
 
 `editorconfig_checker_pip_version`: Same pinning behavior as `ansible_pip_version`, but for `editorconfig-checker`.
 
-`dnf_automatic_reboot`: Controls whether the system reboots after dnf-automatic applies updates. Valid values: `never`, `when-needed`, `always`. Default: `never`.
-
 ## Ansible Version Management
 
 This role manages the `ansible`, `ansible-lint`, and `editorconfig-checker` pip packages using a minor-version pin (`~=X.Y.0`). This means:
 
 - Patch updates (e.g. `13.3.0` → `13.3.1`) are applied automatically on every ansible-pull run.
 - Minor and major upgrades require a deliberate change to `ansible_pip_version`, `ansible_lint_pip_version`, or `editorconfig_checker_pip_version` in `defaults/main.yml`.
-
-## Automated System Updates (dnf-automatic)
-
-This role also configures `dnf-automatic` to apply all package updates on a weekly schedule. Key behaviors:
-
-- Runs after `ansible-pull.service` to avoid conflicts.
-- Randomized delay is disabled so the timer fires promptly.
-- Sends a desktop notification via `notify-send` with the count of upgraded packages. On headless systems with no user session, the notification is silently skipped.
-- Sends a persistent (critical) notification if a reboot is required.
-- Reboot behavior is controlled by `dnf_automatic_reboot`.
 
 ## Dependencies
 

@@ -88,7 +88,7 @@ The role installs `snapper`, creates its `root` configuration for `/` if it does
 Snapshots are taken around services rather than around every dnf transaction:
 
 *   `ansible-pull.service` takes a pre snapshot before each run and a post snapshot after it (the `ansible_pull` role).
-*   `dnf5-automatic.service` does the same around each automatic update (the `dnf` role).
+*   `dnf5-automatic.service` does the same around each automatic update (the `dnf_automatic` role). Plasma Discover's offline updates take no snapshot of their own; see Rolling Back.
 
 A manual `dnf install` takes no snapshot. Before a risky manual change, take one by hand:
 
@@ -130,7 +130,15 @@ curl -fsSL https://github.com/Antynea/grub-btrfs/archive/refs/tags/vVERSION.tar.
 
 Neither rollback below has been rehearsed on these hosts yet; `post-bootc-spike-plan.md` tracks the rehearsal.
 
-*   **Whole system:** reboot, choose **Fedora Linux snapshots** in the GRUB menu, and boot the snapshot to return to. In Btrfs Assistant, open **Snapper**, then **Browse/Restore**, select the snapshot, choose **Restore**, and reboot.
+*   **Whole system:** reboot, choose **Fedora Linux snapshots** in the GRUB menu, and boot the snapshot to return to. In Btrfs Assistant, open **Snapper**, then **Browse/Restore**, select the snapshot, choose **Restore**, and reboot. `sudo btrfs-assistant-bin -l` and `sudo btrfs-assistant-bin -r INDEX` do the same from a shell.
+
+    Before rebooting into a restored snapshot, remove any staged offline update from it. A snapshot taken while Discover had an update staged, as every ansible-pull snapshot is between staging and the next reboot, contains PackageKit's `/system-update` link, and the first boot then installs the update again, downloading it again if needed. Tested in a VM on 2026-12-22:
+
+    ```bash
+    sudo mount -o subvolid=5 "$(findmnt -no SOURCE / | sed 's/\[.*//')" /mnt
+    sudo rm -f /mnt/root/system-update /mnt/root/var/lib/PackageKit/prepared-update /mnt/root/var/lib/PackageKit/offline-update-action
+    sudo umount /mnt
+    ```
 *   **One run's changes:** `sudo snapper -c root undochange PRE..POST` reverts the files that changed between a pre and post snapshot, then relabel with `sudo restorecon -RF /`. `undochange` restores files without their SELinux labels: in a VM test, undoing an update that included systemd left `/usr/lib/systemd/systemd` labeled `lib_t`, and the system froze at boot until it was booted permissive.
 
 ### How to Inspect grub-btrfs

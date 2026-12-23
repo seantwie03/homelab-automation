@@ -44,6 +44,11 @@
 - Notifications
   - Do not disturb mode
     - While a fullscreen application is focused: Uncheck
+  - Configure for Applications... (top right)
+    - Discover
+      - Configure Events
+        - Restart is Required: Show a message in a pop-up: Uncheck
+        - Updates Are Available: Show a message in a pop-up: Uncheck
 - Window Management
   - Desktop Effects
     - Mouse Mark: Checked
@@ -67,10 +72,13 @@
   - Dim automatically: Never
   - Turn off screen: Never
 - Software Update
-  - Notification fequency: Never
+  - Update software: Automatically
+  - Update frequency: Daily
+    - Discover stages updates at most this often, and installs them at the next reboot. A =dnf install= cancels a staged update until Discover's next run, so Daily keeps it from waiting long. Never stops automatic updates altogether.
+  - Apply system updates: After rebooting
 - Session
   - General
-    - Ask for confirmation: unchecked
+    - Ask for confirmation: checked
   - Session Restore
     - Start with an empty session
 

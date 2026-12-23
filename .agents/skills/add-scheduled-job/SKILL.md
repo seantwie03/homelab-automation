@@ -14,8 +14,8 @@ Inspect existing timer patterns before choosing a schedule or ordering, examples
 
 - `roles/system/ansible_pull/templates/ansible-pull.timer.j2`
 - `roles/system/ansible_pull/templates/ansible-pull.service.j2`
-- `roles/system/dnf/tasks/dnf_automatic.yml`
-- `roles/system/dnf/files/dnf5-automatic-service-override.conf`
+- `roles/system/dnf_automatic/tasks/main.yml`
+- `roles/system/dnf_automatic/files/dnf5-automatic-service-override.conf`
 - `roles/system/dnf/files/dnf-makecache-timer-override.conf`
 - related role `MONITORING.md` files when the change affects expected cadence
 
