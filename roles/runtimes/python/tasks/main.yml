@@ -1,9 +1,17 @@
 ---
-- name: uv, ruff, and ty are installed
+- name: python tools are installed with mise for {{ user }}
+  ansible.builtin.include_role:
+    name: mise
+    tasks_from: install
+  vars:
+    mise_conf_name: python
+    mise_tools: "{{ python_tools }}"
+    mise_user: "{{ user }}"
+
+- name: fedora uv, ruff, and ty packages are absent
   ansible.builtin.package:
     name:
       - uv
       - ruff
       - ty
-    state: present
-
+    state: absent

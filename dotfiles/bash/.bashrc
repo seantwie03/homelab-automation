@@ -1,6 +1,9 @@
 ##########################################################################################
 # bashrc
 ##########################################################################################
+# Put mise shims on PATH for non-interactive SSH commands too.
+[ -f /etc/profile.d/mise.sh ] && source /etc/profile.d/mise.sh
+
 # If not running interactively, don't do anything
 [[ $- != *i* ]] && return
 

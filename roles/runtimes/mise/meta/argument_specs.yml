@@ -1,0 +1,57 @@
+---
+argument_specs:
+  main:
+    short_description: Installs mise into /usr/local and configures it for every user.
+    description:
+      - >-
+        Installs mise through pinned_install, writes its settings to
+        /etc/mise/config.toml, and puts each user's shims on PATH, in login
+        shells and in the desktop session. Runtime roles pin their tools in
+        /etc/mise/conf.d/.
+    options: {}
+  install:
+    short_description: Pins optional tools in /etc/mise/conf.d and installs pinned tools for one user.
+    description:
+      - >-
+        Include with tasks_from: install. When mise_conf_name and mise_tools
+        are provided, writes /etc/mise/conf.d/<mise_conf_name>.toml and dynamic
+        bash completion loaders before running mise install. Checked by the
+        role: mise_conf_name and mise_tools must be provided together.
+      - >-
+        Runs mise install as mise_user, from that user's home directory, and
+        reports a change only when a tool was missing.
+    options:
+      mise_user:
+        description: The user to install the tools for.
+        type: str
+        required: true
+      mise_conf_name:
+        description: Name of the drop-in file under /etc/mise/conf.d/ (without .toml).
+        type: str
+      mise_tools:
+        description: Tools to pin in /etc/mise/conf.d/<mise_conf_name>.toml and register completions for.
+        type: list
+        elements: dict
+        options:
+          name:
+            description: The mise tool name.
+            type: str
+            required: true
+          version:
+            description: The pinned version string.
+            type: str
+            required: true
+          completions:
+            description: Bash completion loaders generated dynamically from the active tool version.
+            type: list
+            elements: dict
+            default: []
+            options:
+              command:
+                description: Command name for the completion file and loader invocation.
+                type: str
+                required: true
+              args:
+                description: Arguments passed to command to print its bash completion script.
+                type: str
+                required: true

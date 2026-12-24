@@ -1192,6 +1192,10 @@ untracked file beside Magit because it has no earlier revision to compare."
   :ensure nil
   :custom
   (which-key-idle-delay 0.5)
+  ;; The default is t when Emacs starts as a daemon, because no graphical frame
+  ;; exists yet. That sizes the popup without counting `line-spacing', which
+  ;; cuts off the bottom row.
+  (which-key-allow-imprecise-window-fit nil)
   :config
   (which-key-mode 1))
 
@@ -1273,6 +1277,16 @@ than in a `.agent-shell' directory inside each project."
   ;; Keep point in place while a response arrives, so it can be read from the
   ;; top, rather than scrolling to the newest output.
   (setq shell-maker-inhibit-auto-scroll t)
+  ;; GUI Emacs sends <return> rather than RET, and evil-collection binds
+  ;; <return> in normal state to `shell-maker-submit', blocking the fallback
+  ;; to text-property RET bindings on collapsible headers and elicitation
+  ;; controls.
+  (with-eval-after-load 'agent-shell-ui
+    (keymap-set agent-shell-ui-fragment-map
+                "<return>" #'agent-shell-ui-toggle-fragment))
+  (with-eval-after-load 'agent-shell-elicitation
+    (keymap-set agent-shell-elicitation-map
+                "<return>" #'agent-shell-elicitation-act))
   ;; Evil's jump list covers only file buffers.  Agent-shell saves point for
   ;; `xref-go-back' when quoting a region or arriving from another buffer.
   (with-eval-after-load 'evil

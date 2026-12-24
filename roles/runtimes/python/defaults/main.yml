@@ -1,0 +1,15 @@
+---
+python_tools:
+  - name: uv
+    version: 0.13.14
+    completions:
+      - {command: uv, args: generate-shell-completion bash}
+      - {command: uvx, args: --generate-shell-completion bash}
+  - name: ruff
+    version: 0.17.7
+    completions:
+      - {command: ruff, args: generate-shell-completion bash}
+  - name: ty
+    version: 1.4.0
+    completions:
+      - {command: ty, args: generate-shell-completion bash}

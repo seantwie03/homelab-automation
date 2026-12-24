@@ -105,7 +105,7 @@ and update any content made inaccurate by the change.
 
 Before choosing where a program comes from, decide who controls its version:
 
-- **The project:** a development tool whose version differs between projects, such as Node.js, Python, or .NET, goes through mise and is declared in the project's `mise.toml`. Rust goes here too, although rustup updates it.
+- **The project:** a development tool whose version differs between projects, such as Node.js or .NET, goes through mise and is declared in the project's `mise.toml`. Python's tools (`uv`, `ruff`, `ty`) go here too, while `uv` manages Python itself from the project's `pyproject.toml` or `.python-version`. Rust also goes here, although rustup updates it.
 - **The program:** a tool that updates itself, such as Claude Code, is installed once into the user's home directory with its vendor's installer. The task never pins a version, since pinning would undo every update.
 - **The host:** everything else, one version for every user. Take it from the highest source on this list that has it:
   1. Fedora's repositories.

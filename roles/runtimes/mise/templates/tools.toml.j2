@@ -1,0 +1,5 @@
+# Managed by the {{ mise_conf_name }} role.
+[tools]
+{% for tool in mise_tools %}
+"{{ tool.name }}" = "{{ tool.version }}"
+{% endfor %}

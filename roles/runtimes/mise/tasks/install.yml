@@ -1,0 +1,52 @@
+---
+- name: mise_conf_name and mise_tools are provided together
+  ansible.builtin.assert:
+    that:
+      - (mise_conf_name is defined) == (mise_tools is defined)
+    fail_msg: mise_conf_name and mise_tools must be provided together
+    quiet: true
+
+- name: "{{ mise_conf_name | default('mise') }} tools are pinned for every user"
+  ansible.builtin.template:
+    src: tools.toml.j2
+    dest: /etc/mise/conf.d/{{ mise_conf_name }}.toml
+    owner: root
+    group: root
+    mode: 0644
+  when: mise_tools is defined
+
+- name: "{{ mise_conf_name | default('mise') }} bash completions load from the active version"
+  ansible.builtin.copy:
+    content: "source <({{ item.command }} {{ item.args }} 2>/dev/null)\n"
+    dest: /usr/local/share/bash-completion/completions/{{ item.command }}
+    owner: root
+    group: root
+    mode: 0644
+  loop: "{{ mise_tools | default([]) | map(attribute='completions', default=[]) | flatten }}"
+  loop_control:
+    label: "{{ item.command }}"
+  when: mise_tools is defined
+
+- name: tools mise is missing for {{ mise_user }} are registered
+  ansible.builtin.command:
+    cmd: /usr/local/bin/mise install --dry-run-code
+    chdir: /home/{{ mise_user }}
+  become: true
+  become_user: "{{ mise_user }}"
+  environment:
+    HOME: /home/{{ mise_user }}
+  register: mise_missing
+  changed_when: false
+  # 0: nothing is missing. 1: something is.
+  failed_when: mise_missing.rc not in [0, 1]
+
+- name: mise's tools are installed for {{ mise_user }}
+  ansible.builtin.command:
+    cmd: /usr/local/bin/mise install
+    chdir: /home/{{ mise_user }}
+  become: true
+  become_user: "{{ mise_user }}"
+  environment:
+    HOME: /home/{{ mise_user }}
+  when: mise_missing.rc == 1
+  changed_when: true

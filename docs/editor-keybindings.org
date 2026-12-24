@@ -360,10 +360,14 @@ for explicit LSP formatting in either editor.
 
 * Agent Shell Mode
 
-| Key | Mode   | Emacs Provider | Emacs Function           | Nvim Provider | Nvim Function |
-|-----+--------+----------------+--------------------------+---------------+---------------|
-| C-o | normal | builtin        | xref-go-back             | N/A           | N/A           |
-| G   | normal | custom         | my/agent-shell-goto-line | N/A           | N/A           |
+| Key | Mode   | Emacs Provider | Emacs Function                 | Nvim Provider | Nvim Function |
+|-----+--------+----------------+--------------------------------+---------------+---------------|
+| C-o | normal | builtin        | xref-go-back                   | N/A           | N/A           |
+| G   | normal | custom         | my/agent-shell-goto-line       | N/A           | N/A           |
+| RET | normal | agent-shell    | agent-shell-ui-toggle-fragment | N/A           | N/A           |
+| RET | normal | agent-shell    | agent-shell-elicitation-act    | N/A           | N/A           |
+
+On collapsible fragment headers and elicitation controls, =<return>= is bound in =agent-shell-ui-fragment-map= and =agent-shell-elicitation-map= so GUI Emacs activates the control instead of falling through to Evil's =shell-maker-submit= binding.
 
 * Org Mode
 
