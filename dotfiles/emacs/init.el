@@ -21,7 +21,7 @@
 (require 'xdg)
 
 (defvar my--state-directory (expand-file-name "emacs/" (xdg-state-home))
-  "Directory for backups, auto-saves, and agent transcripts.")
+  "Directory for backups, auto-saves, tabspaces sessions, and agent transcripts.")
 
 (use-package cus-edit
   :ensure nil
@@ -92,14 +92,21 @@ of reporting it absent, which defeats the alternatives fallback."
 (use-package startup
   :ensure nil
   :no-require t
+  :preface
+  (defun my/initial-buffer ()
+    "Return the default Org notes buffer when `org-directory' exists.
+Fall back to `*scratch*' so startup does not seed buffers with a
+missing `default-directory'."
+    ;; org is deferred, so load it here to bind org-directory and
+    ;; org-default-notes-file.
+    (require 'org)
+    (if (file-directory-p org-directory)
+        (find-file org-default-notes-file)
+      (get-buffer-create "*scratch*")))
   :custom
   (inhibit-splash-screen t)
   (initial-major-mode 'org-mode)
-  (initial-buffer-choice
-   (lambda ()
-     ;; org is deferred, so load it here to bind org-default-notes-file.
-     (require 'org)
-     (find-file org-default-notes-file))))
+  (initial-buffer-choice #'my/initial-buffer))
 
 (use-package modus-themes
   :ensure nil
@@ -367,8 +374,9 @@ Intended as `:after' advice for `evil-yank'."
   :ensure t
   :after evil
   :custom
-  ;; Keep SPC free for the global leader in every mode, such as dired.
-  (evil-collection-key-blacklist '("SPC"))
+  ;; Keep SPC free for the global leader and g t / g T free for tab switching
+  ;; in every mode, such as dired, agent-shell, and magit.
+  (evil-collection-key-blacklist '("SPC" "g t" "g T"))
   :config
   (evil-collection-init))
 
@@ -841,6 +849,23 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   ;; rather than treating the source file's directory as an ad-hoc workspace.
   (add-hook 'project-find-functions #'my/project-try-kotlin))
 
+(tab-bar-mode 1)
+
+(use-package tabspaces
+  :ensure t
+  :init
+  (make-directory (expand-file-name "tabspaces/" my--state-directory) t)
+  :custom
+  (tabspaces-fully-resolve-paths t)
+  (tabspaces-project-switch-commands #'project-dired)
+  (tabspaces-session-file
+   (expand-file-name "tabspaces/tabsession.el" my--state-directory))
+  (tabspaces-session-project-session-store
+   (expand-file-name "tabspaces/" my--state-directory))
+  (tabspaces-use-filtered-buffers-as-default nil)
+  :config
+  (tabspaces-mode 1))
+
 ;;; Programming language intelligence
 (defvar my--mason-bin-directory
   (expand-file-name ".local/share/nvim/mason/bin" "~")
@@ -1151,7 +1176,14 @@ Copy the absolute path when the file is not in a project."
         (user-error "Not inside a Git repository"))
       (let ((magit-display-buffer-function
              #'magit-display-buffer-fullframe-status-v1))
-        (magit-status root)))))
+        (magit-status root))))
+  :config
+  ;; `evil-collection-magit' makes `magit-mode-map' an overriding map with its
+  ;; own `g' prefix, which hides Evil's global `g t' / `g T' tab bindings.
+  (with-eval-after-load 'evil
+    (evil-define-key '(normal visual) magit-mode-map
+      (kbd "g t") #'evil-tab-next
+      (kbd "g T") #'tab-bar-switch-to-prev-tab)))
 
 (use-package vdiff
   :ensure t
@@ -1302,6 +1334,45 @@ than in a `.agent-shell' directory inside each project."
   ((agent-shell-mode agent-shell-viewport-edit-mode
                      agent-shell-viewport-view-mode)
    . my/agent-shell-setup-display))
+
+(use-package agent-shell-attention
+  :ensure t
+  :after agent-shell
+  :demand t
+  :preface
+  (defun my/agent-shell-attention-switch-tab (buffer)
+    "Switch to the Tabspaces tab owning BUFFER before displaying it."
+    (when (and (bound-and-true-p tabspaces-mode)
+               (buffer-live-p buffer)
+               (not (memq buffer (tabspaces-local-buffer-list))))
+      (let ((tabs (seq-filter
+                   (lambda (tab)
+                     (memq buffer
+                           (tabspaces--buffer-list
+                            nil (tab-bar--tab-index-by-name tab))))
+                   (tabspaces--list-tabspaces))))
+        (when tabs
+          (tab-bar-switch-to-tab
+           (if (cdr tabs)
+               (completing-read "Select tab: " tabs nil t)
+             (car tabs)))))))
+
+  (defun my/agent-shell-attention-dashboard-visit ()
+    "Visit the selected agent-shell buffer and close the dashboard."
+    (interactive)
+    (when-let* ((buffer (agent-shell-attention-dashboard--selected-live-buffer)))
+      (quit-window t)
+      (agent-shell-attention--jump-to-buffer buffer)))
+  :config
+  (add-hook 'agent-shell-attention-before-jump-hook
+            #'my/agent-shell-attention-switch-tab)
+  (with-eval-after-load 'evil
+    (evil-define-key 'normal agent-shell-attention-dashboard-mode-map
+      (kbd "RET") #'my/agent-shell-attention-dashboard-visit
+      (kbd "<return>") #'my/agent-shell-attention-dashboard-visit
+      "o" #'agent-shell-attention-dashboard-visit-other-window
+      "D" #'agent-shell-attention-dashboard-kill-session))
+  (agent-shell-attention-mode 1))
 
 ;;; Org mode
 (use-package org
@@ -1810,6 +1881,7 @@ unsupported because the exported text must be available immediately."
   :doc "Coding agent commands."
   "a" #'agent-shell
   "c" #'agent-shell-prompt-compose
+  "d" #'agent-shell-attention-dashboard
   "f" #'agent-shell-send-file
   "n" #'agent-shell-new-shell
   "q" #'agent-shell-quote-region
@@ -1818,7 +1890,7 @@ unsupported because the exported text must be available immediately."
 
 (defvar-keymap my/leader-buffers-map
   :doc "Buffer commands."
-  "b" #'switch-to-buffer
+  "b" #'tabspaces-switch-buffer-and-tab
   "d" #'kill-current-buffer
   "l" #'evil-switch-to-windows-last-buffer
   "n" #'next-buffer
@@ -1925,6 +1997,19 @@ unsupported because the exported text must be available immediately."
   "t" #'consult-ripgrep
   "u" #'vundo)
 
+(defvar-keymap my/leader-tabs-map
+  :doc "Tab and workspace commands."
+  "." #'tabspaces-switch-or-create-workspace
+  "[" #'tab-bar-switch-to-prev-tab
+  "]" #'tab-bar-switch-to-next-tab
+  "d" #'tabspaces-close-workspace
+  "D" #'tabspaces-kill-buffers-close-workspace
+  "n" #'tab-bar-new-tab
+  "o" #'tab-bar-close-other-tabs
+  "p" #'tabspaces-open-or-create-project-and-workspace
+  "r" #'tab-bar-rename-tab
+  "TAB" #'tab-recent)
+
 (defvar-keymap my/leader-toggle-map
   :doc "Toggle commands."
   "c" #'global-display-fill-column-indicator-mode
@@ -1940,7 +2025,7 @@ unsupported because the exported text must be available immediately."
   "." #'project-find-file
   "*" #'my/search-symbol-at-point
   "/" #'consult-line
-  "," #'project-switch-to-buffer
+  "," #'tabspaces-switch-to-buffer
   "'" #'evil-show-marks
   "`" #'evil-switch-to-windows-last-buffer
   ":" #'execute-extended-command
@@ -1959,6 +2044,7 @@ unsupported because the exported text must be available immediately."
   "i" my/leader-insert-map
   "n" my/leader-notes-map
   "s" my/leader-search-map
+  "TAB" my/leader-tabs-map
   "t" my/leader-toggle-map)
 
 (defvar-keymap my/visual-leader-map
@@ -1977,6 +2063,7 @@ unsupported because the exported text must be available immediately."
   "i" (cons "insert" my/leader-insert-map)
   "n" (cons "notes" my/leader-notes-map)
   "s" (cons "search" my/leader-search-map)
+  "TAB" (cons "tabs" my/leader-tabs-map)
   "t" (cons "toggle" my/leader-toggle-map)
   "w" (cons "windows" my/leader-windows-map))
 

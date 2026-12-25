@@ -53,6 +53,8 @@
 | g r r         | normal  | builtin        | xref-find-references                  | builtin       | vim.lsp.buf.references                       |
 | g r t         | normal  | eglot          | eglot-find-typeDefinition             | builtin       | vim.lsp.buf.type_definition                  |
 | g r x         | normal  | N/I            | N/I                                   | builtin       | vim.lsp.codelens.run                         |
+| g t           | magit   | evil           | evil-tab-next                         | N/A           | N/A                                          |
+| g T           | magit   | builtin        | tab-bar-switch-to-prev-tab            | N/A           | N/A                                          |
 | j             | normal  | evil           | evil-next-visual-line                 | builtin       | gj                                           |
 | j             | visual  | evil           | evil-next-visual-line                 | builtin       | gj                                           |
 | k             | normal  | evil           | evil-previous-visual-line             | builtin       | gk                                           |
@@ -89,7 +91,7 @@ contains a =.git= directory or =.project= marker.
 | SPC "   | normal | evil           | evil-show-registers (C)                 | telescope.nvim | telescope.builtin.registers                                      |
 | SPC '   | normal | evil           | evil-show-marks (C)                     | telescope.nvim | telescope.builtin.marks                                          |
 | SPC *   | normal | custom         | my/search-symbol-at-point (C)           | telescope.nvim | telescope.builtin.current_buffer_fuzzy_find (default_text=cword) |
-| SPC ,   | normal | builtin        | project-switch-to-buffer (C)            | telescope.nvim | telescope.builtin.buffers (cwd=project.current_root)             |
+| SPC ,   | normal | tabspaces      | tabspaces-switch-to-buffer (C)          | telescope.nvim | telescope.builtin.buffers (cwd=project.current_root)             |
 | SPC .   | normal | builtin        | project-find-file (C)                   | telescope.nvim | telescope.builtin.find_files                                     |
 | SPC /   | normal | consult        | consult-line (C)                        | telescope.nvim | telescope.builtin.current_buffer_fuzzy_find                      |
 | SPC :   | normal | builtin        | execute-extended-command                | telescope.nvim | telescope.builtin.commands                                       |
@@ -111,6 +113,7 @@ contains a =.git= directory or =.project= marker.
 | SPC O   | normal | custom         | my/evil-open-line-above-and-stay-normal | builtin        | O<Esc>                                                           |
 | SPC o   | normal | custom         | my/evil-open-line-below-and-stay-normal | builtin        | o<Esc>                                                           |
 | SPC s   | normal | custom         | my/leader-search-map                    | which-key.nvim | search group                                                     |
+| SPC TAB | normal | custom         | my/leader-tabs-map                      | N/I            | N/I                                                              |
 | SPC t   | normal | custom         | my/leader-toggle-map                    | which-key.nvim | toggle group                                                     |
 | SPC u   | normal | builtin        | universal-argument                      | N/I            | N/I                                                              |
 | SPC w   | normal | custom         | my/leader-windows-map                   | which-key.nvim | windows group                                                    |
@@ -118,22 +121,23 @@ contains a =.git= directory or =.project= marker.
 
 ** Agents (=SPC a=) mappings
 
-| Key     | Mode   | Emacs Provider | Emacs Function             | Nvim Provider | Nvim Function |
-|---------+--------+----------------+----------------------------+---------------+---------------|
-| SPC a a | normal | agent-shell    | agent-shell                | N/I           | N/I           |
-| SPC a c | normal | agent-shell    | agent-shell-prompt-compose | N/I           | N/I           |
-| SPC a f | normal | agent-shell    | agent-shell-send-file      | N/I           | N/I           |
-| SPC a n | normal | agent-shell    | agent-shell-new-shell      | N/I           | N/I           |
-| SPC a q | visual | agent-shell    | agent-shell-quote-region   | N/I           | N/I           |
-| SPC a s | normal | agent-shell    | agent-shell-send-dwim      | N/I           | N/I           |
-| SPC a s | visual | agent-shell    | agent-shell-send-dwim      | N/I           | N/I           |
-| SPC a t | normal | agent-shell    | agent-shell-toggle         | N/I           | N/I           |
+| Key     | Mode   | Emacs Provider        | Emacs Function                  | Nvim Provider | Nvim Function |
+|---------+--------+-----------------------+---------------------------------+---------------+---------------|
+| SPC a a | normal | agent-shell           | agent-shell                     | N/I           | N/I           |
+| SPC a c | normal | agent-shell           | agent-shell-prompt-compose      | N/I           | N/I           |
+| SPC a d | normal | agent-shell-attention | agent-shell-attention-dashboard | N/I           | N/I           |
+| SPC a f | normal | agent-shell           | agent-shell-send-file           | N/I           | N/I           |
+| SPC a n | normal | agent-shell           | agent-shell-new-shell           | N/I           | N/I           |
+| SPC a q | visual | agent-shell           | agent-shell-quote-region        | N/I           | N/I           |
+| SPC a s | normal | agent-shell           | agent-shell-send-dwim           | N/I           | N/I           |
+| SPC a s | visual | agent-shell           | agent-shell-send-dwim           | N/I           | N/I           |
+| SPC a t | normal | agent-shell           | agent-shell-toggle              | N/I           | N/I           |
 
 ** Buffers (=SPC b=) mappings
 
 | Key     | Mode   | Emacs Provider | Emacs Function                     | Nvim Provider  | Nvim Function                                     |
 |---------+--------+----------------+------------------------------------+----------------+---------------------------------------------------|
-| SPC b b | normal | builtin        | switch-to-buffer                   | telescope.nvim | telescope.builtin.buffers (show_all_buffers=true) |
+| SPC b b | normal | tabspaces      | tabspaces-switch-buffer-and-tab    | telescope.nvim | telescope.builtin.buffers (show_all_buffers=true) |
 | SPC b d | normal | builtin        | kill-current-buffer                | builtin        | :bdelete                                          |
 | SPC b l | normal | evil           | evil-switch-to-windows-last-buffer | builtin        | <C-^>                                             |
 | SPC b n | normal | builtin        | next-buffer                        | builtin        | :bnext                                            |
@@ -241,6 +245,21 @@ for explicit LSP formatting in either editor.
 | SPC s s | normal | custom         | my/search-project-symbol-at-point | telescope.nvim | telescope.builtin.grep_string (cwd=project.current_root) |
 | SPC s t | normal | consult        | consult-ripgrep                   | telescope.nvim | telescope.builtin.live_grep (cwd=project.current_root)   |
 | SPC s u | normal | vundo          | vundo                             | undotree       | :UndotreeToggle (N/I)                                    |
+
+** Tabs (=SPC TAB=) mappings
+
+| Key         | Mode   | Emacs Provider | Emacs Function                                 | Nvim Provider | Nvim Function |
+|-------------+--------+----------------+------------------------------------------------+---------------+---------------|
+| SPC TAB .   | normal | tabspaces      | tabspaces-switch-or-create-workspace           | N/I           | N/I           |
+| SPC TAB [   | normal | builtin        | tab-bar-switch-to-prev-tab                     | N/I           | N/I           |
+| SPC TAB ]   | normal | builtin        | tab-bar-switch-to-next-tab                     | N/I           | N/I           |
+| SPC TAB d   | normal | tabspaces      | tabspaces-close-workspace                      | N/I           | N/I           |
+| SPC TAB D   | normal | tabspaces      | tabspaces-kill-buffers-close-workspace         | N/I           | N/I           |
+| SPC TAB n   | normal | builtin        | tab-bar-new-tab                                | N/I           | N/I           |
+| SPC TAB o   | normal | builtin        | tab-bar-close-other-tabs                       | N/I           | N/I           |
+| SPC TAB p   | normal | tabspaces      | tabspaces-open-or-create-project-and-workspace | N/I           | N/I           |
+| SPC TAB r   | normal | builtin        | tab-bar-rename-tab                             | N/I           | N/I           |
+| SPC TAB TAB | normal | builtin        | tab-recent                                     | N/I           | N/I           |
 
 ** Toggle (=SPC t=) mappings
 
@@ -368,6 +387,18 @@ for explicit LSP formatting in either editor.
 | RET | normal | agent-shell    | agent-shell-elicitation-act    | N/A           | N/A           |
 
 On collapsible fragment headers and elicitation controls, =<return>= is bound in =agent-shell-ui-fragment-map= and =agent-shell-elicitation-map= so GUI Emacs activates the control instead of falling through to Evil's =shell-maker-submit= binding.
+
+=evil-collection-key-blacklist= keeps =g t= and =g T= free across =evil-collection= modes (including =agent-shell-mode= and =magit-status-mode=) so they remain available for tab switching.
+
+* Agent Shell Attention Dashboard Mode
+
+| Key | Mode   | Emacs Provider        | Emacs Function                                     | Nvim Provider | Nvim Function |
+|-----+--------+-----------------------+----------------------------------------------------+---------------+---------------|
+| D   | normal | agent-shell-attention | agent-shell-attention-dashboard-kill-session       | N/A           | N/A           |
+| o   | normal | agent-shell-attention | agent-shell-attention-dashboard-visit-other-window | N/A           | N/A           |
+| RET | normal | custom                | my/agent-shell-attention-dashboard-visit           | N/A           | N/A           |
+
+In normal state, =<return>= is also bound to =my/agent-shell-attention-dashboard-visit= for GUI Emacs, closing the dashboard before jumping, and Evil keeps =j= and =k= for row navigation while =q= quits the dashboard and =g r= refreshes it.
 
 * Org Mode
 
