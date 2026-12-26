@@ -6,7 +6,7 @@
     state: directory
     owner: "{{ user }}"
     group: "{{ user }}"
-    mode: 0755
+    mode: 0700
 
 - name: firefox flatpak is installed
   community.general.flatpak:

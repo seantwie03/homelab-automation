@@ -73,10 +73,49 @@ odroidh3plus keeps weekly updates from `dnf5-automatic`, applied live, with auto
 
 One role at a time, on the hosts themselves until the VM test loop exists (step 8), x1carbon18 first where the role applies to it: port the role, run the host's playbook twice with `h test`, expecting no changes on the second run, and inspect the host over a shell. Then the role reaches `main`.
 
-- [ ] Port in dependency order: `pinned_install` and `mise` first, then the roles that use them, such as `cli`, `nodejs`, `python`, `rust`, and `dotnet`, then the rest from step 1's inventory, such as `fonts`, `ai`, `gui`, `flatpak`, `libvirt`, and `btrfs`.
-  - `pinned_install` was ported early, on 2026-12-20, so the `btrfs` role could install grub-btrfs from a pinned release. The port dropped `format: file` and its `file` field, which only M+ 1 Code used.
-  - `mise` and `python` were ported on 2026-12-24. Decided 2026-12-24: `mise` stays shims-only (`/etc/profile.d/mise.sh` and `/usr/local/lib/environment.d/60-mise.conf`) with `auto_install = false` and no shell auto-activation (`mise activate` / `[env] _.python.venv`). Global `uv`, `ruff`, and `ty` pinned in `/etc/mise/conf.d/python.toml` replace the Fedora packages so standalone PEP 723 scripts work in any directory without a `mise.toml`, while inside a Python project commands use project-pinned versions through `uv run ...` or `mise run ...`.
-  - When porting `fonts`, take M+ 1 Code from Nerd Fonts' `MPlus.tar.xz` release, which includes `M_Plus_1_code`, as an ordinary `tar` entry. Check the archive's layout first, and change Kitty's `font_family` to the patched font's name, "M+1Code Nerd Font".
+### Role checklist
+
+Ordered from safest and most self-contained to highest touch, accounting for all 19 roles under `immutable/roles/` plus the two root roles affected by removals or merges (`devops` and `emacs`).
+
+#### Done or bootc-only
+
+- [x] `system/pinned_install` (2026-12-20): ported early so `btrfs` could install `grub-btrfs` from a pinned release. Dropped `format: file` and its `file` field, which only M+ 1 Code used, and added `pinned_install_changed_tools` and package prerequisites.
+- [x] `system/btrfs` (2026-12-20): ported monthly scrub, `fstrim.timer`, disabling balance and trim timers, and `0700` plus SELinux relabeling on `.btrbk_snapshots`, alongside Snapper and pinned `grub-btrfs`. Remaining overlay diffs (`/var/home` subvolume paths and first-writable-mount scrub) are bootc-specific.
+- [x] `runtimes/mise` (2026-12-24): ported shims-only (`/etc/profile.d/mise.sh` and `/usr/local/lib/environment.d/60-mise.conf`) with `auto_install = false` and no shell auto-activation (`mise activate` / `[env] _.python.venv`), and extended `tasks/install.yml` with `mise_conf_name` and `mise_tools`.
+- [x] `runtimes/python` (2026-12-24): ported global `uv`, `ruff`, and `ty` pinned in `/etc/mise/conf.d/python.toml` via `mise`'s `install` entry point, removing the Fedora packages so standalone PEP 723 scripts work in any directory without a `mise.toml`, while inside a Python project commands use project-pinned versions through `uv run ...` or `mise run ...`.
+- [x] `system/nextdns`: identical to the overlay role; nothing to port.
+- [x] `runtimes/podman`: overlay only drops the `podman` package install; nothing to port.
+- [x] `system/tailscale`: overlay only drops the repo cleanup and package install (optional README variable-table refresh only).
+
+#### Tier 1: safest / quick wins
+
+- [x] `system/core` (2026-12-26): added the task keeping `/home/{{ user }}` at mode `0700` owned by `{{ user }}`, while keeping all existing RPM package tasks.
+- [x] `apps/onepassword` (2026-12-26): tightened `~/.config/autostart` from `0755` to `0700` (and matched the mode in `apps/gui` and `apps/gaming` so the three roles stay idempotent). Kept all RPM repo, signing key, and package tasks.
+- [x] `runtimes/flatpak` (2026-12-26): added `tasks/install.yml` (`flatpak_apps`, `method: system`, `remote: flathub`), added `meta/argument_specs.yml`, set explicit `method: system` on `flatpak_remote`, and switched Flatseal to include `install.yml`, keeping the `flatpak` RPM install task.
+
+#### Tier 2: moderate risk (mise migrations and self-contained rewrites)
+
+- [ ] `apps/ai`: replace global `npm` installs (`@openai/codex`, `opencode-ai`) with the self-updating vendor installer loop (`ai_installers` for Claude Code, Codex, OpenCode 2, and Antigravity CLI, running with `HOME` and `~/.local/bin` on `PATH` so dotfiles stay untouched, plus `~/.local/bin/opencode` symlink), set home directories to `0700`, add `MONITORING.md`, and drop `meta/main.yml`'s `nodejs` dependency and the old `gemini-cli` removal task. Keep root's newer `make-backup-files nil` fix in `roles/apps/ai/files/align-tables.el`. **Port before `runtimes/nodejs`** so nothing depends on global `npm`.
+- [ ] `apps/cli` (safe partial, before `runtimes/rust`): move `pyroclear` (from `seantwie03/pyroclear` fork, dropping the `rust` dependency), `agg`, and `yazi` (replacing COPR) to `pinned_install`; tighten `~/.config` and `~/bin` to `0700`; add `~/.config/environment.d/50-local-bin.conf`; clean up `updatedb.j2`; add `force: true` to bash dotfiles links and `HOME` to `bat cache --build`. Keep root's newer `url.git@github.com:.pushInsteadOf` git config task.
+- [ ] `runtimes/dotnet`: move from Fedora's `dotnet-sdk-10.0` RPM to mise (`/etc/mise/conf.d/dotnet.toml`, `DOTNET_ROOT` in `/etc/profile.d/dotnet.sh` and `/usr/local/lib/environment.d/60-dotnet.conf`, dynamic bash completion loader, `mise` `tasks_from: install`), and remove `dotnet-sdk-10.0`.
+- [ ] `runtimes/rust`: move from Fedora's `cargo`, `clippy`, and `rust-src` RPMs to mise (`/etc/mise/conf.d/rust.toml` with `minimal` profile, `clippy`, and `rust-src`, dynamic `rustup`/`cargo` completion loaders, `mise` `tasks_from: install`), and remove the old RPMs. **Port after `apps/cli` moves `pyroclear` off `community.general.cargo`.**
+- [ ] `runtimes/nodejs`: move from NodeSource RPM and global `npm` (`pnpm`, `bun`) to mise using root `mise`'s `mise_conf_name`/`mise_tools` interface, and remove the NodeSource repo, signing key, RPM, and old global installs. **Port after `apps/ai`.**
+- [ ] `apps/fonts`: replace Google Fonts, Adobe git clones, and the seven Nerd Fonts with `pinned_install` for Iosevka Curly, Ubuntu Mono, and M+ 1 Code, plus Fedora packages for web and emoji fonts (`cascadia-mono-fonts`, `google-roboto-fonts`, `lato-fonts`, `google-noto-color-emoji-fonts`), and add `MONITORING.md`. Take M+ 1 Code from Nerd Fonts' `MPlus.tar.xz` release (which includes `M_Plus_1_code`) as an ordinary `tar` entry, check the archive's layout first, and change Kitty's `font_family` to the patched font's name, `"M+1Code Nerd Font"`.
+
+#### Tier 3: higher touch / Install Rules decisions
+
+- [ ] `runtimes/libvirt`: port the declarative `default` and `isos` storage pools (define, autostart, start), updated `MONITORING.md`, and removal of monolithic `libvirtd` enablement (modular sockets) and the unsigned `virtio-win` repo. Keep Fedora RPMs (`@virtualization`, `virt-manager`, `python3-libvirt`) under root's Install Rules, since Fedora packages beat Flatpak and `kslauncher` uses host libvirt directly.
+- [ ] `apps/cli` (remaining decisions): decide under root's Install Rules whether `gh`, `neovim`, `tree-sitter`, `asciinema`, and `pandoc` stay Fedora RPMs (priority #1) or move to `pinned_install`, and whether `apps/emacs` stays a separate role (root's `orbit` still depends on `emacs`).
+- [ ] `apps/gui`: port Kitty to `pinned_install` (with `integration_links` and completions, per root's Install Rules because teaching depends on choosing Kitty upgrades), use `flatpak`'s `install` entry point, tighten `~/.config` and `~/.config/autostart` to `0700`, and update `MONITORING.md`. Decide under root's Install Rules which apps move to Flatpak (`firefox`, `inkscape`, `qbittorrent`, `haruna`, `skanpage`) versus stay Fedora RPMs, and which root-only tasks to keep (Chrome, Zoom — checking if Zoom's 2026 key rotation lets the `--nosignature` workaround go — Solaar, printing) or drop (VS Code, JetBrains Toolbox, tldraw offline).
+
+#### Optional hygiene and root-only cleanup
+
+- [ ] `system/ansible_pull` (hygiene only): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
+- [ ] `apps/devops` (optional): decide whether to drop the role in favor of per-project `mise.toml` for Terraform, AWS CLI, and ShellCheck.
+- [ ] `apps/emacs` (optional, if kept separate from `apps/cli`): tighten `~/.config`, `~/.config/emacs`, and `~/.local/share/applications` modes from `0755` to `0700`.
+
+### Per-role porting criteria
+
 - [ ] For each role, decide what the coding agent's users need beside `sean`: tools that every user shares, in `/usr/local`, and tools each user installs for itself, such as the agents that update themselves.
 - [ ] Packages the overlay roles left to the image become package tasks again under the install rules, where Fedora packages them.
 - [ ] Each ported role's README and MONITORING describe it on standard Fedora.

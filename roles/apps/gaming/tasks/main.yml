@@ -22,7 +22,7 @@
     state: directory
     owner: "{{ user }}"
     group: "{{ user }}"
-    mode: 0755
+    mode: 0700
 
 - name: steam autostarts
   ansible.builtin.copy:

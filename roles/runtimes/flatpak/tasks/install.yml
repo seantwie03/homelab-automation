@@ -1,0 +1,10 @@
+---
+# The install entry point: installs the Flathub apps in flatpak_apps as system
+# Flatpaks. Include it with tasks_from: install. The module installs every
+# missing app with one flatpak install.
+- name: flathub apps are installed
+  community.general.flatpak:
+    name: "{{ flatpak_apps }}"
+    method: system
+    remote: flathub
+    state: present
