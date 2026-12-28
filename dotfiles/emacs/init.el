@@ -624,6 +624,32 @@ When CHILDP is non-nil, make the new heading a child of the current one."
     (add-hook 'gfm-mode-hook #'my/markdown-setup-evil-bindings t)
     (my/markdown-setup-evil-bindings)))
 
+;; Reconsider this shared parser arrangement when upgrading to Emacs 31.
+;; Evaluate `treesit-install-language-grammar' together with
+;; `treesit-auto-install-grammar' at that time.
+(use-package treesit
+  :ensure nil
+  :custom
+  (treesit-extra-load-path
+   (list (expand-file-name ".local/share/nvim/site/parser" "~")))
+  ;; Neovim names parsers `LANGUAGE.so', while Emacs normally searches for
+  ;; `libtree-sitter-LANGUAGE.so'.  Prefer the Neovim-managed parsers for every
+  ;; tree-sitter mode configured below.
+  (treesit-load-name-override-list
+   '((c-sharp "c_sharp" "tree_sitter_c_sharp")
+     (css "css" "tree_sitter_css")
+     (html "html" "tree_sitter_html")
+     (java "java" "tree_sitter_java")
+     (javascript "javascript" "tree_sitter_javascript")
+     (json "json" "tree_sitter_json")
+     (kotlin "kotlin" "tree_sitter_kotlin")
+     (python "python" "tree_sitter_python")
+     (rust "rust" "tree_sitter_rust")
+     (tsx "tsx" "tree_sitter_tsx")
+     (typescript "typescript" "tree_sitter_typescript")
+     (vue "vue" "tree_sitter_vue")
+     (yaml "yaml" "tree_sitter_yaml"))))
+
 (use-package js
   :ensure nil
   :mode ("\\.[mc]?js[x]?\\'" . js-ts-mode))
@@ -878,32 +904,6 @@ When CHILDP is non-nil, make the new heading a child of the current one."
 (unless (member my--mason-bin-directory (parse-colon-path (getenv "PATH")))
   (setenv "PATH" (concat my--mason-bin-directory path-separator
                          (getenv "PATH"))))
-
-;; Reconsider this shared parser arrangement when upgrading to Emacs 31.
-;; Evaluate `treesit-install-language-grammar' together with
-;; `treesit-auto-install-grammar' at that time.
-(use-package treesit
-  :ensure nil
-  :custom
-  (treesit-extra-load-path
-   (list (expand-file-name ".local/share/nvim/site/parser" "~")))
-  ;; Neovim names parsers `LANGUAGE.so', while Emacs normally searches for
-  ;; `libtree-sitter-LANGUAGE.so'.  Prefer the Neovim-managed parsers for every
-  ;; tree-sitter mode configured above.
-  (treesit-load-name-override-list
-   '((c-sharp "c_sharp" "tree_sitter_c_sharp")
-     (css "css" "tree_sitter_css")
-     (html "html" "tree_sitter_html")
-     (java "java" "tree_sitter_java")
-     (javascript "javascript" "tree_sitter_javascript")
-     (json "json" "tree_sitter_json")
-     (kotlin "kotlin" "tree_sitter_kotlin")
-     (python "python" "tree_sitter_python")
-     (rust "rust" "tree_sitter_rust")
-     (tsx "tsx" "tree_sitter_tsx")
-     (typescript "typescript" "tree_sitter_typescript")
-     (vue "vue" "tree_sitter_vue")
-     (yaml "yaml" "tree_sitter_yaml"))))
 
 (use-package eglot
   :ensure nil
