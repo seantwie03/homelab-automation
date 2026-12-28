@@ -24,6 +24,12 @@
   become: true
   become_user: "{{ user }}"
 
+- name: claude code acp adapter is installed
+  community.general.npm:
+    name: "@agentclientprotocol/claude-agent-acp"
+    global: true
+    state: present
+
 # Runs after codex.yml, which creates ~/.codex and ~/bin.
 - name: shared agent instructions tasks are included
   ansible.builtin.include_tasks: agent_instructions.yml

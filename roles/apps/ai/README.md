@@ -2,7 +2,7 @@
 
 Install AI development tools for the user specified in the `user` variable.
 
-The role installs AI packages such as: Antigravity CLI (whose `agy acp` command is the ACP server that Emacs's agent-shell uses), Codex, and Claude Code.
+The role installs AI packages such as: Antigravity CLI (whose `agy acp` command is the ACP server that Emacs's agent-shell uses), Codex, Claude Code, and the Claude Code ACP adapter (`@agentclientprotocol/claude-agent-acp`, providing `claude-agent-acp` for Emacs's `agent-shell`).
 
 ## Shared Agent Instructions
 
