@@ -122,29 +122,28 @@ Paste the following block into `~/.config/emacs/machine-specific.el`:
 (keymap-set my/leader-search-map "t" #'my/consult-ripgrep)
 
 ;; Kiro ACP v3 `additionalDirectories' + `@' file completion in agent-shell
-(with-eval-after-load 'acp
-  (defun my/acp-add-additional-directories (request)
-    "Inject `additionalDirectories' into Kiro ACP session requests."
-    (if-let* (((bound-and-true-p agent-shell--state))
-              ((eq (map-nested-elt agent-shell--state '(:agent-config :identifier))
-                   'kiro))
-              (params (alist-get :params request))
-              (cwd (alist-get 'cwd params))
+(defun my/agent-shell-add-additional-directories (args)
+  "Inject `additionalDirectories' into Kiro ACP session requests."
+  (when-let* ((state (map-elt args :state))
+              ((eq (map-nested-elt state '(:agent-config :identifier)) 'kiro))
+              (request (map-elt args :acp-request))
+              ((member (map-elt request :method)
+                       '("session/new" "session/load"
+                         "session/resume" "session/fork")))
+              (params (map-elt request :params))
+              (cwd (map-elt params 'cwd))
               (proj (project-current nil (file-name-as-directory cwd)))
               (externals (project-external-roots proj)))
-        (let ((dirs (vconcat (mapcar (lambda (d)
-                                       (directory-file-name (expand-file-name d)))
-                                     externals))))
-          (append (assq-delete-all :params (copy-alist request))
-                  (list (cons :params
-                              (append params `((additionalDirectories . ,dirs)))))))
-      request))
+    (let ((dirs (vconcat (mapcar (lambda (d)
+                                   (directory-file-name (expand-file-name d)))
+                                 externals))))
+      (append (assq-delete-all :params (copy-alist request))
+              (list (cons :params
+                          (append params `((additionalDirectories . ,dirs)))))))))
 
-  (dolist (fn '(acp-make-session-new-request
-                acp-make-session-load-request
-                acp-make-session-resume-request
-                acp-make-session-fork-request))
-    (advice-add fn :filter-return #'my/acp-add-additional-directories)))
+(with-eval-after-load 'agent-shell
+  (add-hook 'agent-shell-outgoing-request-decorator-functions
+            #'my/agent-shell-add-additional-directories))
 
 (with-eval-after-load 'agent-shell-project
   (defun my/agent-shell-project-files (orig-fn)
@@ -169,7 +168,7 @@ Paste the following block into `~/.config/emacs/machine-specific.el`:
 - **`SPC .` (`project-or-external-find-file`)**: Built into `project.el`. Uses `project--read-file-cpd-relative` by default, so candidates display cleanly relative to their common parent (`features/CT-1001/...` and `research/instructor/...`).
 - **`SPC s t` and `SPC s s`**: Passes `(cons root externals)` directly to `consult-ripgrep`, which natively accepts a list of directories. Prefixing with `C-u` still prompts for custom directories.
 - **`my/project-add-external-root`**: Interactive helper (`M-x my/project-add-external-root`) to link a research directory into the current folder's `.project` file as a relative path without creating duplicates.
-- **Kiro ACP v3 (`my/acp-add-additional-directories`)**: Advises `acp.el`'s session request builders (`session/new`, `session/load`, `session/resume`, `session/fork`) to append `additionalDirectories` when the active `agent-shell` agent is Kiro.
+- **Kiro ACP v3 (`my/agent-shell-add-additional-directories`)**: Uses `agent-shell`'s public `agent-shell-outgoing-request-decorator-functions` hook to append `additionalDirectories` on `session/new`, `session/load`, `session/resume`, and `session/fork` when the active agent is Kiro. Returning `nil` for other methods or agents leaves those requests unchanged.
 - **`agent-shell` `@` completion (`my/agent-shell-project-files`)**: Includes external-root files in `@` completion so you can mention research files directly in prompts, and `SPC a q` / `SPC a s` / `SPC a f` from research buffers route to the current tab's Kiro shell.
 
 ## Standalone `kiro-cli` Support
@@ -221,7 +220,7 @@ if [ -n "$dirs" ]; then
 fi
 ```
 
-Also allow `~/u/research/**` in your global Kiro `permissions.yaml` (`fs_read`, plus `fs_write` if you want Kiro to update research notes) so standalone `kiro-cli` does not prompt on every access outside `cwd`.
+Also allow `~/u/research/**` in your global Kiro `permissions.yaml` (`fs_read`, plus `fs_write` if you want Kiro to update research notes). This avoids permission prompts in standalone `kiro-cli` and also covers Kiro sub-agents, which run with isolated permission state rather than inheriting ad-hoc approvals from the parent turn.
 
 If you prefer not to use hooks, a minimal global steering file in `~/.kiro/steering/project-links.md` instructing Kiro to check for `.project` in the working directory and treat any listed paths as additional workspace directories is a simpler fallback (at the cost of a small global prompt footprint and a file read when needed).
 
