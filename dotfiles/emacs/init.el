@@ -151,6 +151,17 @@ missing `default-directory'."
   (unless (or (daemonp) (display-graphic-p))
     (xterm--init-activate-set-selection)))
 
+(use-package term/ns-win
+  :ensure nil
+  :defer t
+  :config
+  ;; macOS GUI Emacs overrides global Home/End to jump to buffer boundaries;
+  ;; restore line-based movement to match Linux and Windows.
+  (keymap-global-set "<home>" #'move-beginning-of-line)
+  (keymap-global-set "<end>" #'move-end-of-line)
+  (keymap-global-set "<kp-home>" #'move-beginning-of-line)
+  (keymap-global-set "<kp-end>" #'move-end-of-line))
+
 ;;; Terminal Emacs Support
 ;; Kitty Keyboard Protocol: lets the terminal transmit the modified named-key chords
 (use-package kkp
