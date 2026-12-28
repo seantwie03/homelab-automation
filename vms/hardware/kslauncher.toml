@@ -1,0 +1,35 @@
+# Bare-metal Kickstart rendering config for physical homelab hosts.
+# Render only—never pass this file to `kslauncher create`:
+#   h k render desktop22 --fleet hardware/kslauncher.toml > /tmp/ks.cfg
+#   ksvalidator /tmp/ks.cfg
+#
+# Replace the `disk/by-id/REPLACE-ME` placeholders with each host's real
+# /dev/disk/by-id/ paths before installing. The %pre check aborts before
+# clearpart if a configured disk does not exist.
+
+fleet = "homelab-hardware"
+
+[defaults]
+os_variant = "fedora-unknown"
+install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-45-1.4.iso"
+kickstart = "../kickstarts/workstation-kde.ks.j2"
+boot = "uefi"
+
+[defaults.vars]
+fedora_version = 45
+# Public bootstrap password hash; change at first login.
+user_password_hash = "$y$j9T$d7zLGmZwspvuPbCe750ya/$NPPNjIoTofZbVBZv4fdXjiW73H1feqMszK7e31vgg5A"
+
+[vms.x1carbon18]
+vars = { host_name = "x1carbon18", system_disk = "disk/by-id/nvme-LENSE30512GMSP34MEAT3TA_1207865800766" }
+
+[vms.desktop22]
+vars = { host_name = "desktop22", system_disk = "disk/by-id/REPLACE-ME" }
+
+[vms.desktop25]
+vars = { host_name = "desktop25", system_disk = "disk/by-id/REPLACE-ME" }
+
+[vms.odroidh3plus]
+install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-44-1.7.iso"
+kickstart = "../kickstarts/odroidh3plus.ks.j2"
+vars = { fedora_version = 44, host_name = "odroidh3plus", system_disk = "disk/by-id/REPLACE-ME", srv_disks = ["disk/by-id/REPLACE-SRV1", "disk/by-id/REPLACE-SRV2"] }

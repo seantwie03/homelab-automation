@@ -1,6 +1,7 @@
 -- keymap
 --------------------------------------------------------------------------------
 local buffer_actions = require('config.actions.buffers')
+local diagnostic_actions = require('config.actions.diagnostics')
 local file_actions = require('config.actions.files')
 
 -- Navigate visual lines
@@ -12,6 +13,8 @@ vim.keymap.set('i', '<Down>', '<C-\\><C-o>gj', { desc = 'Navigate down (visual l
 vim.keymap.set('i', '<Up>', '<C-\\><C-o>gk', { desc = 'Navigate up (visual line)' })
 
 -- Diagnostic keymaps
+vim.keymap.set('n', '[d', diagnostic_actions.prev_diagnostic, { desc = 'Previous diagnostic' })
+vim.keymap.set('n', ']d', diagnostic_actions.next_diagnostic, { desc = 'Next diagnostic' })
 vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic [Q]uickfix list' })
 
 -- Evaluate code

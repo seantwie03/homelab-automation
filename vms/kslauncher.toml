@@ -1,0 +1,54 @@
+# Homelab test VM fleet, managed by kslauncher (or `h k ...`).
+# Keep this as the only *kslauncher.toml file directly in vms/ so CWD
+# auto-discovery works without --fleet. Bare-metal configs live in
+# vms/hardware/kslauncher.toml.
+
+fleet = "homelab"
+
+[defaults]
+os_variant = "fedora-unknown"
+install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-45-1.4.iso"
+kickstart = "kickstarts/workstation-kde.ks.j2"
+boot = "uefi"
+vcpus = 4
+ram = 8192
+disks = [60]
+ssh_users = ["sean", "root"]
+ssh_key = "generate"
+ssh_config = true
+
+[defaults.vars]
+fedora_version = 45
+netmask = "255.255.255.0"
+system_disk = "vda"
+# Throwaway VM-only password ("spike") for interactive console/KDE login.
+user_password_hash = "$6$a5535b1aded0afd3$KQ6teY/V4Mr2zMRpU/0RP.T3UB0SuhDrwC7kzMu6De8lKEmmoKEFMwS25svr8SZq2WAmqkMTk2weuCSfrHmsI0"
+
+[network]
+name = "homelab-vms"
+cidr = "192.168.124.0/24"
+# Give dracut/early boot an immediate lease before Anaconda applies each VM's
+# static IP (192.168.124.11-14) from the Kickstart.
+dhcp_range = ["192.168.124.128", "192.168.124.254"]
+
+[vms.x1carbon18-kde-vm]
+ip = "192.168.124.11"
+vars = { host_name = "x1carbon18", playbook = "x1carbon18.yml" }
+
+[vms.desktop22-kde-vm]
+ip = "192.168.124.12"
+disks = [60, 10] # 10 GiB blank disk standing in for the games SSD
+vars = { host_name = "desktop22", playbook = "desktop22.yml" }
+
+[vms.desktop25-kde-vm]
+ip = "192.168.124.13"
+vars = { host_name = "desktop25", playbook = "desktop25.yml" }
+
+[vms.odroidh3plus-vm]
+ip = "192.168.124.14"
+vcpus = 2
+ram = 4096
+disks = [30, 10, 10] # system disk plus two 10 GiB RAID1 /srv disks
+install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-44-1.7.iso"
+kickstart = "kickstarts/odroidh3plus.ks.j2"
+vars = { fedora_version = 44, host_name = "odroidh3plus", playbook = "odroidh3plus.yml", srv_disks = ["vdb", "vdc"] }

@@ -48,6 +48,16 @@
 
 - name: "{{ user }} dnf-makecache configuration"
   block:
+    - name: "{{ user }} lingering is enabled"
+      ansible.builtin.command:
+        cmd: loginctl enable-linger {{ user }}
+        creates: /var/lib/systemd/linger/{{ user }}
+
+    - name: "{{ user }} user bus is ready"
+      ansible.builtin.wait_for:
+        path: /run/user/{{ uid }}/bus
+        timeout: 15
+
     - name: /home/{{ user }}/.config/systemd/user directory exists
       ansible.builtin.file:
         path: /home/{{ user }}/.config/systemd/user

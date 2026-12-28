@@ -5,6 +5,10 @@
 | Key           | Mode    | Emacs Provider | Emacs Function                        | Nvim Provider | Nvim Function                                |
 |---------------+---------+----------------+---------------------------------------+---------------+----------------------------------------------|
 | -             | normal  | builtin        | dired-jump (C)                        | oil.nvim      | :Oil                                         |
+| [ c           | normal  | custom         | my/diff-hl-previous-hunk-and-center   | custom        | git_actions.prev_hunk                        |
+| ] c           | normal  | custom         | my/diff-hl-next-hunk-and-center       | custom        | git_actions.next_hunk                        |
+| [ d           | normal  | custom         | my/flymake-goto-prev-error-and-center | custom        | diagnostic_actions.prev_diagnostic           |
+| ] d           | normal  | custom         | my/flymake-goto-next-error-and-center | custom        | diagnostic_actions.next_diagnostic           |
 | {             | normal  | custom         | my/evil-backward-paragraph-and-center | builtin       | {zz                                          |
 | }             | normal  | custom         | my/evil-forward-paragraph-and-center  | builtin       | }zz                                          |
 | 0             | normal  | custom         | my/evil-smart-beginning-of-line       | custom        | 0/^ expression                               |
@@ -105,7 +109,7 @@ contains a =.git= directory or =.project= marker.
 | SPC C-x | normal | N/I            | N/I                                     | builtin        | <C-x>                                                            |
 | SPC C-x | visual | N/I            | N/I                                     | builtin        | <C-x>                                                            |
 | SPC f   | normal | custom         | my/leader-files-map                     | which-key.nvim | files group                                                      |
-| SPC g   | normal | custom         | my/leader-git-map                       | N/I            | N/I                                                              |
+| SPC g   | normal | custom         | my/leader-git-map                       | which-key.nvim | git group                                                        |
 | SPC h   | normal | custom         | my/leader-help-map                      | which-key.nvim | help group                                                       |
 | SPC i   | normal | custom         | my/leader-insert-map                    | which-key.nvim | insert group                                                     |
 | SPC j   | normal | evil           | evil-show-jumps                         | telescope.nvim | telescope.builtin.jumplist                                       |
@@ -124,7 +128,6 @@ contains a =.git= directory or =.project= marker.
 | Key     | Mode   | Emacs Provider        | Emacs Function                  | Nvim Provider | Nvim Function |
 |---------+--------+-----------------------+---------------------------------+---------------+---------------|
 | SPC a a | normal | agent-shell           | agent-shell                     | N/I           | N/I           |
-| SPC a c | normal | agent-shell           | agent-shell-prompt-compose      | N/I           | N/I           |
 | SPC a d | normal | agent-shell-attention | agent-shell-attention-dashboard | N/I           | N/I           |
 | SPC a f | normal | agent-shell           | agent-shell-send-file           | N/I           | N/I           |
 | SPC a n | normal | agent-shell           | agent-shell-new-shell           | N/I           | N/I           |
@@ -184,13 +187,18 @@ for explicit LSP formatting in either editor.
 
 ** Git (=SPC g=) mappings
 
-| Key     | Mode   | Emacs Provider | Emacs Function            | Nvim Provider      | Nvim Function                                          |
-|---------+--------+----------------+---------------------------+--------------------+--------------------------------------------------------|
-| SPC g d | normal | custom         | my/magit-status-fullframe | diffview-plus.nvim | <Cmd>DiffviewOpen<CR>                                  |
-| SPC g D | normal | N/I            | N/I                       | diffview-plus.nvim | <Cmd>DiffviewOpen origin/HEAD...HEAD --imply-local<CR> |
-| SPC g g | normal | magit          | magit-status              | N/I                | N/I                                                    |
-| SPC g R | normal | builtin        | vc-revert                 | N/I                | N/I                                                    |
-| SPC g u | normal | magit          | magit-diff-unstaged       | N/A                | N/A                                                    |
+| Key     | Mode   | Emacs Provider | Emacs Function             | Nvim Provider      | Nvim Function                                          |
+|---------+--------+----------------+----------------------------+--------------------+--------------------------------------------------------|
+| SPC g d | normal | custom         | my/magit-status-fullframe  | diffview-plus.nvim | <Cmd>DiffviewOpen<CR>                                  |
+| SPC g D | normal | N/I            | N/I                        | diffview-plus.nvim | <Cmd>DiffviewOpen origin/HEAD...HEAD --imply-local<CR> |
+| SPC g g | normal | magit          | magit-status               | N/I                | N/I                                                    |
+| SPC g p | normal | diff-hl        | diff-hl-show-hunk          | gitsigns.nvim      | gitsigns.preview_hunk                                  |
+| SPC g P | normal | magit          | magit-diff-buffer-file     | gitsigns.nvim      | gitsigns.diffthis                                      |
+| SPC g r | normal | diff-hl        | diff-hl-revert-hunk        | gitsigns.nvim      | gitsigns.reset_hunk                                    |
+| SPC g R | normal | builtin        | vc-revert                  | gitsigns.nvim      | gitsigns.reset_buffer                                  |
+| SPC g s | normal | diff-hl        | diff-hl-stage-current-hunk | gitsigns.nvim      | gitsigns.stage_hunk                                    |
+| SPC g S | normal | magit          | magit-file-stage           | gitsigns.nvim      | gitsigns.stage_buffer                                  |
+| SPC g u | normal | magit          | magit-diff-unstaged        | N/A                | N/A                                                    |
 
 ** Help (=SPC h=) mappings
 
@@ -406,8 +414,6 @@ In normal state, =<return>= is also bound to =my/agent-shell-attention-dashboard
 
 | Key     | Mode   | Emacs Provider | Emacs Function                             | Nvim Provider | Nvim Function |
 |---------+--------+----------------+--------------------------------------------+---------------+---------------|
-| [ c     | normal | builtin        | org-babel-previous-src-block               | N/A           | N/A           |
-| ] c     | normal | builtin        | org-babel-next-src-block                   | N/A           | N/A           |
 | C-M-RET | normal | custom         | my/org-insert-subheading                   | N/A           | N/A           |
 | C-M-RET | visual | custom         | my/org-insert-subheading                   | N/A           | N/A           |
 | C-M-RET | insert | builtin        | org-insert-subheading                      | N/A           | N/A           |

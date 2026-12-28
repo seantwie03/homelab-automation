@@ -1,0 +1,83 @@
+# Shared odroidh3plus server Kickstart for both VMs and bare metal.
+# Installs a minimal @core system with an 8-subvolume btrfs root on system_disk
+# and a two-disk RAID1 btrfs /srv filesystem compressed at zstd:3 on srv_disks.
+#
+# Driven entirely by machine properties (no is_vm flag):
+#   host_name, fedora_version, system_disk, srv_disks (all relative to /dev),
+#   user_password_hash, plus optional vm.ip/netmask/fleet.gateway and
+#   vm.ssh_public_key/vm.ssh_users.
+text
+lang en_US.UTF-8
+keyboard us
+timezone America/Chicago --utc
+{% if vm.ip is defined and vm.ip %}
+network --bootproto=static --ip={{ vm.ip }} --netmask={{ netmask }} --gateway={{ fleet.gateway }} --nameserver={{ fleet.gateway }} --device=link --activate --hostname={{ host_name }}
+{% else %}
+network --bootproto=dhcp --device=link --activate --hostname={{ host_name }}
+{% endif %}
+
+url --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=fedora-{{ fedora_version }}&arch=x86_64
+# Not named "updates": Anaconda disables its built-in updates repository names
+# when the install source is a URL, so a repository named "updates" is added
+# but never loaded, and the install gets only the release's packages.
+repo --name=fedora-updates --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=updates-released-f{{ fedora_version }}&arch=x86_64
+
+rootpw --lock
+user --name=sean --uid=1000 --gid=1000 --groups=wheel --iscrypted --password={{ user_password_hash }}
+{% if vm.ssh_public_key is defined and vm.ssh_public_key %}
+{% for ssh_user in vm.ssh_users %}
+sshkey --username={{ ssh_user }} "{{ vm.ssh_public_key }}"
+{% endfor %}
+{% endif %}
+
+%pre --erroronfail --log=/tmp/pre.log
+# clearpart wipes these disks, so stop before Anaconda touches any disk if any
+# configured device does not exist.
+for disk in {{ ([system_disk] + srv_disks) | join(' ') }}; do
+    if [ ! -b "/dev/$disk" ]; then
+        echo "disk /dev/$disk does not exist" | tee /dev/console >&2
+        exit 1
+    fi
+done
+%end
+
+ignoredisk --only-use={{ ([system_disk] + srv_disks) | join(',') }}
+zerombr
+clearpart --all --initlabel --disklabel=gpt
+part /boot/efi --fstype=efi --size=1024 --label=ESP --ondisk={{ system_disk }}
+part btrfs.01 --fstype=btrfs --grow --ondisk={{ system_disk }}
+{% for srv_disk in srv_disks %}
+part btrfs.srv{{ loop.index }} --fstype=btrfs --grow --ondisk={{ srv_disk }}
+{% endfor %}
+btrfs none --label=fedora btrfs.01
+btrfs / --subvol --name=root LABEL=fedora
+btrfs /home --subvol --name=home LABEL=fedora
+btrfs /opt --subvol --name=opt LABEL=fedora
+btrfs /var/cache --subvol --name=cache LABEL=fedora
+btrfs /var/lib/libvirt --subvol --name=libvirt LABEL=fedora
+btrfs /var/log --subvol --name=log LABEL=fedora
+btrfs /var/spool --subvol --name=spool LABEL=fedora
+btrfs /var/tmp --subvol --name=tmp LABEL=fedora
+btrfs /srv --data=raid1 --metadata=raid1 --label=srv {% for srv_disk in srv_disks %}btrfs.srv{{ loop.index }}{% if not loop.last %} {% endif %}{% endfor %}
+
+%packages
+@core
+%end
+
+%post --erroronfail --log=/root/ks-post.log
+# The system btrfs has no label on odroidh3plus; "fedora" above only names it
+# for the subvolume lines. fstab refers to it by UUID.
+btrfs filesystem label / ""
+# /srv is compressed at zstd level 3, not the installer's level 1.
+awk '$2 == "/srv" {
+    o = $4
+    gsub(/(^|,)compress=[^,]*/, "", o)
+    sub(/^,/, "", o)
+    $4 = (o == "" || o == "defaults") ? "compress=zstd:3" : o ",compress=zstd:3"
+} { print }' /etc/fstab > /etc/fstab.new
+mv /etc/fstab.new /etc/fstab
+restorecon /etc/fstab
+systemctl enable sshd
+%end
+
+poweroff

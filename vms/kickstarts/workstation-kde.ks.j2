@@ -1,0 +1,125 @@
+# Shared Fedora KDE workstation Kickstart for both VMs and bare metal.
+# Reproduces an install from Fedora's KDE live ISO using the Everything netinst,
+# on the 11-subvolume btrfs layout from docs/fedora-install-snapper-support.md.
+# No encryption, so /boot stays inside the btrfs root subvolume.
+#
+# Driven entirely by machine properties (no is_vm flag):
+#   host_name, fedora_version, system_disk (relative to /dev), user_password_hash
+#   optional vm.ip + netmask + fleet.gateway (static IP vs DHCP)
+#   optional vm.ssh_public_key + vm.ssh_users (SSH authorized keys and sshd)
+text
+lang en_US.UTF-8
+keyboard us
+timezone America/Chicago --utc
+{% if vm.ip is defined and vm.ip %}
+network --bootproto=static --ip={{ vm.ip }} --netmask={{ netmask }} --gateway={{ fleet.gateway }} --nameserver={{ fleet.gateway }} --device=link --activate --hostname={{ host_name }}
+{% else %}
+network --bootproto=dhcp --device=link --activate --hostname={{ host_name }}
+{% endif %}
+
+url --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=fedora-{{ fedora_version }}&arch=x86_64
+# Not named "updates": Anaconda disables its built-in updates repository names
+# when the install source is a URL, so a repository named "updates" is added
+# but never loaded, and the install gets only the release's packages.
+repo --name=fedora-updates --mirrorlist=https://mirrors.fedoraproject.org/mirrorlist?repo=updates-released-f{{ fedora_version }}&arch=x86_64
+
+rootpw --lock
+user --name=sean --uid=1000 --gid=1000 --groups=wheel --iscrypted --password={{ user_password_hash }}
+{% if vm.ssh_public_key is defined and vm.ssh_public_key %}
+{% for ssh_user in vm.ssh_users %}
+sshkey --username={{ ssh_user }} "{{ vm.ssh_public_key }}"
+{% endfor %}
+{% endif %}
+
+%pre --erroronfail --log=/tmp/pre.log
+# clearpart wipes this disk, so stop before Anaconda touches any disk if it
+# does not exist.
+if [ ! -b "/dev/{{ system_disk }}" ]; then
+    echo "system disk /dev/{{ system_disk }} does not exist" | tee /dev/console >&2
+    exit 1
+fi
+%end
+
+ignoredisk --only-use={{ system_disk }}
+zerombr
+clearpart --all --initlabel --disklabel=gpt
+part /boot/efi --fstype=efi --size=1024 --label=ESP --ondisk={{ system_disk }}
+part btrfs.01 --fstype=btrfs --grow --ondisk={{ system_disk }}
+btrfs none --label=FEDORA btrfs.01
+btrfs / --subvol --name=root LABEL=FEDORA
+btrfs /home --subvol --name=home LABEL=FEDORA
+btrfs /opt --subvol --name=opt LABEL=FEDORA
+btrfs /var/cache --subvol --name=cache LABEL=FEDORA
+btrfs /var/log --subvol --name=log LABEL=FEDORA
+btrfs /var/spool --subvol --name=spool LABEL=FEDORA
+btrfs /var/tmp --subvol --name=tmp LABEL=FEDORA
+btrfs /var/lib/containers --subvol --name=containers LABEL=FEDORA
+btrfs /var/lib/flatpak --subvol --name=flatpak LABEL=FEDORA
+btrfs /var/lib/libvirt --subvol --name=libvirt LABEL=FEDORA
+btrfs /var/lib/plasmalogin --subvol --name=plasmalogin LABEL=FEDORA
+
+%packages
+@^kde-desktop-environment
+@kde-desktop
+@kde-apps
+@kde-media
+@kde-pim
+@libreoffice
+@desktop-accessibility
+fedora-release-kde-desktop
+# Added by name in Fedora's KDE image.
+kernel-modules-extra
+nvme-cli
+udisks2-btrfs
+# Default group members that Fedora's KDE image leaves out: a photo manager,
+# disc burning, a second file manager, a BitTorrent client, and other
+# architectures' emulators, which the container tools recommend.
+-digikam
+-k3b
+-krusader
+-ktorrent
+-qemu-user-static
+%end
+
+%post --erroronfail --log=/root/ks-post.log
+systemctl set-default graphical.target
+{% if vm.ssh_public_key is defined and vm.ssh_public_key %}
+systemctl enable sshd
+{% endif %}
+# The kickstart creates the user, so KDE's first-boot wizard must not run.
+touch /etc/plasma-setup-done
+
+# Create nested home subvolumes excluded from hourly btrbk snapshots
+# (see docs/fedora-install-snapper-support.md). Preserve any directory
+# Anaconda already populated (such as ~/.ssh from sshkey above).
+home=/home/sean
+dirs=(
+    "$home/.cache"
+    "$home/.config/google-chrome"
+    "$home/.var/app/org.mozilla.firefox"
+    "$home/.local/share/claude"
+    "$home/.local/share/containers"
+    "$home/Downloads"
+    "$home/.local/share/Trash"
+    "$home/.ssh"
+    "$home/Games"
+    "$home/.local/share/Steam"
+)
+for dir in "${dirs[@]}"; do
+    if [ -e "$dir" ]; then
+        mv "$dir" "$dir.old"
+    fi
+    mkdir -p "$(dirname "$dir")"
+    btrfs subvolume create "$dir"
+    if [ -e "$dir.old" ]; then
+        cp -a --reflink=always "$dir.old/." "$dir/" && rm -rf "$dir.old"
+    fi
+done
+chown -R sean:sean "$home/.config" "$home/.var" "$home/.local" \
+    "$home/.cache" "$home/Downloads" "$home/.ssh" "$home/Games"
+chmod 0700 "$home/.config" "$home/.var" "$home/.local" "$home/.local/share" \
+    "$home/.cache" "$home/.ssh"
+restorecon -RF "$home"
+%end
+
+poweroff

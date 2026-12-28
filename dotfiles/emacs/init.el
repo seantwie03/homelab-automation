@@ -21,7 +21,7 @@
 (require 'xdg)
 
 (defvar my--state-directory (expand-file-name "emacs/" (xdg-state-home))
-  "Directory for backups, auto-saves, tabspaces sessions, and agent transcripts.")
+  "Directory for backups, auto-saves, and tabspaces sessions.")
 
 (use-package cus-edit
   :ensure nil
@@ -81,9 +81,9 @@ the Windows (GDI) font backend silently substitutes a missing family instead
 of reporting it absent, which defeats the alternatives fallback."
     (when (display-graphic-p)
       (when-let* ((font (seq-find (lambda (f) (member f (font-family-list)))
-                                 '("Iosevka Curly"
-                                   "Iosevka Nerd Font"
-                                   "Ubuntu Mono"))))
+                                  '("Iosevka Curly"
+                                    "Iosevka Nerd Font"
+                                    "Ubuntu Mono"))))
         (set-face-attribute 'default nil :family font :height 140))))
   (if (daemonp)
       (add-hook 'server-after-make-frame-hook #'my/apply-default-font)
@@ -167,13 +167,13 @@ missing `default-directory'."
   (defun my/tty-clipboard-paste ()
     "Return the OS clipboard contents as a string or nil."
     (when-let* ((cmd (cond
-                     ((eq system-type 'darwin) '("pbpaste"))
-                     ((eq system-type 'windows-nt)
-                      '("powershell.exe" "-NoProfile" "-Command" "Get-Clipboard"))
-                     ((and (getenv "WAYLAND_DISPLAY") (executable-find "wl-paste"))
-                      '("wl-paste" "--no-newline"))
-                     ((executable-find "powershell.exe") ; WSL fallback
-                      '("powershell.exe" "-NoProfile" "-Command" "Get-Clipboard")))))
+                      ((eq system-type 'darwin) '("pbpaste"))
+                      ((eq system-type 'windows-nt)
+                       '("powershell.exe" "-NoProfile" "-Command" "Get-Clipboard"))
+                      ((and (getenv "WAYLAND_DISPLAY") (executable-find "wl-paste"))
+                       '("wl-paste" "--no-newline"))
+                      ((executable-find "powershell.exe") ; WSL fallback
+                       '("powershell.exe" "-NoProfile" "-Command" "Get-Clipboard")))))
       (with-temp-buffer
         (when (zerop (apply #'call-process (car cmd) nil t nil (cdr cmd)))
           (let ((text (replace-regexp-in-string "\r\n" "\n" (buffer-string))))
@@ -701,7 +701,10 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   (olivetti-body-width 110)
   (olivetti-style 'fancy)
   :hook
-  ((org-mode markdown-mode) . olivetti-mode))
+  ((org-mode markdown-mode agent-shell-mode
+             agent-shell-viewport-edit-mode
+             agent-shell-viewport-view-mode)
+   . olivetti-mode))
 
 ;;; File behavior
 (setopt vc-follow-symlinks t)
@@ -811,12 +814,12 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   (defun my/angular-project-root (&optional directory)
     "Return the nearest Angular workspace above DIRECTORY, or nil."
     (when-let* ((root (locate-dominating-file
-                      (or directory default-directory)
-                      (lambda (candidate)
-                        (or (file-exists-p
-                             (expand-file-name "angular.json" candidate))
-                            (file-exists-p
-                             (expand-file-name "nx.json" candidate)))))))
+                       (or directory default-directory)
+                       (lambda (candidate)
+                         (or (file-exists-p
+                              (expand-file-name "angular.json" candidate))
+                             (file-exists-p
+                              (expand-file-name "nx.json" candidate)))))))
       (file-name-as-directory (expand-file-name root))))
 
   (defun my/project-try-angular (directory)
@@ -827,14 +830,14 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   (defun my/kotlin-project-root (&optional directory)
     "Return the nearest Kotlin build root above DIRECTORY, or nil."
     (when-let* ((root
-                (locate-dominating-file
-                 (or directory default-directory)
-                 (lambda (candidate)
-                   (seq-some
-                    (lambda (marker)
-                      (file-exists-p (expand-file-name marker candidate)))
-                    '("settings.gradle" "settings.gradle.kts" "pom.xml"
-                      "build.gradle" "build.gradle.kts"))))))
+                 (locate-dominating-file
+                  (or directory default-directory)
+                  (lambda (candidate)
+                    (seq-some
+                     (lambda (marker)
+                       (file-exists-p (expand-file-name marker candidate)))
+                     '("settings.gradle" "settings.gradle.kts" "pom.xml"
+                       "build.gradle" "build.gradle.kts"))))))
       (file-name-as-directory (expand-file-name root))))
 
   (defun my/project-try-kotlin (directory)
@@ -1037,9 +1040,9 @@ Eglot, which then reports each diagnostic as it arrives."
             (jsonrpc-notify server :solution/open
                             (list :solution (eglot-path-to-uri solution)))
           (when-let* ((projects
-                      (seq-filter (lambda (file)
-                                    (string-match-p "\\.csproj\\'" file))
-                                  files)))
+                       (seq-filter (lambda (file)
+                                     (string-match-p "\\.csproj\\'" file))
+                                   files)))
             (jsonrpc-notify
              server :project/open
              (list :projects
@@ -1083,6 +1086,19 @@ Eglot, which then reports each diagnostic as it arrives."
   (eglot-managed-mode . my/eglot-disable-inlay-hints)
   (eglot-managed-mode . my/eglot-start-flymake)
   (eglot-managed-mode . my/eglot-open-roslyn-workspace))
+
+(use-package flymake
+  :ensure nil
+  :preface
+  (defun my/flymake-goto-next-error-and-center ()
+    "Jump to the next Flymake diagnostic and center point in the window."
+    (interactive)
+    (my/evil-command-and-recenter #'flymake-goto-next-error))
+
+  (defun my/flymake-goto-prev-error-and-center ()
+    "Jump to the previous Flymake diagnostic and center point in the window."
+    (interactive)
+    (my/evil-command-and-recenter #'flymake-goto-prev-error)))
 
 ;; Emacs 30 compatibility. This package and its associated wrapper are safe
 ;; to remove when upgrading to Emacs 31 and adopting Eglot's native
@@ -1217,7 +1233,74 @@ untracked file beside Magit because it has no earlier revision to compare."
             (set-window-buffer window working-tree-buffer)
             (select-window window))))))
   :config
-  (keymap-set magit-mode-map "e" #'my/magit-review-file-at-point))
+  (keymap-set magit-mode-map "e" #'my/magit-review-file-at-point)
+  (with-eval-after-load 'evil
+    (evil-define-key 'normal vdiff-mode-map
+      (kbd "[ c") #'my/diff-hl-previous-hunk-and-center
+      (kbd "] c") #'my/diff-hl-next-hunk-and-center)))
+
+(use-package diff-hl
+  :ensure t
+  :preface
+  (defun my/diff-hl-next-hunk-and-center ()
+    "Jump to the next Git hunk and center point in the window.
+Delegate to `vdiff-next-hunk' when `vdiff-mode' is active."
+    (interactive)
+    (my/evil-command-and-recenter
+     (if (bound-and-true-p vdiff-mode)
+         #'vdiff-next-hunk
+       #'diff-hl-next-hunk)))
+
+  (defun my/diff-hl-previous-hunk-and-center ()
+    "Jump to the previous Git hunk and center point in the window.
+Delegate to `vdiff-previous-hunk' when `vdiff-mode' is active."
+    (interactive)
+    (my/evil-command-and-recenter
+     (if (bound-and-true-p vdiff-mode)
+         #'vdiff-previous-hunk
+       #'diff-hl-previous-hunk)))
+
+  (defun my/diff-hl-sync-olivetti-margin ()
+    "Use `diff-hl-margin-local-mode' while `olivetti-mode' is active.
+With `olivetti-style' set to `fancy', Olivetti expands fringes in wide
+windows and collapses them to zero in narrow splits; rendering `diff-hl'
+in the margin keeps indicators compact and visible at every window width."
+    (when (bound-and-true-p diff-hl-mode)
+      (require 'diff-hl-margin)
+      (cond
+       ((bound-and-true-p olivetti-mode)
+        (unless (bound-and-true-p diff-hl-margin-local-mode)
+          (diff-hl-margin-local-mode 1)
+          (diff-hl-update)
+          (when (fboundp 'olivetti-set-window)
+            (dolist (win (get-buffer-window-list (current-buffer) nil t))
+              (olivetti-set-window win)))))
+       ((and (bound-and-true-p diff-hl-margin-local-mode)
+             (not (bound-and-true-p diff-hl-margin-mode)))
+        (diff-hl-margin-local-mode -1)
+        (diff-hl-update)))))
+  :custom
+  (diff-hl-update-async t)
+  (diff-hl-disable-on-remote t)
+  :hook
+  ((dired-mode . diff-hl-dired-mode)
+   (diff-hl-mode . my/diff-hl-sync-olivetti-margin)
+   (olivetti-mode . my/diff-hl-sync-olivetti-margin)
+   (magit-pre-refresh . diff-hl-magit-pre-refresh)
+   (magit-post-refresh . diff-hl-magit-post-refresh))
+  :config
+  (global-diff-hl-mode 1))
+
+(use-package diff-hl-margin
+  :ensure nil
+  :custom
+  (diff-hl-margin-symbols-alist
+   '((insert . " ")
+     (delete . " ")
+     (change . " ")
+     (unknown . "?")
+     (ignored . "i")
+     (reference . " "))))
 
 ;;; Help and discovery
 (use-package which-key
@@ -1274,15 +1357,6 @@ untracked file beside Magit because it has no earlier revision to compare."
   :ensure t
   :commands (agent-shell-send-dwim agent-shell-send-file)
   :preface
-  (defun my/agent-shell-dot-subdir (subdir)
-    "Return the directory for agent-shell's SUBDIR data on this project.
-Keep transcripts and screenshots beneath `my--state-directory' rather
-than in a `.agent-shell' directory inside each project."
-    (let ((project (replace-regexp-in-string
-                    "/" "-" (string-trim (agent-shell-cwd) "/+" "/+"))))
-      (expand-file-name (file-name-concat "agent-shell" project subdir)
-                        my--state-directory)))
-
   (defun my/agent-shell-setup-display ()
     "Hide line numbers and trailing whitespace in agent buffers."
     (display-line-numbers-mode -1)
@@ -1303,6 +1377,38 @@ than in a `.agent-shell' directory inside each project."
     (interactive)
     (xref-push-marker-stack)
     (call-interactively #'evil-goto-line))
+
+  (defun my--agent-shell-image-extension (type)
+    "Return a file extension for image MIME TYPE."
+    (let* ((name (if (symbolp type) (symbol-name type) type))
+           (subtype (or (cadr (split-string name "/")) "png")))
+      (pcase subtype
+        ("jpeg" "jpg")
+        ("svg+xml" "svg")
+        (_ (car (split-string subtype "\\+"))))))
+
+  (defun my/agent-shell-yank-media-image (type data)
+    "Save clipboard image DATA of MIME TYPE and insert it into `agent-shell'."
+    (let* ((dir (funcall agent-shell-dot-subdir-function "screenshots"))
+           (ext (my--agent-shell-image-extension type))
+           (stem (format "clipboard-%s" (format-time-string "%Y%m%d-%H%M%S")))
+           (file-path (expand-file-name (format "%s.%s" stem ext) dir))
+           (suffix 1))
+      (make-directory dir t)
+      (while (file-exists-p file-path)
+        (setq file-path
+              (expand-file-name (format "%s-%d.%s" stem suffix ext) dir)
+              suffix (1+ suffix)))
+      (let ((coding-system-for-write 'binary))
+        (write-region data nil file-path nil 'silent))
+      (let ((mention (if (string-match-p "[[:space:]]" file-path)
+                         (format "@\"%s\"" file-path)
+                       (concat "@" file-path))))
+        (agent-shell-insert :text mention))))
+
+  (defun my/agent-shell-setup-yank-media ()
+    "Register a `yank-media' handler for clipboard images in `agent-shell'."
+    (yank-media-handler "image/.*" #'my/agent-shell-yank-media-image))
   :config
   (advice-add 'agent-shell--append-to-input
               :around #'my/agent-shell-land-below-context)
@@ -1326,14 +1432,13 @@ than in a `.agent-shell' directory inside each project."
       (kbd "C-o") #'xref-go-back
       "G" #'my/agent-shell-goto-line))
   :custom
-  (agent-shell-preferred-agent-config 'antigravity)
-  ;; A prompt that stays at the end while the agent works would hold point there.
-  (agent-shell-persistent-prompt-enabled nil)
-  (agent-shell-dot-subdir-function #'my/agent-shell-dot-subdir)
+  (agent-shell-activity-group-expand-by-default t)
   :hook
   ((agent-shell-mode agent-shell-viewport-edit-mode
                      agent-shell-viewport-view-mode)
-   . my/agent-shell-setup-display))
+   . my/agent-shell-setup-display)
+  ((agent-shell-mode agent-shell-viewport-edit-mode)
+   . my/agent-shell-setup-yank-media))
 
 (use-package agent-shell-attention
   :ensure t
@@ -1363,9 +1468,41 @@ than in a `.agent-shell' directory inside each project."
     (when-let* ((buffer (agent-shell-attention-dashboard--selected-live-buffer)))
       (quit-window t)
       (agent-shell-attention--jump-to-buffer buffer)))
+
+  (defun my--agent-shell-attention-tab-status (tab-index)
+    "Return attention status for the Tabspaces tab at 0-indexed TAB-INDEX.
+Return `permission' when any buffer in the tab awaits a permission
+decision, `unread' when any buffer has an unread reply, or nil."
+    (when (and (bound-and-true-p agent-shell-attention-mode)
+               (bound-and-true-p tabspaces-mode)
+               (> (hash-table-count agent-shell-attention--pending) 0))
+      (let (status)
+        (dolist (buffer (tabspaces--buffer-list nil tab-index))
+          (when-let* ((entry (gethash buffer agent-shell-attention--pending)))
+            (cond
+             ((or (agent-shell-attention--pending-entry-permission-p entry)
+                  (agent-shell-attention--permission-pending-p buffer))
+              (setq status 'permission))
+             ((and (not (eq status 'permission))
+                   (agent-shell-attention-unread-p buffer))
+              (setq status 'unread)))))
+        status)))
+
+  (defun my/agent-shell-attention-format-tab-name (name _tab i)
+    "Prefix tab NAME at 1-indexed position I with an attention icon."
+    (pcase (my--agent-shell-attention-tab-status (1- i))
+      ('permission
+       (concat (propertize "⚠ " 'face (list 'warning (get-text-property 0 'face name)))
+               name))
+      ('unread
+       (concat (propertize "● " 'face (list 'success (get-text-property 0 'face name)))
+               name))
+      (_ name)))
   :config
   (add-hook 'agent-shell-attention-before-jump-hook
             #'my/agent-shell-attention-switch-tab)
+  (add-hook 'tab-bar-tab-name-format-functions
+            #'my/agent-shell-attention-format-tab-name 90)
   (with-eval-after-load 'evil
     (evil-define-key 'normal agent-shell-attention-dashboard-mode-map
       (kbd "RET") #'my/agent-shell-attention-dashboard-visit
@@ -1786,8 +1923,6 @@ than in a `.agent-shell' directory inside each project."
       (kbd "[ h") #'org-backward-heading-same-level
       (kbd "] l") #'org-next-link
       (kbd "[ l") #'org-previous-link
-      (kbd "] c") #'org-babel-next-src-block
-      (kbd "[ c") #'org-babel-previous-src-block
       (kbd "z a") #'org-cycle
       (kbd "z A") #'org-shifttab
       (kbd "z c") #'outline-hide-subtree
@@ -1880,7 +2015,6 @@ unsupported because the exported text must be available immediately."
 (defvar-keymap my/leader-agents-map
   :doc "Coding agent commands."
   "a" #'agent-shell
-  "c" #'agent-shell-prompt-compose
   "d" #'agent-shell-attention-dashboard
   "f" #'agent-shell-send-file
   "n" #'agent-shell-new-shell
@@ -1948,7 +2082,12 @@ unsupported because the exported text must be available immediately."
   :doc "Git commands."
   "d" #'my/magit-status-fullframe
   "g" #'magit-status
+  "p" #'diff-hl-show-hunk
+  "P" #'magit-diff-buffer-file
+  "r" #'diff-hl-revert-hunk
   "R" #'vc-revert
+  "s" #'diff-hl-stage-current-hunk
+  "S" #'magit-file-stage
   "u" #'magit-diff-unstaged)
 
 (defvar-keymap my/leader-help-map
@@ -2116,6 +2255,10 @@ unsupported because the exported text must be available immediately."
   (keymap-set evil-normal-state-map "N" #'my/evil-search-previous-and-center)
   (keymap-set evil-normal-state-map "{" #'my/evil-backward-paragraph-and-center)
   (keymap-set evil-normal-state-map "}" #'my/evil-forward-paragraph-and-center)
+  (keymap-set evil-normal-state-map "[ c" #'my/diff-hl-previous-hunk-and-center)
+  (keymap-set evil-normal-state-map "] c" #'my/diff-hl-next-hunk-and-center)
+  (keymap-set evil-normal-state-map "[ d" #'my/flymake-goto-prev-error-and-center)
+  (keymap-set evil-normal-state-map "] d" #'my/flymake-goto-next-error-and-center)
   (keymap-set evil-normal-state-map "-" #'dired-jump))
 
 (with-eval-after-load 'evil
