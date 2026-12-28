@@ -10,7 +10,7 @@
   "mini.icons": { "branch": "main", "commit": "a1cd71362cf7dbb60dd9cdcfbd3cda9665b2b4a4" },
   "mini.test": { "branch": "main", "commit": "e0ef84ad615f8348f451ee29b1d220cb93f6946c" },
   "modus-themes.nvim": { "branch": "master", "commit": "15ffb5ab6a12f72ee1e8393fe5810d5317da2d3e" },
-  "nvim-treesitter": { "branch": "main", "commit": "d86b5a1fd44471614162e03af641480136472313" },
+  "nvim-treesitter": { "branch": "main", "commit": "46378f2964dad5cbbfb2f35a6035561f782f4e30" },
   "nvim-web-devicons": { "branch": "master", "commit": "567ab1b3bf6c4ee39ed80e3ef0bf2514df0923f3" },
   "oil.nvim": { "branch": "master", "commit": "4111fbea7a68b1f64527f3e531f78be895b286ee" },
   "plenary.nvim": { "branch": "master", "commit": "74b06c6c75e4eeb3108ec01852001636d85a932b" },

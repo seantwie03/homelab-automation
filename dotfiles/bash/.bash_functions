@@ -1,7 +1,6 @@
 # This function returns 0 (true) if this script is being ran under WSL
 is_wsl() {
-    grep -qi 'microsoft' /proc/version
-    return $?
+    [ -r /proc/version ] && grep -qi 'microsoft' /proc/version
 }
 
 gsave() {

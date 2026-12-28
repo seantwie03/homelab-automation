@@ -57,11 +57,11 @@ nvim-treesitter parsers and evaluate =treesit-install-language-grammar= with
 
 * Coding agents
 
-=agent-shell= runs coding agents in Emacs buffers through the Agent Client Protocol. New shells use Antigravity, whose CLI includes the protocol server: =agent-shell= starts =agy acp=. If it is not signed in, run =agy acp --login= once.
+=agent-shell= runs coding agents in Emacs buffers through the Agent Client Protocol. Starting a new shell prompts for which agent to use unless =agent-shell-preferred-agent-config= is set (for example in =~/.config/emacs/machine-specific.el=). When using Antigravity, =agent-shell= starts =agy acp=; if it is not signed in, run =agy acp --login= once.
 
-Transcripts and screenshots are stored in =~/.local/state/emacs/agent-shell/=, in one directory per project, instead of a =.agent-shell= directory in the project.
+Transcripts and screenshots are stored in =.agent-shell/= in the project root (=.agent-shell/transcripts/= and =.agent-shell/screenshots/=). In a Git repository, =agent-shell= automatically adds =/.agent-shell/= to =.git/info/exclude= when it creates the directory.
 
-Point stays in place while a response arrives, so the response can be read from the top. The prompt returns when the agent finishes; until then, =g c= in normal state composes a prompt to queue.
+Point stays in place while a response arrives, so the response can be read from the top. The prompt stays available at the end of the buffer during a turn (submitting while the agent is busy queues it), and =g c= in normal state opens a dedicated buffer to compose a prompt.
 
 =SPC a a= adds the current file or selection to the end of the prompt and leaves point below it. =C-o= in normal state returns to where =SPC a a=, =SPC a q=, or =G= was pressed.
 
