@@ -25,11 +25,13 @@
 | C-h           | normal  | evil           | evil-window-left                      | builtin       | <C-w><C-h>                                   |
 | C-h (C-Bkspc) | insert  | evil           | evil-delete-backward-word             | builtin       | <C-o>"_db                                    |
 | C-h (C-bkspc) | command | builtin        | backward-kill-word                    | builtin       | <C-w>                                        |
+| C-i           | normal  | evil           | evil-jump-forward                     | builtin       | <C-i>                                        |
 | C-Insert      | visual  | builtin        | clipboard-kill-ring-save              | builtin       | "+y                                          |
 | C-j           | normal  | evil           | evil-window-down                      | builtin       | <C-w><C-j>                                   |
 | C-k           | normal  | evil           | evil-window-up                        | builtin       | <C-w><C-k>                                   |
 | C-k           | insert  | builtin        | eldoc                                 | builtin       | vim.lsp.buf.signature_help                   |
 | C-l           | normal  | evil           | evil-window-right                     | builtin       | <C-w><C-l>                                   |
+| C-o           | normal  | evil           | evil-jump-backward                    | builtin       | <C-o>                                        |
 | C-r           | normal  | evil           | evil-redo                             | builtin       | <C-r>                                        |
 | C-s           | normal  | builtin        | save-buffer                           | builtin       | <Esc>:update                                 |
 | C-s           | visual  | builtin        | save-buffer                           | builtin       | <Esc>:update                                 |
@@ -391,14 +393,14 @@ for explicit LSP formatting in either editor.
 
 | Key | Mode   | Emacs Provider | Emacs Function                 | Nvim Provider | Nvim Function |
 |-----+--------+----------------+--------------------------------+---------------+---------------|
-| C-o | normal | builtin        | xref-go-back                   | N/A           | N/A           |
-| G   | normal | custom         | my/agent-shell-goto-line       | N/A           | N/A           |
 | RET | normal | agent-shell    | agent-shell-ui-toggle-fragment | N/A           | N/A           |
 | RET | normal | agent-shell    | agent-shell-elicitation-act    | N/A           | N/A           |
 
 On collapsible fragment headers and elicitation controls, =<return>= is bound in =agent-shell-ui-fragment-map= and =agent-shell-elicitation-map= so GUI Emacs activates the control instead of falling through to Evil's =shell-maker-submit= binding.
 
-=evil-collection-key-blacklist= keeps =g t= and =g T= free across =evil-collection= modes (including =agent-shell-mode= and =magit-status-mode=) so they remain available for tab switching.
+=evil-collection-key-blacklist= keeps =g t= and =g T= free for tab switching and =C-o= free for =evil-jump-backward= across =evil-collection= modes (including =help-mode=, =Info-mode=, =agent-shell-mode=, and =magit-status-mode=). On GUI frames and KKP terminals, =C-i= is decoded as =C-<i>= and bound to =evil-jump-forward= in =evil-motion-state-map=, keeping =TAB= free for mode-specific cycling and toggling. Where =C-<i>= is unbound, such as insert state, it acts as =TAB=. A terminal without KKP sends the same byte for both keys, so there =C-i= jumps forward only in modes that do not bind =TAB=.
+
+Evil's jump list also records non-file buffers, so =C-o= and =C-i= move through help, Magit, and agent-shell buffers as well as files. Jumps to killed buffers are dropped.
 
 * Agent Shell Attention Dashboard Mode
 

@@ -165,7 +165,16 @@ missing `default-directory'."
 ;; Kitty Keyboard Protocol: lets the terminal transmit the modified named-key chords
 (use-package kkp
   :ensure t
-  :hook (tty-setup . global-kkp-mode))
+  :preface
+  (defun my/kkp-translate-c-i (keys)
+    "Decode KKP `C-i' as `C-<i>' so it stays distinct from `TAB'."
+    (if (equal keys "\t")
+        (kbd "C-<i>")
+      keys))
+  :hook (tty-setup . global-kkp-mode)
+  :config
+  (advice-add #'kkp--translate-terminal-input
+              :filter-return #'my/kkp-translate-c-i))
 
 ;; Mouse: send clicks, drags, and wheel events from the terminal to Emacs
 (xterm-mouse-mode 1)
@@ -372,21 +381,58 @@ Intended as `:after' advice for `evil-yank'."
             (run-with-timer 0.15 nil #'my/evil-yank-highlight-clear))
       (add-hook 'pre-command-hook #'my/evil-yank-highlight-clear)))
 
+  (defun my/setup-gui-c-i (&optional frame)
+    "Decode `C-i' as `C-<i>' on GUI FRAME so it stays distinct from `TAB'."
+    (with-selected-frame (or frame (selected-frame))
+      (when (display-graphic-p)
+        (keymap-set input-decode-map "C-i" "C-<i>"))))
+
+  (defun my/evil-jumps-refresh-buffers (&rest _)
+    "Update non-file entries in the selected window's jump list.
+Evil identifies these entries by buffer name, so follow renamed buffers and
+drop killed ones, which Evil would otherwise recreate empty.
+Intended as `:before' advice for Evil's jump functions."
+    (let* ((struct (evil--jumps-get-current))
+           (ring (evil--jumps-get-jumps struct))
+           (index (evil-jumps-struct-idx struct)))
+      (cl-loop for i downfrom (1- (ring-length ring)) to 0
+               for (pos name) = (ring-ref ring i)
+               when (string-match-p evil--jumps-buffer-targets name)
+               do (if-let* ((buffer (and (markerp pos) (marker-buffer pos))))
+                      (setf (cadr (ring-ref ring i)) (buffer-name buffer))
+                    (ring-remove ring i)
+                    (cond ((= i index) (setq index -1))
+                          ((< i index) (setq index (1- index))))))
+      (setf (evil-jumps-struct-idx struct) index)))
+
   :init
   (setq evil-want-keybinding nil) ; Required for evil-collection compatibility
   (setq evil-want-Y-yank-to-eol t)
   (setq evil-undo-system 'undo-redo)
   :config
   (advice-add #'evil-yank :after #'my/evil-yank-highlight)
+  (add-hook 'after-make-frame-functions #'my/setup-gui-c-i)
+  (my/setup-gui-c-i)
+  ;; Outside normal state nothing binds C-<i>, so let it act as TAB there.
+  (keymap-set function-key-map "C-<i>" "TAB")
+  ;; Evil records jumps only in files, Dired, and *scratch*, and jumping back
+  ;; from any other buffer skips the newest entry.  Record every buffer except
+  ;; internal ones, whose names start with a space.  File entries are absolute
+  ;; paths, so names starting with a slash must not match.
+  (setq evil--jumps-buffer-targets "\\`[^ /]")
+  (advice-add #'evil--jump-backward :before #'my/evil-jumps-refresh-buffers)
+  (advice-add #'evil--jump-forward :before #'my/evil-jumps-refresh-buffers)
   (evil-mode 1))
 
 (use-package evil-collection
   :ensure t
   :after evil
   :custom
-  ;; Keep SPC free for the global leader and g t / g T free for tab switching
-  ;; in every mode, such as dired, agent-shell, and magit.
-  (evil-collection-key-blacklist '("SPC" "g t" "g T"))
+  ;; Keep SPC free for the global leader, g t / g T free for tab switching,
+  ;; and C-o free for Evil's jump-backward motion in every mode, such as
+  ;; help, info, dired, agent-shell, and magit.  C-i is decoded as C-<i>
+  ;; in GUI and KKP terminal frames, so TAB stays free for mode cycling.
+  (evil-collection-key-blacklist '("SPC" "g t" "g T" "C-o"))
   :config
   (evil-collection-init))
 
@@ -1345,12 +1391,6 @@ in the margin keeps indicators compact and visible at every window width."
     (display-line-numbers-mode -1)
     (setq-local show-trailing-whitespace nil))
 
-  (defun my/agent-shell-goto-line ()
-    "Run `evil-goto-line', saving point for `xref-go-back'."
-    (interactive)
-    (xref-push-marker-stack)
-    (call-interactively #'evil-goto-line))
-
   (defun my--agent-shell-image-extension (type)
     "Return a file extension for image MIME TYPE."
     (let* ((name (if (symbolp type) (symbol-name type) type))
@@ -1396,12 +1436,9 @@ in the margin keeps indicators compact and visible at every window width."
   (with-eval-after-load 'agent-shell-elicitation
     (keymap-set agent-shell-elicitation-map
                 "<return>" #'agent-shell-elicitation-act))
-  ;; Evil's jump list covers only file buffers.  Agent-shell saves point for
-  ;; `xref-go-back' when quoting a region or arriving from another buffer.
+  ;; Quoting a region moves point to the prompt; let C-o return from there.
   (with-eval-after-load 'evil
-    (evil-define-key 'normal agent-shell-mode-map
-      (kbd "C-o") #'xref-go-back
-      "G" #'my/agent-shell-goto-line))
+    (evil-add-command-properties #'agent-shell-quote-region :jump t))
   :custom
   (agent-shell-activity-group-expand-by-default t)
   :hook
@@ -2230,6 +2267,7 @@ unsupported because the exported text must be available immediately."
   (evil-ex-define-cmd "qa[ll]" #'evil-quit-all)
   (keymap-set evil-visual-state-map "<backspace>" #'evil-delete)
   (keymap-set evil-insert-state-map "C-h" #'evil-delete-backward-word)
+  (keymap-set evil-motion-state-map "C-<i>" #'evil-jump-forward)
   (keymap-set evil-normal-state-map "C-j" #'evil-window-down)
   (keymap-set evil-normal-state-map "C-k" #'evil-window-up)
   (keymap-set evil-normal-state-map "C-h" #'evil-window-left)
