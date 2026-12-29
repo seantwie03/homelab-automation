@@ -1834,9 +1834,7 @@ decision, `unread' when any buffer has an unread reply, or nil."
 
   :custom
   ;;; File Structure
-  ;; The notes are in ~/u. On a host that still mounts ~/u from the NFS share,
-  ;; they are in its org directory.
-  (org-directory (if (file-directory-p "~/u/org") "~/u/org" "~/u"))
+  (org-directory "~/u")
   (org-default-notes-file
    (expand-file-name "inbox.org" org-directory))
   ;; (org-agenda-files

@@ -2,9 +2,8 @@
 
 ## Current state (2026-12-29)
 
-- **Waiting to run on the desktops:** desktop22 still has to run the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix, which desktop25 has run. Both still have to run the `devops` removal and the `ansible_pull` hygiene changes. They were tested only on Fedora 45, and the desktops run 44, so check each run with `h logs`.
-- **After each host has run them:** delete the `tasks:` section from its playbook. x1carbon18's is deleted. odroidh3plus's, which only repairs the permissions of the system's Python, goes once its run of 2026-12-29 succeeds.
-- **Next:** step 7a replaces the network shares, which lock up KDE away from the LAN. Step 4 is done, apart from the desktops' runs above.
+- **Every host has run the temporary cleanup tasks,** and they are deleted from the playbooks.
+- **Next:** step 7a replaces the network shares, which lock up KDE away from the LAN. Step 4 is done. The org files now sync with Syncthing on every host, so what remains is the phone, `/source`, and the sensitive documents. Suggested next: the read-only check of `/source`, the first item under "Source code" in 7a.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
@@ -80,7 +79,7 @@ odroidh3plus keeps weekly updates from `dnf5-automatic`, applied live, with auto
 
 ## 4. Port the role improvements
 
-Done 2026-12-29, except that desktop22 and desktop25 still have to run the last changes, which "Current state" tracks.
+Done 2026-12-29.
 
 One role at a time, first in the VM of a host that uses the role, then on x1carbon18 where the role applies to it: port the role, run the host's playbook twice, with `vms/vm-test.py apply --check-idempotence` in the VM and `h test` on the host, expecting no changes on the second run, and inspect the host over a shell. Then the role reaches `main`.
 
@@ -144,13 +143,13 @@ Ordered from safest and most self-contained to highest touch, accounting for all
   - The role no longer installs VS Code, VS Code Insiders, JetBrains Toolbox, or tldraw. Hosts that have them keep them.
   - The `tasks:` sections of desktop22 and desktop25 remove Hyprland and its COPR, which also supplied desktop25's Kitty. They were deleted 2026-12-29.
   - Wayscriber moved into this role from `wm/screen_annotation`, which is deleted. Section 10 has the rest of its work.
-- [x] Unused `niri` setup (written 2026-12-29; run on desktop25 and x1carbon18 the same day, still to run on desktop22): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
+- [x] Unused `niri` setup (written 2026-12-29; run on every workstation the same day): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
   - Every playbook's section also makes `/usr/bin/python3` writable only by root again. `ansible_pull`'s permissions task followed symlinks out of the repository; it now skips them.
 
 #### Optional hygiene and root-only cleanup
 
 - [x] `system/ansible_pull` (hygiene only, 2026-12-29, run on x1carbon18 the same day; the task that sets the repository's permissions was fixed 2026-12-29 too): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
-- [x] `apps/devops` (written 2026-12-29; run on x1carbon18 the same day, still to run on desktop22 and desktop25): the role is deleted. Decided 2026-12-29:
+- [x] `apps/devops` (written 2026-12-29; run on every workstation the same day): the role is deleted. Decided 2026-12-29:
   - ShellCheck stays available to every user, for one-off scripts, as a Fedora package in `apps/cli`. It releases rarely, and projects seldom need different versions.
   - A project that needs Terraform or the AWS CLI pins it in its own `mise.toml`. `mise x aws-cli -- aws` runs one without adding it to any configuration.
   - Vagrant is dropped, since `kslauncher` creates the VMs, and so is `bcvk`, which only boots bootc images.
@@ -185,7 +184,7 @@ Done early, before the VM test loop, by hand from Fedora 45's KDE ISO (`Fedora-K
 
 ### 7a. Replace the network shares
 
-Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and binds `/srv/tier1/docs` to `~/u`. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 still use the role; x1carbon18 does not, so it had no org files.
+Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and bound `/srv/tier1/docs` to `~/u` until the org files moved. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 still use the role; x1carbon18 does not, so it had no org files.
 
 The likely cause of the lockups, not confirmed: the mounts set neither `soft` nor a short `timeo`, so NFS's default, `hard`, applies, and a program that touches a share waits without limit for the server. The automounts start that wait whenever something looks at the path.
 
@@ -197,18 +196,22 @@ The direction, by kind of data:
 
 Source code:
 
-- [ ] Before retiring `/source`, check it for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
+- [ ] Next, not started: write a read-only script and run it on odroidh3plus or a desktop, since x1carbon18 does not mount `/source`. Before retiring `/source`, check it for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
 - [ ] Clone what is still in use into `~/s`, then remove `/source` from `network_storage` and from the `nfs` role's exports. Keep the data on odroidh3plus until the clones have been in use for a while.
 
 Org files:
 
 - [x] Decided 2026-12-29: they go directly in `~/u`. There are five, none sensitive. On odroidh3plus, Syncthing shares `/srv/tier1/docs/org`, where they already are, so the desktops keep editing the same files over NFS until they move, and btrbk's snapshots of `/srv` keep old versions.
-- [x] A `syncthing` role, which runs Fedora's package as `sean`'s user service, written and tested in the VM 2026-12-29. x1carbon18 and odroidh3plus have it.
+- [x] A `syncthing` role, which runs Fedora's package as `sean`'s user service, written and tested in the VM 2026-12-29. Every host has it.
   - A systemd sandbox hides everything but Syncthing's state and `syncthing_folders`, so the sensitive documents beside the org files on odroidh3plus cannot be shared by mistake. The role also refuses a folder on a network mount.
   - Decided 2026-12-29: no relays or global discovery. Devices sync on the LAN, or over Tailscale when it is on.
 - [x] Done 2026-12-29, and edits sync both ways: run both hosts' playbooks, then pair them by hand and share only `/srv/tier1/docs/org`, as the role's README describes, with a password on each web interface. Its parent, `/srv/tier1/docs`, holds the sensitive documents and must never be shared.
-- [ ] Choose the phone's Syncthing app and org editor, checking which are maintained at the time, and pair the phone.
-- [x] Written 2026-12-29, not yet run on either desktop: after the org files sync between odroidh3plus and x1carbon18, move the desktops. Not before: their timers apply a commit the same night, and Emacs would then start an empty inbox in the new `~/u`. In each desktop's playbook, add the temporary `pre_tasks` below, `bind_mounts: []` on `network_storage` so that it does not mount `~/u` again, and the `syncthing` role. The run replaces the mount with an empty directory and leaves the files on odroidh3plus alone; `/srv/tier1` stays mounted. Tested in the VM 2026-12-29, with a local directory in place of the NFS share.
+- [ ] Pair the phone, as the `syncthing` role's README describes. The phone runs Android and already uses Bloom for org files.
+  - Recommended 2026-12-29, not yet installed: [BasicSync](https://github.com/chenxiaolong/BasicSync), through Obtainium, with the `arm64-v8a` APK. Verify the first APK's signature, allow direct file access, and exempt it from battery optimization. Point Bloom at the same folder.
+  - Turn off relays, global discovery, and NAT traversal by hand, since no role configures the phone.
+  - It uses NextDNS as its Private DNS, which cannot be on together with Tailscale, so expect it to sync mostly on the LAN.
+  - CIFS Document Provider is to be deleted once this works. It is also how the phone reaches the other documents on `/srv/tier1`, over Samba, so decide first whether the phone still needs them.
+- [x] Done on both desktops 2026-12-29: after the org files sync between odroidh3plus and x1carbon18, move the desktops. Not before: their timers apply a commit the same night, and Emacs would then start an empty inbox in the new `~/u`. In each desktop's playbook, add the temporary `pre_tasks` below, `bind_mounts: []` on `network_storage` so that it does not mount `~/u` again, and the `syncthing` role. The run replaces the mount with an empty directory and leaves the files on odroidh3plus alone; `/srv/tier1` stays mounted. Tested in the VM 2026-12-29, with a local directory in place of the NFS share.
 
   ```yaml
   # Delete this section once this host has run it.
@@ -232,12 +235,12 @@ Org files:
         daemon_reload: true
       changed_when: false
   ```
-- [ ] On each desktop, close Emacs and anything else using `~/u` before that run, since a program with a file open there keeps using the old mount. Then pair the desktop in Syncthing's web interface, and delete its `pre_tasks`.
-- [ ] After both desktops have moved, set `org-directory` in `dotfiles/emacs/init.el` to `~/u`. Until then, it uses `~/u/org` where that exists.
+- [x] Done 2026-12-29: on each desktop, close Emacs and anything else using `~/u` before that run, since a program with a file open there keeps using the old mount. Then pair the desktop in Syncthing's web interface, and delete its `pre_tasks`.
+- [x] After both desktops have moved, set `org-directory` in `dotfiles/emacs/init.el` to `~/u`. Done 2026-12-29.
 
 Sensitive documents:
 
-- [ ] Decide how they are reached, and at what path, now that `~/u` holds the org files. NFS is the first idea, but the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. Compare:
+- [ ] Undecided; the agent's suggestion on 2026-12-29 was SFTP, which is encrypted, needs a login, and needs no permanent mount. Decide how they are reached, and at what path, now that `~/u` holds the org files. NFS is the first idea, but the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. Compare:
   - NFS exported only to the tailnet, which encrypts it and identifies each device.
   - SFTP, through `sshfs` or Dolphin, which is encrypted and uses the SSH keys in 1Password.
   - Samba, whose role already exists, with its password and encryption required.
