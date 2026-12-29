@@ -35,3 +35,11 @@ These exclusions prevent indexing VCS, IDE, dependency, build, test-cache, and
 container-storage directories; unnecessary traversal of Btrfs snapshots; and
 SELinux denials from procfs. `/etc/updatedb.conf` is deliberately left
 unmodified so RPM updates do not create `updatedb.conf.rpmnew` files.
+
+## Release Builds
+
+```sh
+type -a agg pyroclear resvg yazi ya
+```
+
+Expected: each command only in `/usr/local/bin`.

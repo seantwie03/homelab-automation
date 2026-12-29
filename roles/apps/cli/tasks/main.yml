@@ -25,6 +25,12 @@
       - bind-utils # nslookup/dig/etc.
       - abduco # attach/detach workflow from tmux
       - gh
+      - asciinema
+      # Yazi uses these for previews, archives, and jumping to directories.
+      - jq
+      - 7zip
+      - poppler-utils
+      - zoxide
     state: present
 
 # ansible-pull resets the origin of /opt/homelab-automation to its HTTPS URL on
@@ -38,11 +44,15 @@
   become: true
   become_user: "{{ user }}"
 
+- name: agg, pyroclear, resvg, and yazi are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: versioned_install
+  vars:
+    versioned_install_tools: "{{ cli_versioned_tools }}"
+
 - name: neovim is installed and configured
   ansible.builtin.include_tasks: neovim.yml
-
-- name: asciinema is installed and configured
-  ansible.builtin.include_tasks: asciinema.yml
 
 # Special handling for bash dotfiles because they go
 # into the home directory instead of ~/.config
@@ -60,36 +70,38 @@
         dest: /home/{{ user }}/{{ item.path | basename }}
         state: link
         follow: false
+        # Replaces the files a new home directory starts with.
+        force: true
         owner: "{{ user }}"
         group: "{{ user }}"
       loop: "{{ bash_dotfiles.files }}"
       loop_control:
         label: "Symlinking {{ item.path | basename }}"
 
-- name: bat dotfiles directory is symlinked
+- name: asciinema, bat, and pyroclear dotfiles directories are symlinked
   ansible.builtin.file:
-    src: "{{ dotfiles_path }}/bat"
-    dest: /home/{{ user }}/.config/bat
+    src: "{{ dotfiles_path }}/{{ item }}"
+    dest: /home/{{ user }}/.config/{{ item }}
     state: link
     follow: false
     owner: "{{ user }}"
     group: "{{ user }}"
+  loop:
+    - asciinema
+    - bat
+    - pyroclear
 
 - name: bat cache is built to pick up modus theme
   ansible.builtin.command:
     cmd: bat cache --build
   become: true
   become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
   changed_when: false
 
 - name: install and configure locate
   ansible.builtin.include_tasks: locate.yml
-
-- name: yazi is installed
-  ansible.builtin.include_tasks: yazi.yml
-
-- name: pyroclear is installed
-  ansible.builtin.include_tasks: pyroclear.yml
 
 # - name: install and configure presenterm
 #   ansible.builtin.include_tasks: presenterm.yml

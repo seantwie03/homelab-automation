@@ -33,6 +33,7 @@
 
   # Removes the coding agents that the ai role installed with npm and in the
   # user's home, which the claude_code, antigravity, and codex roles replace.
+  # Also removes what the cli role replaced with release builds in /usr/local.
   # Delete this section once this host has run it.
   tasks:
     - name: coding agents from npm are absent
@@ -53,3 +54,24 @@
         - .local/bin/agy
         - .local/bin/claude
         - .local/share/claude/versions
+
+    - name: yazi and resvg from copr are absent
+      ansible.builtin.package:
+        name:
+          - yazi
+          - resvg
+        state: absent
+
+    # The copr module fails to remove a repository, so this deletes its file.
+    - name: yazi copr is absent
+      ansible.builtin.file:
+        path: /etc/yum.repos.d/_copr:copr.fedorainfracloud.org:lihaohong:yazi.repo
+        state: absent
+
+    - name: agg and pyroclear in /home/{{ user }}/bin are absent
+      ansible.builtin.file:
+        path: /home/{{ user }}/bin/{{ item }}
+        state: absent
+      loop:
+        - agg
+        - pyroclear

@@ -3,6 +3,7 @@
   ansible.builtin.dnf:
     name:
       - neovim
+      - gcc # To compile tree-sitter parsers
       - inotify-tools
       - ripgrep
       - tree-sitter-cli

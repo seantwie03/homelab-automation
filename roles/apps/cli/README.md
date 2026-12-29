@@ -2,32 +2,20 @@
 
 Install and configure CLI environment for user specified in `user` variable.
 
-The role depends on the Node.js, .NET, and Rust runtime roles. Neovim plugins
-use Node.js, Mason requires `dotnet` to install the Roslyn language server, and
-`cargo` installs pyroclear.
+The role depends on the Node.js and .NET runtime roles: Neovim plugins use Node.js, and Mason requires `dotnet` to install the Roslyn language server.
 
 ## git
 
 The role sets `url.git@github.com:.pushInsteadOf https://github.com/` in the user's `~/.gitconfig`. ansible-pull resets the origin of `/opt/homelab-automation` to its HTTPS URL on every run, so pulls stay anonymous over HTTPS while pushes, such as `h c`, go over SSH.
 
-## agg
+## Release builds
 
-The asciinema GIF generator is installed from the x86_64 standalone binary
-attached to its GitHub release. The version and SHA-256 checksum published in
-the GitHub release metadata are pinned in `vars/main.yml` and should be updated
-together when upgrading agg.
+`agg`, `pyroclear`, `resvg`, and `yazi` are installed for every user from their GitHub releases, through `pinned_install`. `cli_versioned_tools` in `vars/main.yml` pins their versions, and its comment shows how to update them.
 
 ## pyroclear
 
-pyroclear is installed from crates.io into `~/bin` with `cargo install --locked`.
-kitty-demo uses it to burn the screen away at section changes during live
-demonstrations, and falls back to a plain `clear` without it. The version is
-pinned in `vars/main.yml`. Before raising it, confirm that `--random`,
-`--no-save`, and the `[animation]` keys in kitty-demo's
-`kittydemo/config/pyroclear/config.toml` still behave the same, since kitty-demo
-depends on all three.
+pyroclear comes from `seantwie03/pyroclear`, a fork of `shreyanth-sureshkrishnaa/pyroclear` that adds the `wave`, `vortex`, `explosion`, and `random` effects. The fork's release workflow builds a static binary for each version tag.
 
-## Yazi
+The role links `dotfiles/pyroclear` to `~/.config/pyroclear`. Its `config.toml` picks a random effect, sets no palette so that each effect uses its own colors, and holds settings tuned for presentations. pyroclear saves options such as `--color`, `--effect`, and `--random` to that file unless `--no-save` is given, which changes the repository.
 
-Yazi is installed from the unofficial `lihaohong/yazi` COPR because it is not
-packaged in the Fedora repositories.
+kitty-demo runs `pyroclear --no-save` at section changes during live demonstrations, and falls back to a plain `clear` without it. Before raising pyroclear's version, confirm that `--no-save` and the `[animation]` keys in `config.toml` still behave the same.
