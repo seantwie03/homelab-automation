@@ -30,10 +30,15 @@
   ansible.builtin.package:
     name: wayscriber
     state: present
-  notify: enable wayscriber service
 
 - name: wayscriber configurator is installed
   ansible.builtin.package:
     name: wayscriber-configurator
     state: present
 
+# For every user, since a user's own systemd is not running before they log in.
+- name: wayscriber service starts with graphical sessions
+  ansible.builtin.systemd:
+    name: wayscriber.service
+    enabled: true
+    scope: global

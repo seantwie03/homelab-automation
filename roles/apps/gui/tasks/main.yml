@@ -63,6 +63,9 @@
       - inkscape
       - colord-gtk
 
+- name: wayscriber is installed for screen annotation
+  ansible.builtin.include_tasks: wayscriber.yml
+
 - name: haruna is installed
   ansible.builtin.package:
     name: haruna

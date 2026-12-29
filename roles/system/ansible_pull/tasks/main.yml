@@ -13,13 +13,15 @@
     value: "{{ playbook_path }}"
     scope: global
 
+# Skips symlinks because chown and chmod would change the files they point to,
+# which can be outside the repository, and fail on a broken one.
 - name: wheel group can edit {{ playbook_path }}
   ansible.builtin.shell:
     cmd: >-
-      find {{ playbook_path }} -xdev
+      find {{ playbook_path }} -xdev -not -type l
       -not -path '{{ playbook_path }}/docs'
       -exec chown root:wheel {} + &&
-      find {{ playbook_path }} -xdev
+      find {{ playbook_path }} -xdev -not -type l
       -not -path '{{ playbook_path }}/docs'
       -exec chmod u=rwX,g=rwX,o=rX {} +
   changed_when: false

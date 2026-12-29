@@ -1,5 +1,13 @@
 # Post-bootc-spike plan
 
+## Current state (2026-12-29)
+
+- **Waiting to run on the hosts:** the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix. desktop25 has run them and was checked; the other three hosts have not. Commit them together: on a host that had Hyprland, the cleanup without the fix makes the next run fail at `wheel group can edit /opt/homelab-automation`.
+- **After every host has run them:** delete the `tasks:` section from all four playbooks, and tick the `niri` item in step 4.
+- **Next:** finish step 4 with `system/ansible_pull` and `apps/devops`, both optional, and the per-role porting criteria. Then step 6 removes `immutable/`.
+- **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
+- **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
+
 ## Decision
 
 The homelab stays on standard Fedora, with ansible-pull and this repository's roles. The bootc spike under `immutable/` got x1carbon18 running from a bootc image with every role ported except `network_storage`. That experience showed the cost of an image-based OS for workstations whose software changes often: every program costs either deliberation, to keep it out of the image, or an image rebuild, VM tests, a download, and a reboot of every host, to put it in. `immutable/docs/pros_cons.md` has the full assessment.
@@ -107,37 +115,39 @@ Ordered from safest and most self-contained to highest touch, accounting for all
   - It installs `gcc` itself, for tree-sitter parsers, and the Fedora packages Yazi uses.
   - Not ported: `~/.config/environment.d/50-local-bin.conf`, since Plasma's session already has `~/.local/bin` on `PATH`, and the longer `updatedb.j2`, since the lists stay in `defaults/main.yml`.
   - Each playbook's `tasks:` section, which removed the old installs, was deleted 2026-12-29.
-- [ ] `runtimes/dotnet` (written 2026-12-29; still to run on the hosts): removed instead of moved to mise. Its only use was Mason's Roslyn language server, for C# in Neovim and Emacs, and no C# is written on these hosts. A project that needs .NET pins the SDK in its own `mise.toml`.
+- [x] `runtimes/dotnet` (2026-12-29, run on the hosts the same day): removed instead of moved to mise. Its only use was Mason's Roslyn language server, for C# in Neovim and Emacs, and no C# is written on these hosts. A project that needs .NET pins the SDK in its own `mise.toml`.
   - Neovim and Emacs lose their Roslyn configuration. Emacs keeps `csharp-ts-mode`, which needs only the tree-sitter parser.
-  - Each playbook's `tasks:` section removes the packages, Mason's Roslyn, and the SDK's files in the home directory. Delete it once each host has run it.
-- [ ] `apps/fonts` (written 2026-12-29; still to run on the hosts): Google Fonts, the Adobe git clones, and the seven Nerd Fonts replaced by `versioned_install` for Iosevka Curly, Iosevka SS12, and Symbols Nerd Font, the only Nerd Font, plus Fedora packages for Noto and for fonts web pages name.
+  - Each playbook's `tasks:` section removes the packages, Mason's Roslyn, and the SDK's files in the home directory. It was deleted 2026-12-29.
+- [x] `apps/fonts` (2026-12-29, run on the hosts the same day): Google Fonts, the Adobe git clones, and the seven Nerd Fonts replaced by `versioned_install` for Iosevka Curly, Iosevka SS12, and Symbols Nerd Font, the only Nerd Font, plus Fedora packages for Noto and for fonts web pages name.
   - Decided 2026-12-29: no M+ 1 Code or Ubuntu Mono, since Iosevka SS12 has Ubuntu Mono's style, and no Microsoft fonts, since their installer downloads from SourceForge.
   - The Google Fonts copy made `sans-serif`, `serif`, and `monospace` resolve to Arabic Noto fonts.
   - Waybar, Wofi, and Fuzzel name Noto Sans and Symbols Nerd Font, and Ghostty and Neovim's GUI font Iosevka Curly. The Waybar, Wofi, Fuzzel, and Ghostty changes are untested.
-  - Each playbook's `tasks:` section deletes the old fonts. Delete it once each host has run it.
-- [ ] `runtimes/rust` (written 2026-12-29; still to run on the hosts): stays on Fedora's packages instead of moving to mise, and adds `rustfmt` and `gcc`. No role needs Rust any more; it is for compiling Rust projects and for `rust-analyzer` in Emacs and Neovim.
+  - Each playbook's `tasks:` section deletes the old fonts. It was deleted 2026-12-29.
+- [x] `runtimes/rust` (2026-12-29, run on the hosts the same day): stays on Fedora's packages instead of moving to mise, and adds `rustfmt` and `gcc`. No role needs Rust any more; it is for compiling Rust projects and for `rust-analyzer` in Emacs and Neovim.
   - desktop22 and desktop25 gain the role, which x1carbon18 already had.
   - Fedora's `cargo` ignores `rust-toolchain.toml`. If projects that need their own toolchain become common, install Rust with mise instead, through the `mise` role's `install` entry point.
-- [ ] `runtimes/nodejs` (written 2026-12-29; still to run on the hosts): Node.js, pnpm, and Bun come from mise, through its `install` entry point, instead of the NodeSource RPM and global `npm`.
+- [x] `runtimes/nodejs` (2026-12-29, run on the hosts the same day): Node.js, pnpm, and Bun come from mise, through its `install` entry point, instead of the NodeSource RPM and global `npm`.
   - The versions stay the ones the hosts already ran: Node.js 24.24.0, pnpm 11.18.0, and Bun 1.3.14. The SCC-IT-230 repository requires that pnpm version and Node.js 24.
-  - Each playbook's `tasks:` section removes the RPM, the repository, its signing key, and the global packages. Delete it once each host has run it.
+  - Each playbook's `tasks:` section removes the RPM, the repository, its signing key, and the global packages. It was deleted 2026-12-29.
 
 #### Tier 3: higher touch / Install Rules decisions
 
-- [ ] `runtimes/libvirt` (written 2026-12-29; still to run on the hosts): the role defines the `default` and `isos` storage pools, uses the modular daemons' sockets instead of `libvirtd`, and keeps Fedora's packages, `virt-manager` included, since Fedora packages beat Flatpak and `kslauncher` uses the host's libvirt directly.
+- [x] `runtimes/libvirt` (2026-12-29, run on the hosts the same day): the role defines the `default` and `isos` storage pools, uses the modular daemons' sockets instead of `libvirtd`, and keeps Fedora's packages, `virt-manager` included, since Fedora packages beat Flatpak and `kslauncher` uses the host's libvirt directly.
   - Decided 2026-12-29: `libvirt_windows_guests`, `false` by default, controls the unsigned `virtio-win` repository and its drivers, since no host has a Windows VM. `false` removes both. The repository is now `stable` instead of `latest`.
-  - Each playbook's `tasks:` section disables `libvirtd` and removes the old repository. Delete it once each host has run it.
+  - Each playbook's `tasks:` section disables `libvirtd` and removes the old repository. It was deleted 2026-12-29.
 - [x] `apps/cli` (remaining decisions, 2026-12-29): `gh`, `neovim`, `tree-sitter`, `asciinema`, and `pandoc` stay Fedora packages, and `apps/emacs` stays a separate role, since `gui` and `orbit` depend on it.
   - If a Fedora update to Neovim, `tree-sitter`, or `asciinema` ever breaks something, move that program to `versioned_install`, to control its upgrades and rollbacks.
   - The unused `presenterm` tasks are deleted. Its dotfiles stay.
-- [ ] `apps/gui` (written 2026-12-29; still to run on the hosts): Kitty, Inkscape, and qBittorrent stay Fedora packages, and Chrome, Zoom, Solaar, and printing stay as they are. Haruna replaces mpv, and Skanpage replaces Simple Scan, both from Fedora. mpv's dotfiles stay.
+- [x] `apps/gui` (2026-12-29, run on the hosts the same day): Kitty, Inkscape, and qBittorrent stay Fedora packages, and Chrome, Zoom, Solaar, and printing stay as they are. Haruna replaces mpv, and Skanpage replaces Simple Scan, both from Fedora. mpv's dotfiles stay.
   - The role no longer installs VS Code, VS Code Insiders, JetBrains Toolbox, or tldraw. Hosts that have them keep them.
-  - The `tasks:` sections of desktop22 and desktop25 remove Hyprland and its COPR, which also supplied desktop25's Kitty. Delete the tasks once each host has run them.
-  - Not removed: the packages and configuration links of the unused `niri`, Waybar, and related roles.
+  - The `tasks:` sections of desktop22 and desktop25 remove Hyprland and its COPR, which also supplied desktop25's Kitty. They were deleted 2026-12-29.
+  - Wayscriber moved into this role from `wm/screen_annotation`, which is deleted. Section 10 has the rest of its work.
+- [ ] Unused `niri` setup (written 2026-12-29; still to run on the hosts): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
+  - Every playbook's section also makes `/usr/bin/python3` writable only by root again. `ansible_pull`'s permissions task followed symlinks out of the repository; it now skips them.
 
 #### Optional hygiene and root-only cleanup
 
-- [ ] `system/ansible_pull` (hygiene only): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
+- [ ] `system/ansible_pull` (hygiene only; the task that sets the repository's permissions was fixed 2026-12-29): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
 - [ ] `apps/devops` (optional): decide whether to drop the role in favor of per-project `mise.toml` for Terraform, AWS CLI, and ShellCheck.
 - [x] `apps/emacs` (2026-12-28, with the agent roles): tighten `~/.config`, `~/.config/emacs`, and `~/.local/share/applications` modes from `0755` to `0700`.
 
@@ -194,7 +204,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8a. Remaining stack decisions
 
 - [x] After `kslauncher` Phase 2, update `kslauncher inventory` to default `ansible_user` to `ssh_users[0]` when `ssh_users` is non-empty (falling back to `root`) (2026-12-26).
-- [ ] The idempotence check: read the second run's change count from Ansible's JSON output rather than scraping the recap.
+- [x] The idempotence check reads the second run's change count from Ansible's JSON output rather than scraping the recap (2026-12-27). Step 8e covers what it still lacks.
 - [ ] Capability tests: pytest-testinfra, which Fedora packages and which is Python like the runner, goss, or plain SSH checks like the VM spike's `check.sh`.
 - [ ] Snapshot names and policy, such as `fresh-install`, `bootstrapped`, and `playbook-applied`. Testing reverts to a named snapshot first, unless told not to, so a test never passes because of something an earlier session left in the VM that the real host lacks.
 - [ ] Close the VM spike: move any remaining findings in `homelab-vm-spike/README.md` into this plan, keep its kickstarts and `collect-host-facts.sh` as starting material for `vms/`, and delete the directory.
@@ -222,13 +232,47 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 
 ### 8d. Runner second pass, capability tests, and skill
 
-- [ ] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output.
+- [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
 - [ ] Capability tests, starting from the spike's Phase 4 list: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `odroidh3plus:/srv/tier1/...` mounts and reads cleanly. Add per-host checks as roles need them.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
+
+### 8e. Revisit the first pass of the VM bootstrap and testing
+
+`vms/vm-test.py` and its fleet were written quickly on 2026-12-27, and using them for step 4's roles showed what they lack. Do this before 8c and the rest of 8d, which build on them.
+
+Problems found:
+
+- [ ] **The idempotence check does not say what changed.** It prints only the number of changes and discards the JSON that names the tasks. Print each changed task with its role, its item, and its diff.
+- [ ] **A failed second run shows nothing.** Its output is captured, and `main` turns the error into an exit code without printing it. Print the failed task and its message.
+- [ ] **The first run has no summary.** Finding what it changed or where it failed means reading the whole output, and no log is kept. Report the changed and failed tasks at the end, and save each run's full output to a file. `h test` does not save one either.
+- [ ] **`sync` copies files that Git ignores,** so the VM differs from a host that pulled the repository. It copied `machine-specific.conf` links that belong to the workstation: a broken one made `ansible_pull` fail, and Kitty's pointed at the wrong host and caused a false change. It also copies `.agent-shell/`, whose transcripts have no place in a VM. Sync tracked files, plus untracked files that are not ignored, and still delete what was removed.
+- [ ] **One role cannot be tested alone.** `--tags` does not help, since the roles are not tagged. Each test of a role or of a `tasks:` section needed a playbook written by hand in the VM, and one failed because it lacked `core`, which sets `is_graphical_system`. Add an option that runs named roles with `core` and the host's variables, and one that runs only the `tasks:` section.
+- [ ] **Tests start from whatever the last one left.** `apply` reverts only with `--revert`, and tests on 2026-12-29 ran in a VM with leftovers from earlier ones, such as an installed `wofi`. Revert to a named snapshot by default, with an option to keep the VM's state (8a's snapshot policy).
+- [ ] **Cleanup tasks need an old state to clean up.** The `playbook-applied` snapshot, or one of a host before a change, can provide it. Decide how a test sets up what a real host has, such as old packages and links, and check that the setup worked: one test passed without testing anything because `dnf` had refused to install the old packages.
+- [ ] **The VMs do not match the desktops' Fedora release.** Every workstation VM installs Fedora 45, while desktop22 and desktop25 run 44, where packages and versions differ. `nwg-panel`, for example, exists only in 44. Either give those two Fedora 44 until step 7, or accept the difference and write it down.
+- [ ] **The snapshots are out of date.** On desktop25, `x1carbon18-kde-vm`'s `playbook-applied` is from 2026-12-28, before most of step 4, and the VM's current state is from the tests above. Revert it, apply the current playbook, and take the snapshot again. Decide how often to do that.
+
+Also decide or check:
+
+- [ ] VMs, their snapshots, and `kslauncher`'s generated keys exist only on the machine that created them. On another machine, start from "Typical Workflow" in `vms/README.md`, or decide that testing happens on one machine.
+- [ ] Only `x1carbon18-kde-vm` exists on desktop25. Create and test the other three: desktop22's and desktop25's playbooks include `gaming` and `network_storage`, and odroidh3plus's has its server roles, which no VM test on desktop25 has covered.
+- [ ] Bootstrap: check that `vm-test.py bootstrap` still matches the host steps in `docs/fedora-install-snapper-support.md`, that running it twice is safe, and that it is clear when a new VM is ready for `apply`.
+- [ ] A full `apply --check-idempotence` is slow. Measure where the time goes before deciding what to shorten, such as reusing a package cache.
+- [ ] Add tests for the runner's own logic: which files `sync` sends, how results are parsed, and its exit codes.
+- [ ] Update `vms/README.md` with what changes.
 
 ## 9. Workflow, part 2
 
 - [x] CI: a non-goal, decided 2026-12-11. GitHub hosted runners list nested virtualization as experimental/unsupported (and 14 GB disk / 10 GB cache would force rebuilds), self-hosted runners on public repos carry fork-PR risk, self-hosted GitLab pull mirroring is paid, and changes are already tested in VMs before commit.
 - [ ] Rehearsed updates: the VMs stage and apply each update first, from their baseline snapshots, and run the capability tests, before the hosts' schedules stage it.
 - [ ] A VM of odroidh3plus for agent tasks on the server, such as standing up GitLab from its Omnibus container image.
+
+## 10. Screen annotation for presentations
+
+The `gui` role installs Wayscriber, but it does not yet work the way presentations need.
+
+- [ ] Write down what presentations need from it, such as how drawing starts and stops, which tools and colors are in reach, and what happens to drawings between slides, and what Wayscriber does instead today.
+- [ ] Try to close each gap with Wayscriber's configuration. In Plasma, F4 toggles its overlay.
+- [ ] Once it works, keep `~/.config/wayscriber/config.toml` in `dotfiles/`, which holds no copy of it today, and have the `gui` role link it. Record the shortcut too, which is set by hand in System Settings.
+- [ ] If Wayscriber cannot do it, compare other annotation tools that work in Plasma on Wayland, and replace it or remove it from the role.

@@ -52,3 +52,17 @@
     - role: nextdns
     - role: smb
     - role: nfs
+
+  # Repairs the permissions of the system's Python.
+  # Delete this section once this host has run it.
+  tasks:
+    # The ansible_pull role used to follow a virtual environment's symlink out
+    # of the repository and let the wheel group write to the system's Python.
+    - name: only root can write to the system's python
+      ansible.builtin.file:
+        path: /usr/bin/python3
+        follow: true
+        state: file
+        owner: root
+        group: root
+        mode: 0755
