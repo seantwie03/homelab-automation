@@ -1,0 +1,11 @@
+---
+- name: restart syncthing
+  ansible.builtin.systemd:
+    name: syncthing.service
+    state: restarted
+    scope: user
+    daemon_reload: true
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ uid }}

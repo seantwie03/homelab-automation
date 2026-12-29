@@ -52,3 +52,7 @@
     - role: nextdns
     - role: smb
     - role: nfs
+    - role: syncthing
+      vars:
+        syncthing_folders:
+          - /srv/tier1/docs/org

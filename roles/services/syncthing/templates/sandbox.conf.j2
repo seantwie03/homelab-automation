@@ -1,0 +1,13 @@
+# Managed by Ansible.
+# Syncthing sees only its own state and the folders it syncs, so a folder added
+# by mistake in the web interface cannot share anything else. The rest of these
+# directories looks empty and read-only, so adding such a folder fails.
+[Service]
+ProtectSystem=strict
+PrivateTmp=yes
+TemporaryFileSystem=/home:ro /srv:ro /run/user:ro
+InaccessiblePaths=-/.snapshots -/mnt -/media -/opt -/run/media -/source
+BindPaths=/home/{{ user }}/.local/state/syncthing
+{% for folder in syncthing_folders %}
+BindPaths={{ folder }}
+{% endfor %}

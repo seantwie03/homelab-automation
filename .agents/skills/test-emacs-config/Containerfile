@@ -8,4 +8,4 @@ RUN dnf -y install \
         ripgrep \
     && dnf clean all
 
-RUN mkdir -p /root/u/org
+RUN mkdir -p /root/u

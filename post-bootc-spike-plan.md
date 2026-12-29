@@ -185,15 +185,15 @@ Done early, before the VM test loop, by hand from Fedora 45's KDE ISO (`Fedora-K
 
 ### 7a. Replace the network shares
 
-Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and binds `/srv/tier1/docs` to `~/u`. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 still use the role; x1carbon18 does not, so it has no `~/u` and no org files.
+Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and binds `/srv/tier1/docs` to `~/u`. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 still use the role; x1carbon18 does not, so it had no org files.
 
 The likely cause of the lockups, not confirmed: the mounts set neither `soft` nor a short `timeo`, so NFS's default, `hard`, applies, and a program that touches a share waits without limit for the server. The automounts start that wait whenever something looks at the path.
 
 The direction, by kind of data:
 
 - **Source code:** git clones in `~/s` on each workstation, instead of the `/source` share.
-- **Org files:** synced with Syncthing to every workstation and the phone, so each has a local copy that works offline.
-- **Sensitive documents:** only on odroidh3plus, reached at `~/u` and never copied to other devices.
+- **Org files:** in `~/u`, synced with Syncthing to every workstation and the phone, so each has a local copy that works offline.
+- **Sensitive documents:** only on odroidh3plus, in the rest of `/srv/tier1/docs`, and never copied to other devices. They no longer use `~/u`.
 
 Source code:
 
@@ -202,19 +202,47 @@ Source code:
 
 Org files:
 
-- [ ] Choose their directory. `~/org` is recommended: `~/u/org` would put a synced folder inside the network mount. Change `org-directory` in `dotfiles/emacs/init.el`, which is `~/u/org`, to match.
-- [ ] Check that no org file holds something that belongs with the sensitive documents, since every synced device gets a copy.
-- [ ] Write a `syncthing` role, with Fedora's package running as `sean`'s user service, for the workstations and odroidh3plus. odroidh3plus is always on, so devices that are never on at the same time still sync, and btrbk's snapshots there keep old versions, since Syncthing also copies deletions and mistakes.
-- [ ] Choose the phone's Syncthing app and org editor, checking which are maintained at the time.
-- [ ] Decide how to notice and merge Syncthing's `.sync-conflict` files, which it writes when two devices change a file before syncing.
+- [x] Decided 2026-12-29: they go directly in `~/u`. There are five, none sensitive. On odroidh3plus, Syncthing shares `/srv/tier1/docs/org`, where they already are, so the desktops keep editing the same files over NFS until they move, and btrbk's snapshots of `/srv` keep old versions.
+- [x] A `syncthing` role, which runs Fedora's package as `sean`'s user service, written and tested in the VM 2026-12-29. x1carbon18 and odroidh3plus have it.
+  - A systemd sandbox hides everything but Syncthing's state and `syncthing_folders`, so the sensitive documents beside the org files on odroidh3plus cannot be shared by mistake. The role also refuses a folder on a network mount.
+  - Decided 2026-12-29: no relays or global discovery. Devices sync on the LAN, or over Tailscale when it is on.
+- [ ] Run both hosts' playbooks, then pair them by hand and share only `/srv/tier1/docs/org`, as the role's README describes, with a password on each web interface. Its parent, `/srv/tier1/docs`, holds the sensitive documents and must never be shared.
+- [ ] Choose the phone's Syncthing app and org editor, checking which are maintained at the time, and pair the phone.
+- [ ] After the org files sync between odroidh3plus and x1carbon18, move the desktops. Not before: their timers apply a commit the same night, and Emacs would then start an empty inbox in the new `~/u`. In each desktop's playbook, add the temporary `pre_tasks` below, `bind_mounts: []` on `network_storage` so that it does not mount `~/u` again, and the `syncthing` role. The run replaces the mount with an empty directory and leaves the files on odroidh3plus alone; `/srv/tier1` stays mounted. Tested in the VM 2026-12-29, with a local directory in place of the NFS share.
+
+  ```yaml
+  # Delete this section once this host has run it.
+  pre_tasks:
+    - name: automount of ~/u is stopped
+      ansible.builtin.systemd:
+        name: home-{{ user }}-u.automount
+        state: stopped
+      register: u_automount
+      failed_when:
+        - u_automount is failed
+        - "'Could not find the requested service' not in u_automount.msg | default('')"
+
+    - name: ~/u is not a mount
+      ansible.posix.mount:
+        path: /home/{{ user }}/u
+        state: absent
+      register: u_mount
+
+    - name: systemd forgets the mount of ~/u
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: u_mount is changed
+  ```
+- [ ] On each desktop, close Emacs and anything else using `~/u` before that run, since a program with a file open there keeps using the old mount. Then pair the desktop in Syncthing's web interface, and delete its `pre_tasks`.
+- [ ] After both desktops have moved, set `org-directory` in `dotfiles/emacs/init.el` to `~/u`. Until then, it uses `~/u/org` where that exists.
 
 Sensitive documents:
 
-- [ ] Decide how `~/u` is reached. NFS is the first idea, but the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. Compare:
+- [ ] Decide how they are reached, and at what path, now that `~/u` holds the org files. NFS is the first idea, but the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. Compare:
   - NFS exported only to the tailnet, which encrypts it and identifies each device.
   - SFTP, through `sshfs` or Dolphin, which is encrypted and uses the SSH keys in 1Password.
   - Samba, whose role already exists, with its password and encryption required.
-- [ ] Mount `~/u` only on request, with no automount, and with options that make an unreachable server return an error instead of waiting. Test it by cutting the VM off from the server while Dolphin has `~/u` open.
+- [ ] If they are mounted, mount them only on request, with no automount, and with options that make an unreachable server return an error instead of waiting. Test it by cutting the VM off from the server while Dolphin has the mount open.
 - [ ] Narrow the server's exports to match the choice. The Samba shares export the same files.
 
 Then:

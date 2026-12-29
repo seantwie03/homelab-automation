@@ -1,0 +1,6 @@
+---
+# The folders Syncthing may see, by absolute path. The service's sandbox hides
+# every other file in home directories and /srv. The role creates the ones in
+# the user's home directory; others must exist already.
+syncthing_folders:
+  - /home/{{ user }}/u

@@ -1,0 +1,149 @@
+---
+- name: syncthing is installed
+  ansible.builtin.package:
+    name: syncthing
+    state: present
+
+# The command that syncthing install-completions prints: the program itself
+# answers completions, so the file does not depend on the version.
+- name: syncthing bash completion is installed
+  ansible.builtin.copy:
+    content: "complete -C /usr/bin/syncthing syncthing\n"
+    dest: /usr/local/share/bash-completion/completions/syncthing
+    owner: root
+    group: root
+    mode: 0644
+
+- name: synced folders' file systems are read
+  ansible.builtin.command:
+    argv: [findmnt, --noheadings, --output, FSTYPE, --target, "{{ item }}"]
+  loop: "{{ syncthing_folders }}"
+  register: syncthing_folder_file_systems
+  changed_when: false
+  failed_when: false
+
+# Sharing a mounted NFS folder would copy the server's files to every device.
+- name: synced folders are not network mounts
+  ansible.builtin.assert:
+    that: item.stdout is not search('autofs|nfs|cifs')
+    fail_msg: "{{ item.item }} is a network mount, which Syncthing must not share"
+    quiet: true
+  loop: "{{ syncthing_folder_file_systems.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: synced folders in the home directory exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+  loop: "{{ syncthing_folders | select('match', '/home/' ~ user ~ '/') | list }}"
+
+# The sandbox binds the state directory, so it must exist before the service
+# first starts.
+- name: syncthing state directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/{{ item }}
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+  loop:
+    - .local
+    - .local/state
+    - .local/state/syncthing
+
+- name: user systemd directories exist
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config/{{ item }}
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0755
+  loop:
+    - systemd
+    - systemd/user
+    - systemd/user/syncthing.service.d
+
+- name: syncthing sees only the folders it syncs
+  ansible.builtin.template:
+    src: sandbox.conf.j2
+    dest: /home/{{ user }}/.config/systemd/user/syncthing.service.d/sandbox.conf
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0644
+  notify: restart syncthing
+
+- name: syncthing is allowed through the firewall
+  ansible.posix.firewalld:
+    service: syncthing
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: "{{ user }} lingering is enabled"
+  ansible.builtin.command:
+    cmd: loginctl enable-linger {{ user }}
+    creates: /var/lib/systemd/linger/{{ user }}
+
+- name: "{{ user }} user bus is ready"
+  ansible.builtin.wait_for:
+    path: /run/user/{{ uid }}/bus
+    timeout: 15
+
+- name: systemd user daemon is reloaded
+  ansible.builtin.systemd:
+    daemon_reload: true
+    scope: user
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ uid }}
+  changed_when: false
+
+- name: syncthing.service is enabled and started for {{ user }}
+  ansible.builtin.systemd:
+    name: syncthing.service
+    enabled: true
+    state: started
+    scope: user
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    XDG_RUNTIME_DIR: /run/user/{{ uid }}
+
+# An existing service must be in its sandbox before its options are set.
+- name: syncthing's sandbox is in effect
+  ansible.builtin.meta: flush_handlers
+
+- name: syncthing's options are read
+  ansible.builtin.command:
+    argv: [syncthing, cli, config, options, "{{ item.key }}", get]
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+  loop: "{{ syncthing_options | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: syncthing_current_options
+  changed_when: false
+  # A service that just started does not answer at once.
+  retries: 10
+  delay: 2
+  until: syncthing_current_options is succeeded
+
+- name: syncthing stays off public servers
+  ansible.builtin.command:
+    argv: [syncthing, cli, config, options, "{{ item.item.key }}", set, --, "{{ item.item.value }}"]
+  become: true
+  become_user: "{{ user }}"
+  environment:
+    HOME: /home/{{ user }}
+  loop: "{{ syncthing_current_options.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+  when: item.stdout | trim != item.item.value
+  changed_when: true

@@ -1,0 +1,11 @@
+---
+# Syncthing's options, by the names of syncthing cli config options. Devices
+# find each other only on the LAN or at an address set by hand, such as a
+# Tailscale name, and nothing reaches the project's servers.
+syncthing_options:
+  global-ann-enabled: "false" # No lookup of devices through public servers
+  relays-enabled: "false"
+  natenabled: "false" # No port opened on the router
+  stun-keepalive-starts: "0" # No lookup of the public address
+  crenabled: "false" # No crash reports
+  uraccepted: "-1" # No usage reports, and no question about them

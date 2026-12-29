@@ -18,6 +18,7 @@
     - role: onepassword
     - role: rpm_fusion
     - role: tailscale
+    - role: syncthing
     - role: nextdns
     - role: nodejs
     - role: python
