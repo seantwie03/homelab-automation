@@ -34,7 +34,7 @@ snapper -c root get-config
 
 Expected: one configuration, `root` for `/`, and no `home` configuration. Its settings match `snapper_root_config` in the role defaults: `ALLOW_USERS` is the playbook's user, `SYNC_ACL=yes`, `TIMELINE_CREATE=no`, `NUMBER_LIMIT=35`, and `NUMBER_LIMIT_IMPORTANT=5`.
 
-The pre/post snapshot pairs themselves are checked in the `ansible_pull` and `dnf` roles' MONITORING files. Here, check that cleanup keeps their number near `NUMBER_LIMIT`; a count far above it means `snapper-cleanup.timer` is not running:
+The pre/post snapshot pairs themselves are checked in the `ansible_pull` and `dnf_automatic` roles' MONITORING files. Here, check that cleanup keeps their number near `NUMBER_LIMIT`; a count far above it means `snapper-cleanup.timer` is not running:
 
 ```sh
 snapper -c root list --columns number,type,date,cleanup,description | tail -n 5

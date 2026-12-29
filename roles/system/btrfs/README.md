@@ -4,7 +4,7 @@ This role configures automated maintenance and local snapshotting for BTRFS file
 
 1.  **Scrub:** Scrubs every btrfs file system monthly with btrfsmaintenance.
 2.  **Home Snapshots:** Snapshots `/home` hourly with btrbk.
-3.  **System Snapshots:** Configures Snapper's `root` configuration, whose snapshots the `ansible_pull` and `dnf` roles take around each run, and installs Btrfs Assistant.
+3.  **System Snapshots:** Configures Snapper's `root` configuration, whose snapshots the `ansible_pull` and `dnf_automatic` roles take around each run, and installs Btrfs Assistant.
 4.  **Bootable Snapshots:** Builds grub-btrfs, which adds Snapper's snapshots to the GRUB menu.
 
 The role expects the btrfs layout from [`docs/fedora-install-snapper-support.md`](../../../docs/fedora-install-snapper-support.md): a `root` subvolume at `/`, with `/home`, `/opt`, `/var/log`, and the other directories that must survive a rollback in subvolumes of their own.

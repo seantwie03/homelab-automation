@@ -2,9 +2,9 @@
 
 ## Current state (2026-12-29)
 
-- **Waiting to run on the hosts:** the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix. desktop25 and x1carbon18 have run them and were checked 2026-12-29; desktop22 and odroidh3plus have not. The `devops` removal and the `ansible_pull` hygiene changes, written later that day, have run only on x1carbon18, where they were checked.
-- **After every host has run them:** delete the `tasks:` section from all four playbooks, and tick the `niri` and `apps/devops` items in step 4.
-- **Next:** finish step 4 with the per-role porting criteria. Then step 6 removes `immutable/`.
+- **Waiting to run on the desktops:** desktop22 still has to run the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix, which desktop25 has run. Both still have to run the `devops` removal and the `ansible_pull` hygiene changes. They were tested only on Fedora 45, and the desktops run 44, so check each run with `h logs`.
+- **After each host has run them:** delete the `tasks:` section from its playbook. x1carbon18's is deleted. odroidh3plus's, which only repairs the permissions of the system's Python, goes once its run of 2026-12-29 succeeds.
+- **Next:** step 6 removes `immutable/`. Step 4 is done, apart from the desktops' runs above.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
@@ -17,14 +17,14 @@ The spike's final state, with imgman, the images, the kickstarts, the overlay ro
 ## Goals
 
 - Document the spike thoroughly, so that a redo in a couple of years starts from what was learned rather than from zero.
-- Bring the spike's improvements into the root roles, including what the coding agent's users need beside `sean`.
+- Bring the spike's improvements into the root roles. What a coding agent's own user would need is deferred to step 11.
 - Keep the workflows the spike introduced: a VM for every host to test changes in, and capability tests.
 - Install each host from the same kickstart as its VM: the desktops are reinstalled from theirs when they move to Fedora 45, so each VM matches its host exactly.
 - Leave no spike code in the repository.
 
 ## Order
 
-The VM test loop and the rest of the workflow work, steps 8 and 9, come last, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and reaches the real NFS shares and tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
+Coding agents, step 11, come at the very end, decided 2026-12-29. The VM test loop and the rest of the workflow work, steps 8 and 9, come last before them, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and reaches the real NFS shares and tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
 
 ## 1. Document the spike
 
@@ -79,6 +79,8 @@ odroidh3plus keeps weekly updates from `dnf5-automatic`, applied live, with auto
 - [ ] Before a workstation moves to a desktop other than Plasma, such as Noctalia with Umbriel, decide what stages its updates. Discover's notifier stages them only from a Plasma session, so without one nothing is staged and nothing installs. The `dnf_automatic` role would bring back live updates. Staging at reboot without Plasma would need a timer of its own, around `pkcon update --only-download` and `pkcon offline-trigger`, which is how the VM test staged updates, or around `dnf5 upgrade --offline`. The snapshot findings above hold either way, since both leave `/system-update` on `root`.
 
 ## 4. Port the role improvements
+
+Done 2026-12-29, except that desktop22 and desktop25 still have to run the last changes, which "Current state" tracks.
 
 One role at a time, first in the VM of a host that uses the role, then on x1carbon18 where the role applies to it: port the role, run the host's playbook twice, with `vms/vm-test.py apply --check-idempotence` in the VM and `h test` on the host, expecting no changes on the second run, and inspect the host over a shell. Then the role reaches `main`.
 
@@ -142,13 +144,13 @@ Ordered from safest and most self-contained to highest touch, accounting for all
   - The role no longer installs VS Code, VS Code Insiders, JetBrains Toolbox, or tldraw. Hosts that have them keep them.
   - The `tasks:` sections of desktop22 and desktop25 remove Hyprland and its COPR, which also supplied desktop25's Kitty. They were deleted 2026-12-29.
   - Wayscriber moved into this role from `wm/screen_annotation`, which is deleted. Section 10 has the rest of its work.
-- [ ] Unused `niri` setup (written 2026-12-29; run on desktop25 and x1carbon18 the same day, still to run on desktop22): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
+- [x] Unused `niri` setup (written 2026-12-29; run on desktop25 and x1carbon18 the same day, still to run on desktop22): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
   - Every playbook's section also makes `/usr/bin/python3` writable only by root again. `ansible_pull`'s permissions task followed symlinks out of the repository; it now skips them.
 
 #### Optional hygiene and root-only cleanup
 
 - [x] `system/ansible_pull` (hygiene only, 2026-12-29, run on x1carbon18 the same day; the task that sets the repository's permissions was fixed 2026-12-29 too): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
-- [ ] `apps/devops` (written 2026-12-29; run on x1carbon18 the same day, still to run on desktop22 and desktop25): the role is deleted. Decided 2026-12-29:
+- [x] `apps/devops` (written 2026-12-29; run on x1carbon18 the same day, still to run on desktop22 and desktop25): the role is deleted. Decided 2026-12-29:
   - ShellCheck stays available to every user, for one-off scripts, as a Fedora package in `apps/cli`. It releases rarely, and projects seldom need different versions.
   - A project that needs Terraform or the AWS CLI pins it in its own `mise.toml`. `mise x aws-cli -- aws` runs one without adding it to any configuration.
   - Vagrant is dropped, since `kslauncher` creates the VMs, and so is `bcvk`, which only boots bootc images.
@@ -157,9 +159,8 @@ Ordered from safest and most self-contained to highest touch, accounting for all
 
 ### Per-role porting criteria
 
-- [ ] For each role, decide what the coding agent's users need beside `sean`: tools that every user shares, in `/usr/local`, and tools each user installs for itself, such as the agents that update themselves.
-- [ ] Packages the overlay roles left to the image become package tasks again under the install rules, where Fedora packages them.
-- [ ] Each ported role's README and MONITORING describe it on standard Fedora.
+- [x] Packages the overlay roles left to the image become package tasks again under the install rules, where Fedora packages them. Checked 2026-12-29 against every script in `immutable/images/scripts`.
+- [x] Each ported role's README and MONITORING describe it on standard Fedora. Checked 2026-12-29, with most of the MONITORING checks that need no root run on x1carbon18. The coding agent's users, once a criterion here, moved to step 11.
 
 ## 5. Reinstall x1carbon18
 
@@ -271,7 +272,6 @@ Also decide or check:
 
 - [x] CI: a non-goal, decided 2026-12-11. GitHub hosted runners list nested virtualization as experimental/unsupported (and 14 GB disk / 10 GB cache would force rebuilds), self-hosted runners on public repos carry fork-PR risk, self-hosted GitLab pull mirroring is paid, and changes are already tested in VMs before commit.
 - [ ] Rehearsed updates: the VMs stage and apply each update first, from their baseline snapshots, and run the capability tests, before the hosts' schedules stage it.
-- [ ] A VM of odroidh3plus for agent tasks on the server, such as standing up GitLab from its Omnibus container image.
 
 ## 10. Screen annotation for presentations
 
@@ -281,3 +281,11 @@ The `gui` role installs Wayscriber, but it does not yet work the way presentatio
 - [ ] Try to close each gap with Wayscriber's configuration. In Plasma, F4 toggles its overlay.
 - [ ] Once it works, keep `~/.config/wayscriber/config.toml` in `dotfiles/`, which holds no copy of it today, and have the `gui` role link it. Record the shortcut too, which is set by hand in System Settings.
 - [ ] If Wayscriber cannot do it, compare other annotation tools that work in Plasma on Wayland, and replace it or remove it from the role.
+
+## 11. Coding agents
+
+Deferred to the very end, decided 2026-12-29. The spike planned a user of its own for a coding agent, but agents now run through agent-shell in Emacs, as `sean`, which makes a separate user more complicated. Nothing else in this plan depends on it.
+
+- [ ] Decide whether agents still need a user of their own, and how agent-shell would run them as that user. The spike's design, never built, is [Phase 18](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md#phase-18-coding-agent-user): no `sudo`, no access to `sean`'s home, no GitHub credentials, and checkouts shared in `/srv/s`. Its GID for the shared group, 5568, is now the `ai-health-monitor` group's on x1carbon18.
+- [ ] For each role, decide what the agents' users need beside `sean`: tools that every user shares, in `/usr/local`, and tools each user installs for itself, such as mise's.
+- [ ] A VM of odroidh3plus for agent tasks on the server, such as standing up GitLab from its Omnibus container image.

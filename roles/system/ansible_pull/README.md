@@ -16,11 +16,13 @@ While a run is in progress, the service holds a `systemd-inhibit` sleep lock in 
 
 `homelab_ansible_repo_url`: URL to remote repository.
 
-`homelab_ansible_repo_git`: SSH URL to remote repository.
+`homelab_ansible_repo_git`: The HTTPS URL that `ansible-pull` clones and pulls.
+
+`homelab_ansible_repo_git_ssh`: The SSH URL that `h commit` pushes to.
 
 `playbook_path`: Do not change this. Default is: `/opt/homelab-automation`
 
-`ansible_pip_version`: The minimum patch version of the `ansible` pip package to install (e.g. `13.3.0`). The role pins to the minor version using `~=`, so patch updates apply automatically on every run. To adopt a new minor version, bump the `X.Y` portion of this variable.
+`ansible_pip_version`: The minimum patch version of the `ansible-core` pip package to install (e.g. `2.22.1`). The role pins to the minor version using `~=`, so patch updates apply automatically on every run. To adopt a new minor version, bump the `X.Y` portion of this variable.
 
 `ansible_lint_pip_version`: Same pinning behavior as `ansible_pip_version`, but for `ansible-lint`.
 
@@ -28,9 +30,9 @@ While a run is in progress, the service holds a `systemd-inhibit` sleep lock in 
 
 ## Ansible Version Management
 
-This role manages the `ansible`, `ansible-lint`, and `editorconfig-checker` pip packages using a minor-version pin (`~=X.Y.0`). This means:
+This role manages the `ansible-core`, `ansible-lint`, and `editorconfig-checker` pip packages using a minor-version pin (`~=X.Y.0`). This means:
 
-- Patch updates (e.g. `13.3.0` → `13.3.1`) are applied automatically on every ansible-pull run.
+- Patch updates (e.g. `2.22.1` → `2.22.2`) are applied automatically on every ansible-pull run.
 - Minor and major upgrades require a deliberate change to `ansible_pip_version`, `ansible_lint_pip_version`, or `editorconfig_checker_pip_version` in `defaults/main.yml`.
 
 ## Dependencies
