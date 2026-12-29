@@ -1,0 +1,15 @@
+---
+- name: opencode is installed
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: latest_install
+  vars:
+    latest_install_tools:
+      - name: opencode
+        repo: anomalyco/opencode
+        asset: opencode-linux-x64.tar.gz
+        format: tar
+        links:
+          - {command: opencode, path: opencode}
+        completions:
+          - {command: opencode, args: --completions bash}

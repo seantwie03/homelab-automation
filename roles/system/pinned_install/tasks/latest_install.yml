@@ -1,0 +1,70 @@
+---
+# The latest_install entry point: looks up each tool's latest GitHub release,
+# and hands its version, URL, and checksum to versioned_install. Include it
+# with tasks_from: latest_install.
+- name: latest releases are registered
+  ansible.builtin.uri:
+    url: https://api.github.com/repos/{{ item.repo }}/releases/latest
+  loop: "{{ latest_install_tools }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: latest_install_releases
+  failed_when: false
+
+- name: installed tools are registered
+  ansible.builtin.stat:
+    path: /usr/local/lib/{{ item.name }}/current
+  loop: "{{ latest_install_tools }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: latest_install_current
+
+# A tool is left out when GitHub did not answer, or when its release does not
+# have the asset yet, since a release can appear before its uploads finish.
+- name: latest versions start empty
+  ansible.builtin.set_fact:
+    latest_install_found: []
+
+- name: latest versions are listed
+  ansible.builtin.set_fact:
+    latest_install_found: "{{ latest_install_found + [item.item | combine(release)] }}"
+  loop: "{{ latest_install_releases.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: assets | length > 0
+  vars:
+    assets: >-
+      {{ item.json.assets | default([]) | selectattr('name', 'equalto', item.item.asset)
+        | selectattr('digest', 'string') | list }}
+    release:
+      # Tags put words before the version, such as v1.2.3 or rust-v1.2.3.
+      version: "{{ item.json.tag_name | regex_replace('^[^0-9]*', '') }}"
+      url: "{{ assets[0].browser_download_url }}"
+      checksum: "{{ assets[0].digest }}"
+
+- name: tools without a usable latest release are already installed
+  ansible.builtin.assert:
+    that: item.stat.exists or item.item.name in latest_install_found | map(attribute='name')
+    quiet: true
+    fail_msg: >-
+      pinned_install: {{ item.item.name }} is not installed, and GitHub returned
+      no latest release of {{ item.item.repo }} with {{ item.item.asset }}
+  loop: "{{ latest_install_current.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+
+- name: latest versions are installed
+  when: latest_install_found | length > 0
+  block:
+    - name: latest versions are installed by versioned_install
+      ansible.builtin.include_tasks: versioned_install.yml
+      vars:
+        versioned_install_tools: "{{ latest_install_found }}"
+  rescue:
+    - name: a failed update leaves the installed versions in use
+      ansible.builtin.assert:
+        that: latest_install_current.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: "{{ failure }}"
+        success_msg: "The installed versions stay in use. {{ failure }}"
+      vars:
+        failure: "{{ ansible_failed_result.msg | default('pinned_install: see the failed task above') }}"

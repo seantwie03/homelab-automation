@@ -1,0 +1,17 @@
+---
+# The install entry point: installs Codex for every user, without the
+# configuration for user that main.yml adds.
+- name: codex is installed
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: latest_install
+  vars:
+    latest_install_tools:
+      - name: codex
+        repo: openai/codex
+        asset: codex-package-x86_64-unknown-linux-musl.tar.gz
+        format: tar
+        links:
+          - {command: codex, path: bin/codex}
+        completions:
+          - {command: codex, args: completion bash}

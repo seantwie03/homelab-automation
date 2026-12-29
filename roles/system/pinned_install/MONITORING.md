@@ -6,7 +6,7 @@
 ls -l /usr/local/lib/*/current
 ```
 
-Expected: each tool's `current` points to the version its calling role pins, such as `grub_btrfs_pinned_tools` in the `btrfs` role's `vars/main.yml`.
+Expected: each tool's `current` points to the version its calling role pins, such as `grub_btrfs_pinned_tools` in the `btrfs` role's `vars/main.yml`. For a tool installed with `latest_install`, it points to the latest release as of the last `ansible-pull` run. If it stays behind, look for `The installed versions stay in use` in the run's log.
 
 ## Old Versions
 

@@ -16,7 +16,8 @@
     - role: rpm_fusion
     - role: wifi
     - role: cli
-    - role: ai
+    - role: claude_code
+    - role: antigravity
     - role: ai_health_monitor
     - role: fonts
     - role: onepassword
@@ -30,3 +31,25 @@
     - role: gui
     - role: gaming
 
+  # Removes the coding agents that the ai role installed with npm and in the
+  # user's home, which the claude_code, antigravity, and codex roles replace.
+  # Delete this section once this host has run it.
+  tasks:
+    - name: coding agents from npm are absent
+      community.general.npm:
+        name: "{{ item }}"
+        global: true
+        state: absent
+      loop:
+        - "@openai/codex"
+        - opencode-ai
+        - "@agentclientprotocol/claude-agent-acp"
+
+    - name: coding agents in /home/{{ user }} are absent
+      ansible.builtin.file:
+        path: /home/{{ user }}/{{ item }}
+        state: absent
+      loop:
+        - .local/bin/agy
+        - .local/bin/claude
+        - .local/share/claude/versions

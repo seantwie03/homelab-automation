@@ -1,14 +1,38 @@
 # Pinned Install
 
-Installs pinned release builds into `/usr/local` for every user. It downloads each tool's release, verifies its checksum, unpacks it into a directory of its own per version, and links its commands and bash completions into place. Other roles include it at the point they need their tools, each with its own list:
+Installs release builds into `/usr/local` for every user, with one of two entry points: `versioned_install` installs the versions its caller names, and `latest_install` the latest GitHub releases. It downloads each tool's release, verifies its checksum, unpacks it into a directory of its own per version, and links its commands and bash completions into place. Other roles include it at the point they need their tools, each with its own list:
 
 ```yaml
 - name: grub-btrfs release is unpacked into /usr/local/lib
   ansible.builtin.include_role:
     name: pinned_install
+    tasks_from: versioned_install
   vars:
-    pinned_install_tools: "{{ grub_btrfs_pinned_tools }}"
+    versioned_install_tools: "{{ grub_btrfs_pinned_tools }}"
 ```
+
+## Installing the latest release
+
+For a tool that releases too often to update by hand, such as a coding agent, `latest_install` takes the repository and the asset's name instead of a version, URL, and checksum:
+
+```yaml
+- name: opencode is installed
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: latest_install
+  vars:
+    latest_install_tools:
+      - name: opencode
+        repo: anomalyco/opencode
+        asset: opencode-linux-x64.tar.gz
+        format: tar
+        links:
+          - {command: opencode, path: opencode}
+```
+
+On every run it looks up each tool's latest release and hands it to `versioned_install`, so everything below applies to both. The version is the release's tag without the text before its first digit, and the checksum is the digest GitHub publishes for the asset. That digest shows the download is the file on GitHub, but nobody has reviewed the release, as someone does when changing a pinned version.
+
+If GitHub does not answer, the release lacks the asset, or the install fails, the installed version stays in use and the run continues, with one rescued task in the recap if the install failed. The run fails only when a tool in the list is not installed yet.
 
 Steps specific to one tool stay in the calling role, after the include, such as the `btrfs` role's `make install` of grub-btrfs from its unpacked release.
 
@@ -28,7 +52,7 @@ Every command, completion, and integration link goes through `current`, so switc
 
 ## Tool fields
 
-`meta/argument_specs.yml` is the contract for each entry in `pinned_install_tools`: every field, its type and allowed values, and its rules. Read it with:
+`meta/argument_specs.yml` is the contract for each entry in `versioned_install_tools`: every field, its type and allowed values, and its rules. Read it with:
 
 ```sh
 ansible-doc -t role -r roles/system pinned_install
@@ -171,9 +195,14 @@ Without the touch, installing E removes B, the version rolled back to, and keeps
 
 ## Role Variables
 
-For the `main` entry point, which installs:
+For the `versioned_install` entry point:
 
-- `pinned_install_tools`: the tools to install. Required.
+- `versioned_install_tools`: the tools to install. Required.
+- `pinned_install_keep_old`: how many versions besides the current one stay installed. Default `2`.
+
+For the `latest_install` entry point:
+
+- `latest_install_tools`: the tools to install. Required.
 - `pinned_install_keep_old`: how many versions besides the current one stay installed. Default `2`.
 
 For the `remove` entry point:
@@ -182,9 +211,9 @@ For the `remove` entry point:
 
 ## Results
 
-The `main` entry point sets one fact for its caller:
+`versioned_install`, also when `latest_install` calls it, sets one fact for its caller:
 
-- `pinned_install_changed_tools`: the names of the tools in `pinned_install_tools` whose `current` link moved during this include, in the list's order. That is a tool's first install, a new version, or a switch back to a version already installed. A run that changes no tool's `current` leaves it empty.
+- `pinned_install_changed_tools`: the names of the tools in `versioned_install_tools` whose `current` link moved during this include, in the list's order. That is a tool's first install, a new version, or a switch back to a version already installed. A run that changes no tool's `current` leaves it empty.
 
 `register` on an `include_role` task records the include, not the tasks inside it, so it reports no change even when the role installed a version. A caller with steps of its own that must run only when a tool's version changes, such as building it, reads this fact right after the include instead:
 

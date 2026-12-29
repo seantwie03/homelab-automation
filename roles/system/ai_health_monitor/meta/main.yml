@@ -5,5 +5,4 @@ dependencies:
   - role: btrfs
   - role: cli
   - role: nextdns
-  - role: ai
 

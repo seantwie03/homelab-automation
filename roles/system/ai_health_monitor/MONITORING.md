@@ -28,6 +28,7 @@ should contain one of:
 
 ```text
 VERDICT: Healthy
+VERDICT: Follow-up
 VERDICT: Attention Required
 ```
 
@@ -43,10 +44,7 @@ Expected report structure:
 - Healthy areas
 - Checks skipped or blocked
 
-`VERDICT: Attention Required` should appear only when the report contains at
-least one action required finding or unresolved ongoing follow-up item. Healthy
-systems with only informational observations or non-critical skipped checks
-should use `VERDICT: Healthy`.
+`VERDICT: Attention Required` should appear only when backups are non-functional, or the host will not boot or will break within 3 days. Any other problem with a next step is ongoing follow-up, with `VERDICT: Follow-up`. If a report uses the first for anything less, tighten `health_monitor_prompt` in `defaults/main.yml`.
 
 ## Credentials And Hardening
 

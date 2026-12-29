@@ -12,7 +12,7 @@
     state: directory
     owner: "{{ user }}"
     group: "{{ user }}"
-    mode: 0755
+    mode: 0700
 
 - name: emacs config directory exists
   ansible.builtin.file:
@@ -20,7 +20,7 @@
     state: directory
     owner: "{{ user }}"
     group: "{{ user }}"
-    mode: 0755
+    mode: 0700
 
 - name: emacs config files and test support are symlinked
   ansible.builtin.file:
@@ -36,6 +36,22 @@
     - scripts
     - tests
 
+- name: /home/{{ user }}/bin directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/bin
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: align-tables is installed
+  ansible.builtin.copy:
+    src: align-tables.el
+    dest: /home/{{ user }}/bin/align-tables
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0550
+
 - name: emacs desktop entry opens frames on the emacs server
   when: is_graphical_system
   block:
@@ -45,7 +61,7 @@
         state: directory
         owner: "{{ user }}"
         group: "{{ user }}"
-        mode: 0755
+        mode: 0700
       loop:
         - .local
         - .local/share

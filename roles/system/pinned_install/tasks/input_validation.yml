@@ -25,22 +25,22 @@
       - duplicate_urls | length == 0
     quiet: true
     fail_msg: >-
-      pinned_install: each must appear once in pinned_install_tools. Repeated
+      pinned_install: each must appear once in versioned_install_tools. Repeated
       tool names: {{ duplicate_names }}; commands: {{ duplicate_commands }};
       completions: {{ duplicate_completions }}; integration link destinations:
       {{ duplicate_integration_links }}; URLs: {{ duplicate_urls }}.
   vars:
-    duplicate_names: "{{ pinned_install_tools | groupby('name') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}"
+    duplicate_names: "{{ versioned_install_tools | groupby('name') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}"
     duplicate_commands: >-
-      {{ pinned_install_tools | map(attribute='links', default=[]) | flatten
+      {{ versioned_install_tools | map(attribute='links', default=[]) | flatten
         | groupby('command') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}
     duplicate_completions: >-
-      {{ pinned_install_tools | map(attribute='completions', default=[]) | flatten
+      {{ versioned_install_tools | map(attribute='completions', default=[]) | flatten
         | groupby('command') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}
     duplicate_integration_links: >-
-      {{ pinned_install_tools | map(attribute='integration_links', default=[]) | flatten
+      {{ versioned_install_tools | map(attribute='integration_links', default=[]) | flatten
         | rejectattr('src', 'search', '[*?]') | groupby('dest') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}
-    duplicate_urls: "{{ pinned_install_tools | groupby('url') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}"
+    duplicate_urls: "{{ versioned_install_tools | groupby('url') | selectattr('list.1', 'defined') | map(attribute='grouper') | list }}"
 
 # Pruning removes directories beside a tool's version, so its name and
 # version must be plain directory names, and no path may leave its version
@@ -90,7 +90,7 @@
     integration_srcs: "{{ integration | map(attribute='src') | list }}"
     integration_dests: "{{ integration | map(attribute='dest') | list }}"
     generated: "{{ completions | selectattr('args', 'defined') | map(attribute='command') | list }}"
-  loop: "{{ pinned_install_tools }}"
+  loop: "{{ versioned_install_tools }}"
   loop_control:
     loop_var: tool
     label: "{{ tool.name }} {{ tool.version }}"

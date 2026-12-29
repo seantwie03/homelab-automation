@@ -266,7 +266,7 @@
   when: pinned_install_tool_links | length > 0
 
 # A link that already points where it should is left alone. The destinations
-# also go to pruning, in main.yml. stdout is split only at line breaks, unlike
+# also go to pruning, in versioned_install.yml. stdout is split only at line breaks, unlike
 # stdout_lines, which also splits at characters a name may hold.
 - name: "{{ tool.name }}'s missing integration links are listed"
   ansible.builtin.set_fact:

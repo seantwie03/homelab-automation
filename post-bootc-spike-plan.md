@@ -16,7 +16,7 @@ The spike's final state, with imgman, the images, the kickstarts, the overlay ro
 
 ## Order
 
-The VM test loop and the rest of the workflow work, steps 8 and 9, come last, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and reaches the real NFS shares and tailnet, cost more for now than the VMs save. Until then, changes are tested on the hosts themselves, x1carbon18 first. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
+The VM test loop and the rest of the workflow work, steps 8 and 9, come last, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and reaches the real NFS shares and tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
 
 ## 1. Document the spike
 
@@ -71,7 +71,7 @@ odroidh3plus keeps weekly updates from `dnf5-automatic`, applied live, with auto
 
 ## 4. Port the role improvements
 
-One role at a time, on the hosts themselves until the VM test loop exists (step 8), x1carbon18 first where the role applies to it: port the role, run the host's playbook twice with `h test`, expecting no changes on the second run, and inspect the host over a shell. Then the role reaches `main`.
+One role at a time, first in the VM of a host that uses the role, then on x1carbon18 where the role applies to it: port the role, run the host's playbook twice, with `vms/vm-test.py apply --check-idempotence` in the VM and `h test` on the host, expecting no changes on the second run, and inspect the host over a shell. Then the role reaches `main`.
 
 ### Role checklist
 
@@ -95,8 +95,14 @@ Ordered from safest and most self-contained to highest touch, accounting for all
 
 #### Tier 2: moderate risk (mise migrations and self-contained rewrites)
 
-- [ ] `apps/ai`: replace global `npm` installs (`@openai/codex`, `opencode-ai`) with the self-updating vendor installer loop (`ai_installers` for Claude Code, Codex, OpenCode 2, and Antigravity CLI, running with `HOME` and `~/.local/bin` on `PATH` so dotfiles stay untouched, plus `~/.local/bin/opencode` symlink), set home directories to `0700`, add `MONITORING.md`, and drop `meta/main.yml`'s `nodejs` dependency and the old `gemini-cli` removal task. Keep root's newer `make-backup-files nil` fix in `roles/apps/ai/files/align-tables.el`. **Port before `runtimes/nodejs`** so nothing depends on global `npm`.
-- [ ] `apps/cli` (safe partial, before `runtimes/rust`): move `pyroclear` (from `seantwie03/pyroclear` fork, dropping the `rust` dependency), `agg`, and `yazi` (replacing COPR) to `pinned_install`; tighten `~/.config` and `~/bin` to `0700`; add `~/.config/environment.d/50-local-bin.conf`; clean up `updatedb.j2`; add `force: true` to bash dotfiles links and `HOME` to `bat cache --build`. Keep root's newer `url.git@github.com:.pushInsteadOf` git config task.
+- [ ] `apps/ai` (written 2026-12-28; still to run on the hosts): replaced by a role for each agent, instead of porting the spike's role. Its loop of vendor installers was too complicated, and piping scripts into a shell is not wanted.
+  - `claude_code` (with the ACP adapter), `antigravity`, `codex`, and `opencode` each install their latest GitHub release for every user through `pinned_install`'s new `latest_install` entry point, so `ansible-pull` updates them. The old entry point is now `versioned_install`.
+  - The playbooks list only `claude_code` and `antigravity`. `ai_health_monitor` includes `codex`'s `install` entry point. No host uses `opencode`.
+  - `align-tables` moved to `emacs`.
+  - Each playbook's `tasks:` section removes the old npm packages and the copies in the home directory. Once each host has run it, delete that section, before `runtimes/nodejs` moves to mise, since it needs global `npm`.
+  - x1carbon18 gains `ai_health_monitor`. Its steering reserves Attention Required for non-functional backups, or a host that will not boot or will break within 3 days; other problems get a new Follow-up verdict.
+  - `apps/cli` and `apps/emacs` set `~/.config`, `~/bin`, `~/.config/emacs`, and `~/.local/share/applications` to `0700`, so the roles do not undo each other's modes. That finishes `apps/emacs`'s item below.
+- [ ] `apps/cli` (safe partial, before `runtimes/rust`): move `pyroclear` (from `seantwie03/pyroclear` fork, dropping the `rust` dependency), `agg`, and `yazi` (replacing COPR) to `pinned_install`; add `~/.config/environment.d/50-local-bin.conf`; clean up `updatedb.j2`; add `force: true` to bash dotfiles links and `HOME` to `bat cache --build`. Keep root's newer `url.git@github.com:.pushInsteadOf` git config task.
 - [ ] `runtimes/dotnet`: move from Fedora's `dotnet-sdk-10.0` RPM to mise (`/etc/mise/conf.d/dotnet.toml`, `DOTNET_ROOT` in `/etc/profile.d/dotnet.sh` and `/usr/local/lib/environment.d/60-dotnet.conf`, dynamic bash completion loader, `mise` `tasks_from: install`), and remove `dotnet-sdk-10.0`.
 - [ ] `runtimes/rust`: move from Fedora's `cargo`, `clippy`, and `rust-src` RPMs to mise (`/etc/mise/conf.d/rust.toml` with `minimal` profile, `clippy`, and `rust-src`, dynamic `rustup`/`cargo` completion loaders, `mise` `tasks_from: install`), and remove the old RPMs. **Port after `apps/cli` moves `pyroclear` off `community.general.cargo`.**
 - [ ] `runtimes/nodejs`: move from NodeSource RPM and global `npm` (`pnpm`, `bun`) to mise using root `mise`'s `mise_conf_name`/`mise_tools` interface, and remove the NodeSource repo, signing key, RPM, and old global installs. **Port after `apps/ai`.**
@@ -112,7 +118,7 @@ Ordered from safest and most self-contained to highest touch, accounting for all
 
 - [ ] `system/ansible_pull` (hygiene only): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
 - [ ] `apps/devops` (optional): decide whether to drop the role in favor of per-project `mise.toml` for Terraform, AWS CLI, and ShellCheck.
-- [ ] `apps/emacs` (optional, if kept separate from `apps/cli`): tighten `~/.config`, `~/.config/emacs`, and `~/.local/share/applications` modes from `0755` to `0700`.
+- [x] `apps/emacs` (2026-12-28, with the agent roles): tighten `~/.config`, `~/.config/emacs`, and `~/.local/share/applications` modes from `0755` to `0700`.
 
 ### Per-role porting criteria
 

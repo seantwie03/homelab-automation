@@ -2,8 +2,9 @@
 - name: mise is installed into /usr/local
   ansible.builtin.include_role:
     name: pinned_install
+    tasks_from: versioned_install
   vars:
-    pinned_install_tools:
+    versioned_install_tools:
       - "{{ mise_pinned_release }}"
 
 - name: mise's system configuration directories exist

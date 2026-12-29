@@ -4,8 +4,7 @@ Runs a weekly Codex-based host health audit as the dedicated
 `ai-health-monitor` user. The role deploys a systemd timer, a restricted
 sudoers allowlist, report log rotation, and a notification helper.
 
-The role depends on the existing `ai` role for globally installed AI tooling and
-does not install Codex or Node.js itself.
+The role includes the `codex` role's `install` entry point, which installs Codex for every user in `/usr/local`, and `ansible-pull` updates it.
 
 ## Manual Setup
 
@@ -35,5 +34,11 @@ timers do not all run at once after a workstation wakes.
 Reports are written to `/var/log/ai-health-monitor/` and rotated by logrotate.
 Reports separate findings into action required, ongoing follow-up,
 informational observations, healthy areas, and skipped or blocked checks.
-Only action required findings and unresolved ongoing follow-up items should
-produce an attention-required notification.
+
+The verdict on the report's last line sets the notification:
+
+- `Attention Required`, a critical notification: only when backups are non-functional, or the host will not boot or will break within 3 days unless you act.
+- `Follow-up`, a normal notification: any other problem with a next step.
+- `Healthy`, a normal notification: everything else.
+
+A run that fails or writes no verdict sends a critical notification of its own. `health_monitor_prompt` in `defaults/main.yml` holds these rules.

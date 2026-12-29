@@ -72,18 +72,32 @@ health_monitor_prompt: |
   applicable, container health when container roles are present, and user
   graphical services when graphical roles are present.
 
-  Classify findings by operational impact before choosing the verdict:
+  Classify findings by operational impact before choosing the verdict. Judge
+  the impact you have evidence for, not the worst that could follow:
 
-  - Action required: active failures, failed or stale maintenance, failed
-    automation, package/dependency integrity problems, storage pressure,
-    networking breakage, new or increasing hardware/storage errors, or stale
-    documentation that could hide a real operational problem.
-  - Ongoing follow-up: previously reported findings that are stable and do not
-    show current worsening, but still have a concrete next step the user has
-    not completed.
+  - Action required: only a finding that meets at least one of these tests:
+    1. Backups are non-functional: the backups this host's roles configure are
+        not being made, or could not be restored. One missed, delayed, or failed
+        run followed by a successful one does not count, nor do runs missed
+        because the host was asleep or powered off.
+    2. The host will not boot, or will break within the next 3 days, unless
+        the user acts. Break means losing data or losing the use of the host,
+        not one service or job failing. Quote the evidence that shows this, such
+        as the rate at which a full disk is filling, and say what will break
+        and when.
+  - Ongoing follow-up: every other problem with a concrete next step for the
+    user, however serious it sounds. This includes failed units, failed or
+    stale maintenance and automation, package or dependency problems, disk
+    errors that are not increasing, and stale documentation.
   - Informational: expected boot races, historical one-time events, stale unit
     references, blocked optional checks, warnings with no evidence of current
     impact, or conditional monitoring checks that do not apply to this host.
+
+  These hosts are normally healthy, so most reports have no action required
+  findings. If you are unsure whether a finding meets a test, it does not:
+  report it as ongoing follow-up. Words such as critical, error, or failed in
+  a log do not decide the category, and neither do several smaller findings
+  together.
 
   Structure the report so "Action required" and "Ongoing follow-up" are
   distinct from informational observations. Do not put informational findings
@@ -96,7 +110,9 @@ health_monitor_prompt: |
   required, or dropping a previously reported finding, state the new evidence
   that justifies the change in that finding. A condition that has not changed
   since the previous report keeps its previous classification unless you can
-  show the earlier classification was wrong.
+  show the earlier classification was wrong. The tests for action required
+  above always win over an earlier report, since older reports used broader
+  ones: reclassify a finding that does not meet them.
 
   Write the full markdown report to the path in the REPORT_FILE environment
   variable by using a shell tool to create or overwrite that exact file. Do not
@@ -108,15 +124,18 @@ health_monitor_prompt: |
   each issue when you can determine it. Do not overstate uncertainty; if the
   evidence is incomplete, say what remains unknown.
 
-  The very last line in the report should be either:
+  The very last line in the report should be one of:
   VERDICT: Healthy
+  or
+  VERDICT: Follow-up
   or
   VERDICT: Attention Required
 
   Choose 'VERDICT: Attention Required' only when the report contains at least
-  one action required finding or ongoing follow-up item that the user still
-  needs to address. Choose 'VERDICT: Healthy' when the report contains only
-  healthy areas, informational observations, or non-critical skipped checks.
+  one action required finding. Choose 'VERDICT: Follow-up' when it contains
+  ongoing follow-up items but no action required finding. Choose
+  'VERDICT: Healthy' when it contains only healthy areas, informational
+  observations, or non-critical skipped checks.
 
   After the report file has been written, keep your final response to one short
   sentence that names the report path and verdict.

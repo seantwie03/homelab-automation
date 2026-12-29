@@ -21,6 +21,11 @@ case "$mode" in
         title="Host Health: Requires Your Attention"
         body="Review the report at $report_file"
         ;;
+    follow-up)
+        urgency=normal
+        title="Host Health: Follow-Up Items"
+        body="Nothing urgent. Full report at $report_file"
+        ;;
     all-good)
         urgency=normal
         title="Host Health: All Good"
@@ -32,7 +37,7 @@ case "$mode" in
         body="The health check script failed or returned an unknown verdict. Check systemd logs."
         ;;
     *)
-        echo "usage: ai-health-monitor-notify {requires-attention|all-good|monitor-failed} [report-file]" >&2
+        echo "usage: ai-health-monitor-notify {requires-attention|follow-up|all-good|monitor-failed} [report-file]" >&2
         exit 2
         ;;
 esac

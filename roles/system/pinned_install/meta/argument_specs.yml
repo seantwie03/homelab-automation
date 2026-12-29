@@ -7,9 +7,10 @@
 # any. Read the whole contract with:
 #   ansible-doc -t role -r roles/system pinned_install
 argument_specs:
-  main:
-    short_description: Installs pinned release builds into /usr/local.
+  versioned_install:
+    short_description: Installs the given versions of release builds into /usr/local.
     description:
+      - Include with tasks_from versioned_install.
       - >-
         Downloads each tool's pinned release, verifies its checksum, unpacks
         it into /usr/local/lib/<name>/<version>, points
@@ -29,7 +30,7 @@ argument_specs:
         reads it right after the include, for steps of its own that must run
         only then. The README's "Results" describes it.
     options:
-      pinned_install_tools:
+      versioned_install_tools:
         description:
           - The tools to install, one entry per tool.
           - >-
@@ -43,7 +44,7 @@ argument_specs:
         elements: dict
         required: true
         options:
-          name:
+          name: &name
             description:
               - The tool's directory under /usr/local/lib.
               - >-
@@ -70,14 +71,14 @@ argument_specs:
             description: The asset's checksum, in get_url's form, such as sha256:<hex>.
             type: str
             required: true
-          format:
+          format: &format
             description: >-
               tar for a tar archive, compressed or not, zip, or binary for a
               single executable.
             type: str
             required: true
             choices: [tar, zip, binary]
-          strip:
+          strip: &strip
             description:
               - Leading directories to remove when unpacking a tar.
               - >-
@@ -85,7 +86,7 @@ argument_specs:
                 other formats, leave it unset or 0.
             type: int
             default: 0
-          links:
+          links: &links
             description:
               - >-
                 Commands to link into /usr/local/bin. For a binary, the path
@@ -118,7 +119,7 @@ argument_specs:
                     segment, so it stays inside the version directory.
                 type: str
                 required: true
-          completions:
+          completions: &completions
             description:
               - >-
                 The tool's bash completions, one per command, which
@@ -158,7 +159,7 @@ argument_specs:
               - [path, args]
             required_one_of:
               - [path, args]
-          integration_links:
+          integration_links: &integration_links
             description:
               - >-
                 Files that integrate the tool with the system, such as desktop
@@ -200,12 +201,48 @@ argument_specs:
                     in / exactly when src is a glob.
                 type: str
                 required: true
-      pinned_install_keep_old:
+      pinned_install_keep_old: &keep_old
         description:
           - How many versions besides the current one stay installed.
           - "Checked by the role: 0 or more. 0 keeps only the current version."
         type: int
         default: 2
+  latest_install:
+    short_description: Installs the latest GitHub release of tools into /usr/local.
+    description:
+      - Include with tasks_from latest_install.
+      - >-
+        Looks up each tool's latest release on GitHub, takes its version, and
+        installs it as versioned_install does, checked against the digest
+        GitHub publishes for the asset.
+      - >-
+        If the lookup, the download, or the install fails, the installed
+        version stays in use and the run continues. The run fails only if a
+        tool in the list is not installed yet.
+    options:
+      latest_install_tools:
+        description:
+          - The tools to install, one entry per tool.
+          - The fields it shares with versioned_install_tools follow the same rules.
+        type: list
+        elements: dict
+        required: true
+        options:
+          name: *name
+          repo:
+            description: The GitHub repository, as owner/name.
+            type: str
+            required: true
+          asset:
+            description: The release asset to download, a file name that is the same in every release.
+            type: str
+            required: true
+          format: *format
+          strip: *strip
+          links: *links
+          completions: *completions
+          integration_links: *integration_links
+      pinned_install_keep_old: *keep_old
   remove:
     short_description: Removes tools pinned_install installed, with their links.
     description:
@@ -223,7 +260,7 @@ argument_specs:
           - The tools to remove, by name.
           - >-
             Checked by the role: each is a plain directory name, as name is
-            for pinned_install_tools, so /usr/local/lib/<name> cannot point
+            for versioned_install_tools, so /usr/local/lib/<name> cannot point
             outside /usr/local/lib.
         type: list
         elements: str

@@ -23,7 +23,8 @@
     - role: python
     - role: rust
     - role: cli
-    - role: ai
+    - role: claude_code
+    - role: antigravity
+    - role: ai_health_monitor
     - role: devops
     - role: gui
-

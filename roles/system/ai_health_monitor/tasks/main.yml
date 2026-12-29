@@ -1,4 +1,9 @@
 ---
+- name: codex is installed
+  ansible.builtin.include_role:
+    name: codex
+    tasks_from: install
+
 - name: ai-health-monitor group exists
   ansible.builtin.group:
     name: "{{ health_monitor_group }}"

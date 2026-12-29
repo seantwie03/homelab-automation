@@ -12,8 +12,9 @@
 - name: grub-btrfs release is unpacked into /usr/local/lib
   ansible.builtin.include_role:
     name: pinned_install
+    tasks_from: versioned_install
   vars:
-    pinned_install_tools: "{{ grub_btrfs_pinned_tools }}"
+    versioned_install_tools: "{{ grub_btrfs_pinned_tools }}"
 
 # make install runs when pinned_install moved grub-btrfs's current link, or
 # when grub-btrfsd is missing, as after a first install whose make install

@@ -26,6 +26,8 @@ else
     LAST_LINE=$(awk 'NF { line = $0 } END { print line }' "$REPORT_FILE")
     if printf '%s\n' "$LAST_LINE" | grep -Eiq 'VERDICT:[[:space:]]*Attention Required'; then
         VERDICT="attention required"
+    elif printf '%s\n' "$LAST_LINE" | grep -Eiq 'VERDICT:[[:space:]]*Follow-up'; then
+        VERDICT=follow-up
     elif printf '%s\n' "$LAST_LINE" | grep -Eiq 'VERDICT:[[:space:]]*Healthy'; then
         VERDICT=healthy
     else
@@ -35,6 +37,8 @@ fi
 
 if [ "$VERDICT" = "attention required" ]; then
     sudo /usr/local/bin/ai-health-monitor-notify requires-attention "$REPORT_FILE"
+elif [ "$VERDICT" = "follow-up" ]; then
+    sudo /usr/local/bin/ai-health-monitor-notify follow-up "$REPORT_FILE"
 elif [ "$VERDICT" = "healthy" ]; then
     sudo /usr/local/bin/ai-health-monitor-notify all-good "$REPORT_FILE"
 else

@@ -1,0 +1,61 @@
+---
+- name: codex is installed for every user
+  ansible.builtin.import_tasks: install.yml
+
+- name: /home/{{ user }}/.codex directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.codex
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: shared agent instructions are linked for codex
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/agents/AGENTS.md"
+    dest: /home/{{ user }}/.codex/AGENTS.md
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: codex openrouter profile is linked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/codex/openrouter.config.toml"
+    dest: /home/{{ user }}/.codex/openrouter.config.toml
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
+- name: /home/{{ user }}/.config directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: /home/{{ user }}/.config/openrouter directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config/openrouter
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: /home/{{ user }}/bin directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/bin
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: codex-openrouter wrapper is installed
+  ansible.builtin.copy:
+    src: codex-openrouter.sh
+    dest: /home/{{ user }}/bin/codex-openrouter
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0550

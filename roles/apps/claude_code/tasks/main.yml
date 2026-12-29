@@ -1,0 +1,54 @@
+---
+- name: claude code and its acp adapter are installed
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: latest_install
+  vars:
+    latest_install_tools:
+      - name: claude-code
+        repo: anthropics/claude-code
+        asset: claude-linux-x64.tar.gz
+        format: tar
+        links:
+          - {command: claude, path: claude}
+      - name: claude-agent-acp
+        repo: agentclientprotocol/claude-agent-acp
+        asset: claude-agent-acp-linux-x64.tar.gz
+        format: tar
+        links:
+          - {command: claude-agent-acp, path: claude-agent-acp}
+
+- name: claude code system settings directory exists
+  ansible.builtin.file:
+    path: /etc/claude-code
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+# Otherwise Claude Code installs its updates as a second copy in ~/.local/bin,
+# which comes before /usr/local/bin on PATH.
+- name: claude code does not update itself
+  ansible.builtin.copy:
+    src: managed-settings.json
+    dest: /etc/claude-code/managed-settings.json
+    owner: root
+    group: root
+    mode: 0644
+
+- name: /home/{{ user }}/.claude directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.claude
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+
+- name: shared agent instructions are linked for claude code
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/agents/AGENTS.md"
+    dest: /home/{{ user }}/.claude/CLAUDE.md
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
