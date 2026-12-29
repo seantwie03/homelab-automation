@@ -1,3 +1,7 @@
 ---
 user: sean
 
+# Whether this host runs Windows virtual machines. When true, the role adds
+# the virtio-win repository and installs its drivers; when false, it removes
+# both. The repository's packages are unsigned.
+libvirt_windows_guests: false

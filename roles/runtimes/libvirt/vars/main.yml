@@ -1,0 +1,7 @@
+---
+# Storage pools of the system instance, qemu:///system.
+libvirt_pools:
+  - name: default
+    path: /var/lib/libvirt/images
+  - name: isos
+    path: /var/lib/libvirt/images/isos

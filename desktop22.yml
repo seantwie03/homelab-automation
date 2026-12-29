@@ -34,7 +34,8 @@
 
   # Removes the .NET SDK that the dotnet role installed and the Roslyn language
   # server that Mason installed, which the repository no longer uses, the
-  # fonts that the fonts role no longer installs, and Node.js from NodeSource.
+  # fonts that the fonts role no longer installs, Node.js from NodeSource, and
+  # what the libvirt role used to set up.
   # Delete this section once this host has run it.
   tasks:
     # Every package is listed because the module keeps unused dependencies.
@@ -136,3 +137,27 @@
         removes: /usr/lib/node_modules
       register: empty_npm_directories
       changed_when: empty_npm_directories.stdout_lines | select('match', '/') | length > 0
+
+    # The libvirt role now uses the modular daemons. Disabling libvirtd also
+    # disables the two sockets that they share with it.
+    - name: libvirtd is stopped and disabled
+      ansible.builtin.service:
+        name: libvirtd.service
+        state: stopped
+        enabled: false
+
+    - name: sockets shared with libvirtd are enabled and started
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - virtlockd.socket
+        - virtlogd.socket
+
+    # The libvirt role now names the repository virtio-win-stable, and adds it
+    # only for Windows virtual machines.
+    - name: virtio-win-latest repository is absent
+      ansible.builtin.yum_repository:
+        name: virtio-win-latest
+        state: absent

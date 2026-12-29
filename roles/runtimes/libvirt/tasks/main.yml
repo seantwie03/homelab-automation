@@ -26,30 +26,80 @@
     group: wheel
     mode: 0775
 
-- name: enable libvirtd
+# Fedora enables these when it installs the packages, but does not start them
+# until the next boot. Starting them stops the older monolithic libvirtd, which
+# they conflict with.
+- name: sockets of libvirt's modular daemons are enabled and started
   ansible.builtin.service:
-    name: libvirtd
+    name: "{{ item }}"
     enabled: true
+    state: started
+  loop:
+    - virtinterfaced.socket
+    - virtnetworkd.socket
+    - virtnodedevd.socket
+    - virtnwfilterd.socket
+    - virtproxyd.socket
+    - virtqemud.socket
+    - virtsecretd.socket
+    - virtstoraged.socket
 
-- name: virtio-win repository is enabled
+- name: libvirt storage pools are listed
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-list, --all, --name]
+  register: libvirt_pool_list
+  changed_when: false
+
+- name: libvirt storage pools are defined
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-define-as, --name, "{{ item.name }}", --type, dir, --target, "{{ item.path }}"]
+  loop: "{{ libvirt_pools | rejectattr('name', 'in', libvirt_pool_list.stdout_lines | map('trim') | list) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+
+- name: libvirt storage pools' states are read
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-info, --pool, "{{ item.name }}"]
+  loop: "{{ libvirt_pools }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: libvirt_pool_info
+  changed_when: false
+
+- name: libvirt storage pools start at boot
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-autostart, --pool, "{{ item.item.name }}"]
+  loop: "{{ libvirt_pool_info.results | rejectattr('stdout', 'search', 'Autostart:\\s+yes') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  changed_when: true
+
+- name: libvirt storage pools are running
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, pool-start, --pool, "{{ item.item.name }}"]
+  loop: "{{ libvirt_pool_info.results | rejectattr('stdout', 'search', 'State:\\s+running') | list }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  changed_when: true
+
+# Upstream does not sign these packages, and its own repository file turns
+# signature checks off too.
+- name: virtio-win repository is {{ libvirt_windows_guests | ternary('enabled', 'absent') }}
   ansible.builtin.yum_repository:
-    name: virtio-win-latest
+    name: virtio-win-stable
     description: VirtIO Drivers for Windows
-    baseurl: https://fedorapeople.org/groups/virt/virtio-win/repo/latest
+    baseurl: https://fedorapeople.org/groups/virt/virtio-win/repo/stable
     enabled: true
     gpgcheck: false
     repo_gpgcheck: false
     skip_if_unavailable: true
+    state: "{{ libvirt_windows_guests | ternary('present', 'absent') }}"
 
-- name: install virtio-win (will be saved to /usr/share/virtio-win/)
+- name: virtio-win drivers are {{ libvirt_windows_guests | ternary('installed', 'absent') }}
   ansible.builtin.package:
     name: virtio-win
-    state: present
-
-- name: python3-libvirt is installed for start-latest-snapshot
-  ansible.builtin.package:
-    name: python3-libvirt
-    state: present
+    state: "{{ libvirt_windows_guests | ternary('present', 'absent') }}"
 
 - name: start-latest-snapshot script is deployed
   ansible.builtin.copy:
@@ -58,4 +108,3 @@
     mode: 0755
     owner: root
     group: root
-
