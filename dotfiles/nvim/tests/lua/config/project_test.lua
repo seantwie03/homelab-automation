@@ -54,16 +54,19 @@ end
 T['current_root()'] = new_set()
 
 T['current_root()']['finds the project associated with the current file'] = function()
-    vim.api.nvim_buf_set_name(test_buffer, '/tmp/project/src/main.lua')
+    local tmp = assert(vim.uv.fs_realpath('/tmp'))
+    local file = vim.fs.joinpath(tmp, 'project/src/main.lua')
+    local root = vim.fs.joinpath(tmp, 'project')
+    vim.api.nvim_buf_set_name(test_buffer, file)
     vim.uv.cwd = function()
         return '/tmp/other'
     end
     vim.fs.root = function(path)
-        eq(path, '/tmp/project/src/main.lua')
-        return '/tmp/project'
+        eq(path, file)
+        return root
     end
 
-    eq(project.current_root(), '/tmp/project')
+    eq(project.current_root(), root)
 end
 
 T['current_root()']['finds a project from the cwd for an unnamed buffer'] = function()

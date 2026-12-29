@@ -62,14 +62,14 @@ T['root_dir()']['uses the project root for a file in a project'] = function()
     local root, called = root_for(buffer_for(project .. '/src/app/main.py'))
 
     eq(called, true)
-    eq(root, project)
+    eq(root, assert(vim.uv.fs_realpath(project)))
 end
 
 T['root_dir()']['uses the directory of a script outside any project'] = function()
     local root, called = root_for(buffer_for(temp_dir .. '/scripts/one_off.py'))
 
     eq(called, true)
-    eq(root, temp_dir .. '/scripts')
+    eq(root, assert(vim.uv.fs_realpath(temp_dir .. '/scripts')))
 end
 
 T['root_dir()']['starts no client for an unnamed buffer'] = function()

@@ -74,9 +74,10 @@ end
 T['copy_project_relative_file_path()'] = new_set()
 
 T['copy_project_relative_file_path()']['copies a path relative to the project root'] = function()
-    vim.api.nvim_buf_set_name(test_buffer, '/tmp/project/src/main.lua')
+    local tmp = assert(vim.uv.fs_realpath('/tmp'))
+    vim.api.nvim_buf_set_name(test_buffer, vim.fs.joinpath(tmp, 'project/src/main.lua'))
     project.find_root = function()
-        return '/tmp/project'
+        return vim.fs.joinpath(tmp, 'project')
     end
 
     local path = file_actions.copy_project_relative_file_path()
@@ -87,16 +88,17 @@ T['copy_project_relative_file_path()']['copies a path relative to the project ro
 end
 
 T['copy_project_relative_file_path()']['copies the absolute path outside a project'] = function()
-    vim.api.nvim_buf_set_name(test_buffer, '/tmp/notes/todo.md')
+    local expected = vim.fs.joinpath(assert(vim.uv.fs_realpath('/tmp')), 'notes/todo.md')
+    vim.api.nvim_buf_set_name(test_buffer, expected)
     project.find_root = function()
         return nil
     end
 
     local path = file_actions.copy_project_relative_file_path()
 
-    eq(path, '/tmp/notes/todo.md')
-    eq(registers, { { '+', '/tmp/notes/todo.md' } })
-    eq(notifications, { { 'Copied file path: /tmp/notes/todo.md' } })
+    eq(path, expected)
+    eq(registers, { { '+', expected } })
+    eq(notifications, { { 'Copied file path: ' .. expected } })
 end
 
 T['copy_project_relative_file_path()']['reports an error for a buffer without a file'] = function()
