@@ -35,7 +35,8 @@
   # Removes the .NET SDK that the dotnet role installed and the Roslyn language
   # server that Mason installed, which the repository no longer uses, the
   # fonts that the fonts role no longer installs, Node.js from NodeSource, and
-  # what the libvirt role used to set up.
+  # what the libvirt role used to set up. Also removes Hyprland,
+  # mpv, and Simple Scan.
   # Delete this section once this host has run it.
   tasks:
     # Every package is listed because the module keeps unused dependencies.
@@ -160,4 +161,65 @@
     - name: virtio-win-latest repository is absent
       ansible.builtin.yum_repository:
         name: virtio-win-latest
+        state: absent
+
+    # Hyprland came from a community COPR. This does nothing on a host that
+    # never had it, or that has no Plasma session to log in to instead. Kitty
+    # stays at the version that COPR installed until Fedora's is newer.
+    - name: plasma session is looked up
+      ansible.builtin.stat:
+        path: /usr/share/wayland-sessions/plasma.desktop
+      register: plasma_session
+
+    - name: hyprland is absent
+      when: plasma_session.stat.exists
+      block:
+        - name: hyprland packages are absent
+          ansible.builtin.package:
+            name:
+              - aquamarine
+              - hyprcursor
+              - hyprgraphics
+              - hypridle
+              - hyprland
+              - hyprland-guiutils
+              - hyprland-uwsm
+              - hyprlang
+              - hyprpaper
+              - hyprpicker
+              - hyprtoolkit
+              - hyprutils
+              - hyprwire
+              - shader-slang
+              - uwsm
+              - xdg-desktop-portal-hyprland
+            state: absent
+
+        - name: hyprland copr is absent
+          ansible.builtin.file:
+            path: /etc/yum.repos.d/_copr:copr.fedorainfracloud.org:lionheartp:Hyprland.repo
+            state: absent
+
+        - name: hyprland copr key is absent
+          ansible.builtin.rpm_key:
+            key: 97e23476c89635135407c7d5e9ba41342c4b2995
+            state: absent
+
+        - name: uwsm does not start from the login shell
+          ansible.builtin.blockinfile:
+            path: /home/{{ user }}/.bash_profile
+            marker: "# {mark} ANSIBLE MANAGED BLOCK: autostart uswm select"
+            state: absent
+
+    # Haruna and Skanpage replaced these in the gui role.
+    - name: mpv and simple scan are absent
+      ansible.builtin.package:
+        name:
+          - mpv
+          - simple-scan
+        state: absent
+
+    - name: mpv dotfiles symlink is absent
+      ansible.builtin.file:
+        path: /home/{{ user }}/.config/mpv
         state: absent

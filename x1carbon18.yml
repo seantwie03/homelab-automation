@@ -32,7 +32,7 @@
   # Removes the .NET SDK that the dotnet role installed and the Roslyn language
   # server that Mason installed, which the repository no longer uses, the
   # fonts that the fonts role no longer installs, Node.js from NodeSource, and
-  # what the libvirt role used to set up.
+  # what the libvirt role used to set up. Also removes mpv and Simple Scan.
   # Delete this section once this host has run it.
   tasks:
     # Every package is listed because the module keeps unused dependencies.
@@ -157,4 +157,17 @@
     - name: virtio-win-latest repository is absent
       ansible.builtin.yum_repository:
         name: virtio-win-latest
+        state: absent
+
+    # Haruna and Skanpage replaced these in the gui role.
+    - name: mpv and simple scan are absent
+      ansible.builtin.package:
+        name:
+          - mpv
+          - simple-scan
+        state: absent
+
+    - name: mpv dotfiles symlink is absent
+      ansible.builtin.file:
+        path: /home/{{ user }}/.config/mpv
         state: absent

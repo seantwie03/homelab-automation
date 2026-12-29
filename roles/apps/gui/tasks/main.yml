@@ -21,26 +21,17 @@
 - name: zoom is installed
   ansible.builtin.include_tasks: zoom.yml
 
-- name: vscode and vscode-insiders are installed
-  ansible.builtin.include_tasks: vscode.yml
-
-- name: jetbrains toolbox is installed
-  ansible.builtin.include_tasks: jetbrains_toolbox.yml
-
-- name: tldraw offline is installed
-  ansible.builtin.include_tasks: tldraw_offline.yml
+- name: symlink ideavim dotfiles directory
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/ideavim"
+    dest: /home/{{ user }}/.config/ideavim
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
 
 - name: printer packages are installed
   ansible.builtin.include_tasks: printer.yml
-
-# Piper's libratbag backend cannot write lone-modifier button bindings to
-# Logitech onboard profiles; Solaar replaces it. See README.md.
-- name: piper and ratbagd are absent
-  ansible.builtin.package:
-    name:
-      - piper
-      - libratbag-ratbagd
-    state: absent
 
 - name: mouse configuration software is installed
   ansible.builtin.package:
@@ -72,16 +63,7 @@
       - inkscape
       - colord-gtk
 
-- name: mpv is installed
+- name: haruna is installed
   ansible.builtin.package:
-    name: mpv
+    name: haruna
     state: present
-
-- name: mpv dotfiles directory is symlinked
-  ansible.builtin.file:
-    src: "{{ dotfiles_path }}/mpv"
-    dest: /home/{{ user }}/.config/mpv
-    state: link
-    follow: false
-    owner: "{{ user }}"
-    group: "{{ user }}"

@@ -28,6 +28,5 @@
 
 - name: document scanning software is installed
   ansible.builtin.package:
-    name: simple-scan
+    name: skanpage
     state: present
-

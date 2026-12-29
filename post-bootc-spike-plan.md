@@ -127,8 +127,13 @@ Ordered from safest and most self-contained to highest touch, accounting for all
 - [ ] `runtimes/libvirt` (written 2026-12-29; still to run on the hosts): the role defines the `default` and `isos` storage pools, uses the modular daemons' sockets instead of `libvirtd`, and keeps Fedora's packages, `virt-manager` included, since Fedora packages beat Flatpak and `kslauncher` uses the host's libvirt directly.
   - Decided 2026-12-29: `libvirt_windows_guests`, `false` by default, controls the unsigned `virtio-win` repository and its drivers, since no host has a Windows VM. `false` removes both. The repository is now `stable` instead of `latest`.
   - Each playbook's `tasks:` section disables `libvirtd` and removes the old repository. Delete it once each host has run it.
-- [ ] `apps/cli` (remaining decisions): decide under root's Install Rules whether `gh`, `neovim`, `tree-sitter`, `asciinema`, and `pandoc` stay Fedora RPMs (priority #1) or move to `pinned_install`, and whether `apps/emacs` stays a separate role (root's `orbit` still depends on `emacs`).
-- [ ] `apps/gui`: port Kitty to `pinned_install` (with `integration_links` and completions, per root's Install Rules because teaching depends on choosing Kitty upgrades), use `flatpak`'s `install` entry point, tighten `~/.config` and `~/.config/autostart` to `0700`, and update `MONITORING.md`. Decide under root's Install Rules which apps move to Flatpak (`firefox`, `inkscape`, `qbittorrent`, `haruna`, `skanpage`) versus stay Fedora RPMs, and which root-only tasks to keep (Chrome, Zoom — checking if Zoom's 2026 key rotation lets the `--nosignature` workaround go — Solaar, printing) or drop (VS Code, JetBrains Toolbox, tldraw offline).
+- [x] `apps/cli` (remaining decisions, 2026-12-29): `gh`, `neovim`, `tree-sitter`, `asciinema`, and `pandoc` stay Fedora packages, and `apps/emacs` stays a separate role, since `gui` and `orbit` depend on it.
+  - If a Fedora update to Neovim, `tree-sitter`, or `asciinema` ever breaks something, move that program to `versioned_install`, to control its upgrades and rollbacks.
+  - The unused `presenterm` tasks are deleted. Its dotfiles stay.
+- [ ] `apps/gui` (written 2026-12-29; still to run on the hosts): Kitty, Inkscape, and qBittorrent stay Fedora packages, and Chrome, Zoom, Solaar, and printing stay as they are. Haruna replaces mpv, and Skanpage replaces Simple Scan, both from Fedora. mpv's dotfiles stay.
+  - The role no longer installs VS Code, VS Code Insiders, JetBrains Toolbox, or tldraw. Hosts that have them keep them.
+  - The `tasks:` sections of desktop22 and desktop25 remove Hyprland and its COPR, which also supplied desktop25's Kitty. Delete the tasks once each host has run them.
+  - Not removed: the packages and configuration links of the unused `niri`, Waybar, and related roles.
 
 #### Optional hygiene and root-only cleanup
 
