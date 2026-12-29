@@ -227,7 +227,7 @@ Like Neovim, mark other clipboard text that ends in a newline linewise."
     "Disable line numbers in the current buffer."
     (display-line-numbers-mode -1))
   :hook
-  ((org-mode markdown-mode) . my/disable-line-numbers)
+  ((org-mode markdown-mode ghostel-mode) . my/disable-line-numbers)
   :custom
   (display-line-numbers-width-start t)
   (display-line-numbers-grow-only t)

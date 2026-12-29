@@ -31,7 +31,7 @@ For standard runtime roles whose tools take plain `name = "version"` pins and ge
 
 Each entry in `mise_tools` takes `name`, `version`, and an optional `completions` list of `{command, args}` items. The entry point writes `/etc/mise/conf.d/<mise_conf_name>.toml`, writes a one-line loader (`source <(<command> <args> 2>/dev/null)`) under `/usr/local/share/bash-completion/completions/<command>` for each completion, and installs every missing tool for `mise_user`.
 
-For roles that need custom TOML syntax or completion generators (such as `rust`), write the `conf.d` file and completions in the calling role and include `install` with only `mise_user`:
+For roles that need custom TOML syntax or completion generators (such as a Rust toolchain with its components), write the `conf.d` file and completions in the calling role and include `install` with only `mise_user`:
 
 ```yaml
 - name: rustup and the rust toolchain are installed for {{ user }}

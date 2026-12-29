@@ -32,7 +32,7 @@ The VM test loop and the rest of the workflow work, steps 8 and 9, come last, de
 ## 2. Install rules
 
 - [x] The root `AGENTS.md` asks, before choosing a source, who controls the program's version. The spike's mise, self-updating, and Kitty rules answer that question, not where a program comes from, so they sit before the priority list rather than in it. Decided 2026-12-22:
-  - The project: a development tool whose version differs between projects, such as Node.js, Python, or .NET, goes through mise, declared in the project's `mise.toml`. Rust goes here too, although rustup updates it.
+  - The project: a development tool whose version differs between projects, such as Node.js, Python, or .NET, goes through mise, declared in the project's `mise.toml`. Rust is an exception since 2026-12-29: it comes from Fedora's packages until a project needs a toolchain of its own.
   - The program: a tool that updates itself, such as Claude Code, is installed once into the user's home with its vendor's installer. The task never pins a version, since pinning would undo every update.
   - The host: everything else, one version for every user, from the priority list.
 - [x] The root `AGENTS.md` adopts the install priority list for programs whose version the host controls, taking each program from the highest source that has it:
@@ -115,7 +115,9 @@ Ordered from safest and most self-contained to highest touch, accounting for all
   - The Google Fonts copy made `sans-serif`, `serif`, and `monospace` resolve to Arabic Noto fonts.
   - Waybar, Wofi, and Fuzzel name Noto Sans and Symbols Nerd Font, and Ghostty and Neovim's GUI font Iosevka Curly. The Waybar, Wofi, Fuzzel, and Ghostty changes are untested.
   - Each playbook's `tasks:` section deletes the old fonts. Delete it once each host has run it.
-- [ ] `runtimes/rust`: move from Fedora's `cargo`, `clippy`, and `rust-src` RPMs to mise (`/etc/mise/conf.d/rust.toml` with `minimal` profile, `clippy`, and `rust-src`, dynamic `rustup`/`cargo` completion loaders, `mise` `tasks_from: install`), and remove the old RPMs. **Port after `apps/cli` moves `pyroclear` off `community.general.cargo`.**
+- [ ] `runtimes/rust` (written 2026-12-29; still to run on the hosts): stays on Fedora's packages instead of moving to mise, and adds `rustfmt` and `gcc`. No role needs Rust any more; it is for compiling Rust projects and for `rust-analyzer` in Emacs and Neovim.
+  - desktop22 and desktop25 gain the role, which x1carbon18 already had.
+  - Fedora's `cargo` ignores `rust-toolchain.toml`. If projects that need their own toolchain become common, install Rust with mise instead, through the `mise` role's `install` entry point.
 - [ ] `runtimes/nodejs` (written 2026-12-29; still to run on the hosts): Node.js, pnpm, and Bun come from mise, through its `install` entry point, instead of the NodeSource RPM and global `npm`.
   - The versions stay the ones the hosts already ran: Node.js 24.24.0, pnpm 11.18.0, and Bun 1.3.14. The SCC-IT-230 repository requires that pnpm version and Node.js 24.
   - Each playbook's `tasks:` section removes the RPM, the repository, its signing key, and the global packages. Delete it once each host has run it.

@@ -28,6 +28,7 @@
     - role: devops
     - role: nodejs
     - role: python
+    - role: rust
     - role: gui
     - role: gaming
 

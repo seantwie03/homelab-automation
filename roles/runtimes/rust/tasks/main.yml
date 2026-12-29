@@ -2,7 +2,9 @@
 - name: rust development packages are installed
   ansible.builtin.package:
     name:
-      - cargo
+      - cargo # Requires the rust package, which has the compiler
       - clippy
-      - rust-src
+      - gcc # Rust links programs with cc
+      - rust-src # rust-analyzer reads the standard library's source
+      - rustfmt
     state: present
