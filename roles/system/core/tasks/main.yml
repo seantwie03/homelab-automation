@@ -1,13 +1,22 @@
 ---
+# Not systemctl get-default: while an offline update is staged for the next
+# reboot, it reports system-update.target, even on a desktop. realpath prints
+# the administrator's default first, if there is one, then Fedora's.
 - name: default systemd target is registered
   ansible.builtin.command:
-    cmd: systemctl get-default
+    argv:
+      - realpath
+      - --quiet
+      - --canonicalize-existing
+      - /etc/systemd/system/default.target
+      - /usr/lib/systemd/system/default.target
   register: default_target
   changed_when: false
+  failed_when: default_target.stdout_lines | length == 0
 
 - name: is_graphical_system fact is set
   ansible.builtin.set_fact:
-    is_graphical_system: "{{ default_target.stdout == 'graphical.target' }}"
+    is_graphical_system: "{{ default_target.stdout_lines[0] | basename == 'graphical.target' }}"
 
 - name: is_graphical_system fact is printed
   ansible.builtin.debug:

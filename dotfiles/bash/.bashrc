@@ -24,10 +24,6 @@ fi
 if [ -x "$HOME/.local/bin/fnm" ]; then
     eval "$("$HOME/.local/bin/fnm" env --use-on-cd --shell bash)"
 fi
-if [ -x "$HOME/.dotnet/dotnet" ]; then
-    export DOTNET_ROOT="$HOME/.dotnet"
-    export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
-fi
 if [ -x "$HOME/.bun/bin/bun" ]; then
     export PATH="$HOME/.bun/bin:$PATH"
 fi

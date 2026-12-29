@@ -29,3 +29,33 @@
     - role: devops
     - role: gui
     - role: gaming
+
+  # Removes the .NET SDK that the dotnet role installed and the Roslyn language
+  # server that Mason installed, which the repository no longer uses.
+  # Delete this section once this host has run it.
+  tasks:
+    # Every package is listed because the module keeps unused dependencies.
+    - name: .net packages are absent
+      ansible.builtin.package:
+        name:
+          - dotnet-sdk-10.0
+          - dotnet-templates-10.0
+          - dotnet-targeting-pack-10.0
+          - dotnet-apphost-pack-10.0
+          - aspnetcore-targeting-pack-10.0
+          - aspnetcore-runtime-10.0
+          - dotnet-runtime-10.0
+          - dotnet-hostfxr-10.0
+          - dotnet-host
+        state: absent
+
+    - name: roslyn language server and .net files in /home/{{ user }} are absent
+      ansible.builtin.file:
+        path: /home/{{ user }}/{{ item }}
+        state: absent
+      loop:
+        - .local/share/nvim/mason/bin/roslyn-language-server
+        - .local/share/nvim/mason/packages/roslyn-language-server
+        - .dotnet
+        - .nuget
+        - .local/share/NuGet

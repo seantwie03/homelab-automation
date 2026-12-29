@@ -1034,31 +1034,6 @@ Eglot, which then reports each diagnostic as it arrives."
     "Clear Eglot's connection notice after a short delay."
     (run-with-timer 2 nil #'my/eglot-clear-connected-message))
 
-  (defun my/eglot-open-roslyn-workspace ()
-    "Tell Roslyn to open the current solution or C# projects."
-    (when (and (derived-mode-p 'csharp-ts-mode)
-               (eglot-managed-p))
-      (let* ((server (eglot-current-server))
-             (project (project-current))
-             (root (project-root project))
-             (files (mapcar (lambda (file) (expand-file-name file root))
-                            (project-files project)))
-             (solution
-              (seq-find (lambda (file)
-                          (string-match-p "\\.slnx?\\'" file))
-                        files)))
-        (if solution
-            (jsonrpc-notify server :solution/open
-                            (list :solution (eglot-path-to-uri solution)))
-          (when-let* ((projects
-                       (seq-filter (lambda (file)
-                                     (string-match-p "\\.csproj\\'" file))
-                                   files)))
-            (jsonrpc-notify
-             server :project/open
-             (list :projects
-                   (vconcat (mapcar #'eglot-path-to-uri projects)))))))))
-
   :custom
   (eglot-ignored-server-capabilities '(:documentOnTypeFormattingProvider))
   :config
@@ -1079,7 +1054,6 @@ Eglot, which then reports each diagnostic as it arrives."
              ;; script, so a one-off script's dependencies resolve.
              (python-ts-mode . ("ty" "server" :initializationOptions
                                 (:experimental (:useUv "scripts"))))
-             (csharp-ts-mode . ("roslyn-language-server" "--stdio"))
              (rust-ts-mode . ("rust-analyzer"))
              (kotlin-ts-mode . ("intellij-server" "--stdio"))
              (vue-ts-mode . my/vue-language-server-contact)
@@ -1089,14 +1063,13 @@ Eglot, which then reports each diagnostic as it arrives."
     (add-to-list 'eglot-server-programs entry))
   :hook
   ((java-ts-mode js-ts-mode typescript-ts-mode tsx-ts-mode python-ts-mode
-                 csharp-ts-mode rust-ts-mode kotlin-ts-mode vue-ts-mode
+                 rust-ts-mode kotlin-ts-mode vue-ts-mode
                  ansible-ts-mode yaml-ts-mode)
    . eglot-ensure)
   (html-ts-mode . my/eglot-ensure-angular-html)
   (eglot-connect . my/eglot-schedule-clear-connected-message)
   (eglot-managed-mode . my/eglot-disable-inlay-hints)
-  (eglot-managed-mode . my/eglot-start-flymake)
-  (eglot-managed-mode . my/eglot-open-roslyn-workspace))
+  (eglot-managed-mode . my/eglot-start-flymake))
 
 (use-package flymake
   :ensure nil
@@ -1450,6 +1423,20 @@ in the margin keeps indicators compact and visible at every window width."
    . my/agent-shell-setup-display)
   ((agent-shell-mode agent-shell-viewport-edit-mode)
    . my/agent-shell-setup-yank-media))
+
+;; Agent-shell has no session mode setting shared by every agent, so each
+;; agent's own file, which `agent-shell' loads, starts it in auto mode.
+(use-package agent-shell-anthropic
+  :ensure nil
+  :defer t
+  :custom
+  (agent-shell-anthropic-default-session-mode-id "auto"))
+
+(use-package agent-shell-antigravity
+  :ensure nil
+  :defer t
+  :custom
+  (agent-shell-antigravity-default-config-options '(("mode" . "auto"))))
 
 (use-package agent-shell-attention
   :ensure t
@@ -2296,6 +2283,20 @@ unsupported because the exported text must be available immediately."
   (with-eval-after-load 'evil
     (evil-define-key 'normal org-agenda-mode-map
       (kbd "SPC") my/leader-map)))
+
+;; Magit binds SPC to scrolling in keymaps that hide the global leader.
+(with-eval-after-load 'magit
+  (with-eval-after-load 'evil
+    (dolist (map (list magit-mode-map magit-diff-mode-map))
+      (evil-define-key* 'normal map (kbd "SPC") my/leader-map)
+      (evil-define-key* 'visual map (kbd "SPC") my/visual-leader-map))))
+
+(with-eval-after-load 'git-rebase
+  (with-eval-after-load 'evil
+    (evil-define-key 'normal git-rebase-mode-map
+      (kbd "SPC") my/leader-map)
+    (evil-define-key 'visual git-rebase-mode-map
+      (kbd "SPC") my/visual-leader-map)))
 
 ;;; Machine-specific configuration
 ;; Loaded last so it can override anything above. This file is intentionally

@@ -90,6 +90,8 @@ In Emacs, the current project is the =project.el= project associated with the
 current buffer. In Neovim, it is the nearest ancestor of the current file that
 contains a =.git= directory or =.project= marker.
 
+The leader also works in Magit buffers, where it replaces Magit's own =SPC=. There, =S-SPC= shows the commit or diff at point, or scrolls it forward. In the interactive rebase editor, =RET= shows the commit at point.
+
 | Key     | Mode   | Emacs Provider | Emacs Function                          | Nvim Provider  | Nvim Function                                                    |
 |---------+--------+----------------+-----------------------------------------+----------------+------------------------------------------------------------------|
 | SPC "   | normal | evil           | evil-show-registers (C)                 | telescope.nvim | telescope.builtin.registers                                      |

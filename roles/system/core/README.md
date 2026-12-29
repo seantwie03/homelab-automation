@@ -6,9 +6,7 @@ This role installs downloader tools, archive tools, Ansible module
 prerequisites, `usbutils`, `kitty-terminfo`, and Intel CPU microcode where
 applicable.
 
-It also publishes `is_graphical_system`, which is true when
-`/etc/systemd/system/default.target` points at `graphical.target`. Other roles
-can use this fact to gate graphical-only packages.
+It also publishes `is_graphical_system`, which is true when `/etc/systemd/system/default.target`, or `/usr/lib/systemd/system/default.target` without it, points at `graphical.target`. Other roles can use this fact to gate graphical-only packages. The role reads the links rather than `systemctl get-default`, which reports `system-update.target` while an offline update is staged for the next reboot.
 
 On Intel x86_64 systems, installing or updating `microcode_ctl` notifies the handler that rebuilds the current kernel initramfs.
 

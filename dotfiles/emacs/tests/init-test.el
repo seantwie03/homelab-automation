@@ -158,29 +158,6 @@
       (my/eglot-hierarchy-outgoing-calls)
       (should argument))))
 
-(ert-deftest my/eglot-open-roslyn-workspace-opens-csharp-projects ()
-  (with-temp-buffer
-    (setq major-mode 'csharp-ts-mode)
-    (let (notification)
-      (cl-letf (((symbol-function 'eglot-managed-p) (lambda () t))
-                ((symbol-function 'eglot-current-server)
-                 (lambda () 'server))
-                ((symbol-function 'project-current) (lambda (&rest _) 'project))
-                ((symbol-function 'project-root)
-                 (lambda (_project) "/tmp/csharp/"))
-                ((symbol-function 'project-files)
-                 (lambda (_project) '("Program.cs" "LangTest.csproj")))
-                ((symbol-function 'eglot-path-to-uri)
-                 (lambda (path) (concat "file://" path)))
-                ((symbol-function 'jsonrpc-notify)
-                 (lambda (server method params)
-                   (setq notification (list server method params)))))
-        (my/eglot-open-roslyn-workspace)
-        (should
-         (equal notification
-                '(server :project/open
-                  (:projects ["file:///tmp/csharp/LangTest.csproj"]))))))))
-
 (ert-deftest my/ansible-file-p-recognizes-role-and-playbook-files ()
   (should (my/ansible-file-p "/tmp/project/roles/example/tasks/main.yml"))
   (should (my/ansible-file-p "/tmp/project/roles/example/vars/main.yaml"))

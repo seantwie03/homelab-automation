@@ -65,6 +65,7 @@ odroidh3plus keeps weekly updates from `dnf5-automatic`, applied live, with auto
   - A snapshot taken when the offline update starts would carry the staged state as well, so it would not remove the step.
   - Every offline update that upgraded libdnf5 reported failure (`failed-initialization`, `Cannot load libdnf plugin enabled from: /etc/dnf/libdnf5-plugins/00-systemd-inhibit.conf`) although every package installed and `dnf5 check` passed, so Discover's Failed Offline Update notification can be a false alarm.
   - Not tested: booting a staged snapshot read-only from grub-btrfs's menu, where `/system-update` would presumably start the update inside the RAM overlay.
+- [x] A staged update made ansible-pull treat a desktop as a server, found 2026-12-29: while `/system-update` exists, `systemctl get-default` reports `system-update.target`, so `core` set `is_graphical_system` to false and every graphical-only task was skipped, on desktop25 on 2026-12-26 and 2026-12-29. `core` now reads the `default.target` links instead.
 - [x] With two ansible-pull snapshots a night and `NUMBER_LIMIT=35`, the snapshots reach back about 17 days. Decide whether that is enough.
 - [x] Decide whether Google Chrome, which comes from Google's DNF repository, needs updates between reboots.
 - [ ] Before a workstation moves to a desktop other than Plasma, such as Noctalia with Umbriel, decide what stages its updates. Discover's notifier stages them only from a Plasma session, so without one nothing is staged and nothing installs. The `dnf_automatic` role would bring back live updates. Staging at reboot without Plasma would need a timer of its own, around `pkcon update --only-download` and `pkcon offline-trigger`, which is how the VM test staged updates, or around `dnf5 upgrade --offline`. The snapshot findings above hold either way, since both leave `/system-update` on `root`.
@@ -95,21 +96,23 @@ Ordered from safest and most self-contained to highest touch, accounting for all
 
 #### Tier 2: moderate risk (mise migrations and self-contained rewrites)
 
-- [ ] `apps/ai` (written 2026-12-28; still to run on the hosts): replaced by a role for each agent, instead of porting the spike's role. Its loop of vendor installers was too complicated, and piping scripts into a shell is not wanted.
+- [x] `apps/ai` (written 2026-12-28, run on the hosts 2026-12-29): replaced by a role for each agent, instead of porting the spike's role. Its loop of vendor installers was too complicated, and piping scripts into a shell is not wanted.
   - `claude_code` (with the ACP adapter), `antigravity`, `codex`, and `opencode` each install their latest GitHub release for every user through `pinned_install`'s new `latest_install` entry point, so `ansible-pull` updates them. The old entry point is now `versioned_install`.
   - The playbooks list only `claude_code` and `antigravity`. `ai_health_monitor` includes `codex`'s `install` entry point. No host uses `opencode`.
   - `align-tables` moved to `emacs`.
-  - Each playbook's `tasks:` section removes the old npm packages and the copies in the home directory. Once each host has run it, delete that section, before `runtimes/nodejs` moves to mise, since it needs global `npm`.
+  - Each playbook's `tasks:` section, which removed the old npm packages and the copies in the home directory, was deleted 2026-12-29.
   - x1carbon18 gains `ai_health_monitor`. Its steering reserves Attention Required for non-functional backups, or a host that will not boot or will break within 3 days; other problems get a new Follow-up verdict.
   - `apps/cli` and `apps/emacs` set `~/.config`, `~/bin`, `~/.config/emacs`, and `~/.local/share/applications` to `0700`, so the roles do not undo each other's modes. That finishes `apps/emacs`'s item below.
-- [ ] `apps/cli` (safe partial, written 2026-12-28; still to run on the hosts): `agg`, `pyroclear` (from the `seantwie03/pyroclear` fork, configured for kitty-demo with a random effect), `resvg`, and `yazi` come from `versioned_install`, and the role no longer depends on `rust`.
+- [x] `apps/cli` (safe partial, written 2026-12-28, run on the hosts 2026-12-29): `agg`, `pyroclear` (from the `seantwie03/pyroclear` fork, configured for kitty-demo with a random effect), `resvg`, and `yazi` come from `versioned_install`, and the role no longer depends on `rust`.
   - It installs `gcc` itself, for tree-sitter parsers, and the Fedora packages Yazi uses.
   - Not ported: `~/.config/environment.d/50-local-bin.conf`, since Plasma's session already has `~/.local/bin` on `PATH`, and the longer `updatedb.j2`, since the lists stay in `defaults/main.yml`.
-  - Each playbook's `tasks:` section removes the old installs. Delete it once the host has run it.
-- [ ] `runtimes/dotnet`: move from Fedora's `dotnet-sdk-10.0` RPM to mise (`/etc/mise/conf.d/dotnet.toml`, `DOTNET_ROOT` in `/etc/profile.d/dotnet.sh` and `/usr/local/lib/environment.d/60-dotnet.conf`, dynamic bash completion loader, `mise` `tasks_from: install`), and remove `dotnet-sdk-10.0`.
+  - Each playbook's `tasks:` section, which removed the old installs, was deleted 2026-12-29.
+- [ ] `runtimes/dotnet` (written 2026-12-29; still to run on the hosts): removed instead of moved to mise. Its only use was Mason's Roslyn language server, for C# in Neovim and Emacs, and no C# is written on these hosts. A project that needs .NET pins the SDK in its own `mise.toml`.
+  - Neovim and Emacs lose their Roslyn configuration. Emacs keeps `csharp-ts-mode`, which needs only the tree-sitter parser.
+  - Each playbook's `tasks:` section removes the packages, Mason's Roslyn, and the SDK's files in the home directory. Delete it once each host has run it.
+- [ ] `apps/fonts` (next after `runtimes/dotnet`, decided 2026-12-29, because the role is very slow, above all on a new machine): replace Google Fonts, Adobe git clones, and the seven Nerd Fonts with `pinned_install` for Iosevka Curly, Ubuntu Mono, and M+ 1 Code, plus Fedora packages for web and emoji fonts (`cascadia-mono-fonts`, `google-roboto-fonts`, `lato-fonts`, `google-noto-color-emoji-fonts`), and add `MONITORING.md`. Take M+ 1 Code from Nerd Fonts' `MPlus.tar.xz` release (which includes `M_Plus_1_code`) as an ordinary `tar` entry, check the archive's layout first, and change Kitty's `font_family` to the patched font's name, `"M+1Code Nerd Font"`.
 - [ ] `runtimes/rust`: move from Fedora's `cargo`, `clippy`, and `rust-src` RPMs to mise (`/etc/mise/conf.d/rust.toml` with `minimal` profile, `clippy`, and `rust-src`, dynamic `rustup`/`cargo` completion loaders, `mise` `tasks_from: install`), and remove the old RPMs. **Port after `apps/cli` moves `pyroclear` off `community.general.cargo`.**
 - [ ] `runtimes/nodejs`: move from NodeSource RPM and global `npm` (`pnpm`, `bun`) to mise using root `mise`'s `mise_conf_name`/`mise_tools` interface, and remove the NodeSource repo, signing key, RPM, and old global installs. **Port after `apps/ai`.**
-- [ ] `apps/fonts`: replace Google Fonts, Adobe git clones, and the seven Nerd Fonts with `pinned_install` for Iosevka Curly, Ubuntu Mono, and M+ 1 Code, plus Fedora packages for web and emoji fonts (`cascadia-mono-fonts`, `google-roboto-fonts`, `lato-fonts`, `google-noto-color-emoji-fonts`), and add `MONITORING.md`. Take M+ 1 Code from Nerd Fonts' `MPlus.tar.xz` release (which includes `M_Plus_1_code`) as an ordinary `tar` entry, check the archive's layout first, and change Kitty's `font_family` to the patched font's name, `"M+1Code Nerd Font"`.
 
 #### Tier 3: higher touch / Install Rules decisions
 
