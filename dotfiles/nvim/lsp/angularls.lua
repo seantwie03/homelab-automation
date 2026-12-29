@@ -9,7 +9,8 @@ local angular_lsp = require('config.angular_lsp')
 return {
     cmd = function(dispatchers, config)
         local root_dir = (config and config.root_dir) or vim.fn.getcwd()
-        return vim.lsp.rpc.start(angular_lsp.command(root_dir), dispatchers)
+        -- Start in the project's root. Version managers that choose Node.js by directory need this; others ignore it.
+        return vim.lsp.rpc.start(angular_lsp.command(root_dir), dispatchers, { cwd = root_dir })
     end,
     filetypes = { 'typescript', 'html', 'typescriptreact', 'htmlangular' },
     root_markers = { 'angular.json', 'nx.json' },

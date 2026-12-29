@@ -102,7 +102,8 @@
                         cmd = local_cmd
                     end
                 end
-                return vim.lsp.rpc.start({ cmd, '--stdio' }, dispatchers)
+                -- Start in the project's root. Version managers that choose Node.js by directory need this; others ignore it.
+                return vim.lsp.rpc.start({ cmd, '--stdio' }, dispatchers, { cwd = (config or {}).root_dir })
             end,
             filetypes = {
                 'javascript',

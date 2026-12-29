@@ -116,7 +116,9 @@ Ordered from safest and most self-contained to highest touch, accounting for all
   - Waybar, Wofi, and Fuzzel name Noto Sans and Symbols Nerd Font, and Ghostty and Neovim's GUI font Iosevka Curly. The Waybar, Wofi, Fuzzel, and Ghostty changes are untested.
   - Each playbook's `tasks:` section deletes the old fonts. Delete it once each host has run it.
 - [ ] `runtimes/rust`: move from Fedora's `cargo`, `clippy`, and `rust-src` RPMs to mise (`/etc/mise/conf.d/rust.toml` with `minimal` profile, `clippy`, and `rust-src`, dynamic `rustup`/`cargo` completion loaders, `mise` `tasks_from: install`), and remove the old RPMs. **Port after `apps/cli` moves `pyroclear` off `community.general.cargo`.**
-- [ ] `runtimes/nodejs`: move from NodeSource RPM and global `npm` (`pnpm`, `bun`) to mise using root `mise`'s `mise_conf_name`/`mise_tools` interface, and remove the NodeSource repo, signing key, RPM, and old global installs. **Port after `apps/ai`.**
+- [ ] `runtimes/nodejs` (written 2026-12-29; still to run on the hosts): Node.js, pnpm, and Bun come from mise, through its `install` entry point, instead of the NodeSource RPM and global `npm`.
+  - The versions stay the ones the hosts already ran: Node.js 24.24.0, pnpm 11.18.0, and Bun 1.3.14. The SCC-IT-230 repository requires that pnpm version and Node.js 24.
+  - Each playbook's `tasks:` section removes the RPM, the repository, its signing key, and the global packages. Delete it once each host has run it.
 
 #### Tier 3: higher touch / Install Rules decisions
 

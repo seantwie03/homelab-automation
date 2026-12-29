@@ -1345,16 +1345,6 @@ in the margin keeps indicators compact and visible at every window width."
     (display-line-numbers-mode -1)
     (setq-local show-trailing-whitespace nil))
 
-  (defun my/agent-shell-land-below-context (append-fn &rest args)
-    "Call APPEND-FN with ARGS, landing point below the added text, not above."
-    (let ((result (apply append-fn :land nil args)))
-      (when (plist-get args :land)
-        (save-excursion
-          (goto-char (point-max))
-          (insert "\n\n"))
-        (setf (alist-get :landing result) (point-max)))
-      result))
-
   (defun my/agent-shell-goto-line ()
     "Run `evil-goto-line', saving point for `xref-go-back'."
     (interactive)
@@ -1393,8 +1383,6 @@ in the margin keeps indicators compact and visible at every window width."
     "Register a `yank-media' handler for clipboard images in `agent-shell'."
     (yank-media-handler "image/.*" #'my/agent-shell-yank-media-image))
   :config
-  (advice-add 'agent-shell--append-to-input
-              :around #'my/agent-shell-land-below-context)
   ;; Keep point in place while a response arrives, so it can be read from the
   ;; top, rather than scrolling to the newest output.
   (setq shell-maker-inhibit-auto-scroll t)

@@ -1199,22 +1199,6 @@
       (should (string-match-p "First text" html))
       (should (string-match-p "Second text" html)))))
 
-(ert-deftest my/agent-shell-land-below-context-lands-after-the-text ()
-  (dolist (land '(t nil))
-    (with-temp-buffer
-      (insert "question")
-      (let* ((append-fn (lambda (&rest args)
-                          (should-not (plist-get args :land))
-                          (goto-char (point-max))
-                          (insert "\n\n" (plist-get args :text))
-                          (list (cons :landing nil))))
-             (result (my/agent-shell-land-below-context
-                      append-fn :text "foo.el:1" :land land)))
-        (should (equal (buffer-string)
-                       (concat "question\n\nfoo.el:1" (and land "\n\n"))))
-        (should (equal (alist-get :landing result)
-                       (and land (point-max))))))))
-
 (ert-deftest my/agent-shell-goto-line-can-be-undone-with-xref-go-back ()
   (let ((xref--history (cons nil nil))
         (xref-history-storage #'xref-global-history))

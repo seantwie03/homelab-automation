@@ -1,44 +1,27 @@
 # Node.js
 
-Install [Node.js](https://nodejs.org/en), [npm](https://www.npmjs.com/),
-[pnpm](https://pnpm.io/), and [Bun](https://bun.sh/).
+Pins [Node.js](https://nodejs.org/en), with its npm, [pnpm](https://pnpm.io/), and [Bun](https://bun.sh/) for every user in `/etc/mise/conf.d/nodejs.toml` through the `mise` role's `install` entry point, and installs them with mise into the home directory of the user named in `user`. The role depends on `mise`, which installs mise and puts each user's shims on `PATH`, in login shells and in the desktop session. Root has no Node.js.
+
+These versions serve every directory that names no other, including the language servers that Mason installs for Neovim and Emacs, most of which run on `node`.
+
+## Projects
+
+A project's `.nvmrc`, `.node-version`, or `mise.toml` selects its Node.js version. A partial version, such as `24`, matches any installed 24.x release. mise does not install a missing version on its own: run `mise install` in the project. Until then, `node` fails there.
+
+The language servers that run on `node` follow the same rule, since mise picks the version from the directory a server starts in, and Emacs and Neovim start servers in the project's root.
+
+`npm install -g` installs into the active Node.js version's directory, so a newer Node.js starts without those packages. Prefer a project dependency, or `npx`.
+
+## Completions
+
+The `mise` role writes a one-line loader in `/usr/local/share/bash-completion/completions/` for each of `node`, `npm`, `pnpm`, and `bun`, such as `source <(npm completion 2>/dev/null)`. bash-completion runs it the first time the command is completed in a shell.
 
 ## Role Variables
 
-`node_version`: The Node.js release series to install from NodeSource. Example
-`24.x`
+- `nodejs_tools`: list of mise tool entries (`name`, `version`, and `completions`), matching the `mise_tools` schema in `roles/runtimes/mise/meta/argument_specs.yml`. Defines the default versions every user gets outside a project that names its own.
 
-`bun_version`: The exact Bun version to install. Example `1.3.14`
+`user`, from the playbook, names the user the role installs them for.
 
-The role removes an installed Node.js 22.x package before installing Node.js
-from the configured NodeSource release series. It does not upgrade an existing
-24.x installation; regular system package updates manage subsequent releases.
+## Updating
 
-The NodeSource RPM signing key is checked into this role and deployed to `/etc/pki/rpm-gpg/RPM-GPG-KEY-nodesource`.
-The DNF repository uses that local key file instead of the upstream key URL so unattended updates cannot automatically trust a rotated remote key.
-
-## Signing Key Rotation
-
-If NodeSource rotates its RPM signing key, package updates may fail until this role is updated.
-This is intentional: the playbook pins the trusted key fingerprint, and DNF is configured to use only the local key file managed by this repo.
-
-To update the trusted key:
-
-```sh
-curl -fsSL \
-    https://rpm.nodesource.com/gpgkey/ns-operations-public.key \
-    -o roles/runtimes/nodejs/files/nodesource.asc
-```
-
-Inspect the new fingerprint:
-
-```sh
-gpg --show-keys --with-fingerprint roles/runtimes/nodejs/files/nodesource.asc
-```
-
-Update the `fingerprint` value in `roles/runtimes/nodejs/tasks/main.yml` to match the new key.
-Use the full fingerprint with no spaces, for example:
-
-```yaml
-fingerprint: 242b813831af09562b6c46f76b88da4e3af28a14
-```
+`mise latest node@24`, `mise latest pnpm`, and `mise latest bun` print the newest versions. Before raising a major version, check what the projects that rely on the defaults require, such as `engines` and `packageManager` in their `package.json`.

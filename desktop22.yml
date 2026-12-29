@@ -32,8 +32,8 @@
     - role: gaming
 
   # Removes the .NET SDK that the dotnet role installed and the Roslyn language
-  # server that Mason installed, which the repository no longer uses, and the
-  # fonts that the fonts role no longer installs.
+  # server that Mason installed, which the repository no longer uses, the
+  # fonts that the fonts role no longer installs, and Node.js from NodeSource.
   # Delete this section once this host has run it.
   tasks:
     # Every package is listed because the module keeps unused dependencies.
@@ -91,3 +91,47 @@
       ansible.builtin.file:
         path: /usr/share/fonts/msttcore
         state: absent
+
+    # The nodejs role installed these from NodeSource and with npm. It now
+    # installs them with mise.
+    - name: bun and pnpm from npm are absent
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/bin/bun
+        - /usr/bin/bunx
+        - /usr/bin/pn
+        - /usr/bin/pnpm
+        - /usr/bin/pnpx
+        - /usr/bin/pnx
+        - /usr/lib/node_modules/bun
+        - /usr/lib/node_modules/pnpm
+
+    - name: nodejs from nodesource is absent
+      ansible.builtin.package:
+        name: nodejs
+        state: absent
+
+    - name: nodesource repository is absent
+      ansible.builtin.yum_repository:
+        name: nodesource-nodejs
+        state: absent
+
+    - name: nodesource repository key is absent
+      ansible.builtin.rpm_key:
+        key: 242b813831af09562b6c46f76b88da4e3af28a14
+        state: absent
+
+    - name: nodesource repository key file is absent
+      ansible.builtin.file:
+        path: /etc/pki/rpm-gpg/RPM-GPG-KEY-nodesource
+        state: absent
+
+    # Only empty directories, so a package installed by hand stays.
+    - name: empty global npm directories are absent
+      ansible.builtin.command:
+        cmd: find /usr/lib/node_modules -type d -empty -print -delete
+        removes: /usr/lib/node_modules
+      register: empty_npm_directories
+      changed_when: empty_npm_directories.stdout_lines | select('match', '/') | length > 0
