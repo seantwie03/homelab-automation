@@ -9,6 +9,29 @@
     uid: 1000
     gid: 1000
 
+  # Replaces the NFS mount at ~/u with a local directory, which the syncthing
+  # role then syncs. The files stay on odroidh3plus.
+  # Delete this section once this host has run it.
+  pre_tasks:
+    - name: automount of ~/u is stopped
+      ansible.builtin.systemd:
+        name: home-{{ user }}-u.automount
+        state: stopped
+      register: u_automount
+      failed_when:
+        - u_automount is failed
+        - "'Could not find the requested service' not in u_automount.msg | default('')"
+
+    - name: ~/u is not a mount
+      ansible.posix.mount:
+        path: /home/{{ user }}/u
+        state: absent
+
+    - name: systemd forgets the mount of ~/u
+      ansible.builtin.systemd:
+        daemon_reload: true
+      changed_when: false
+
   roles:
     - role: ansible_pull
     - role: dnf
@@ -27,6 +50,9 @@
     - role: antigravity
     - role: ai_health_monitor
     - role: network_storage
+      vars:
+        bind_mounts: [] # ~/u is synced by syncthing instead
+    - role: syncthing
     - role: gui
     - role: gaming
 

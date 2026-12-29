@@ -206,9 +206,9 @@ Org files:
 - [x] A `syncthing` role, which runs Fedora's package as `sean`'s user service, written and tested in the VM 2026-12-29. x1carbon18 and odroidh3plus have it.
   - A systemd sandbox hides everything but Syncthing's state and `syncthing_folders`, so the sensitive documents beside the org files on odroidh3plus cannot be shared by mistake. The role also refuses a folder on a network mount.
   - Decided 2026-12-29: no relays or global discovery. Devices sync on the LAN, or over Tailscale when it is on.
-- [ ] Run both hosts' playbooks, then pair them by hand and share only `/srv/tier1/docs/org`, as the role's README describes, with a password on each web interface. Its parent, `/srv/tier1/docs`, holds the sensitive documents and must never be shared.
+- [x] Done 2026-12-29, and edits sync both ways: run both hosts' playbooks, then pair them by hand and share only `/srv/tier1/docs/org`, as the role's README describes, with a password on each web interface. Its parent, `/srv/tier1/docs`, holds the sensitive documents and must never be shared.
 - [ ] Choose the phone's Syncthing app and org editor, checking which are maintained at the time, and pair the phone.
-- [ ] After the org files sync between odroidh3plus and x1carbon18, move the desktops. Not before: their timers apply a commit the same night, and Emacs would then start an empty inbox in the new `~/u`. In each desktop's playbook, add the temporary `pre_tasks` below, `bind_mounts: []` on `network_storage` so that it does not mount `~/u` again, and the `syncthing` role. The run replaces the mount with an empty directory and leaves the files on odroidh3plus alone; `/srv/tier1` stays mounted. Tested in the VM 2026-12-29, with a local directory in place of the NFS share.
+- [x] Written 2026-12-29, not yet run on either desktop: after the org files sync between odroidh3plus and x1carbon18, move the desktops. Not before: their timers apply a commit the same night, and Emacs would then start an empty inbox in the new `~/u`. In each desktop's playbook, add the temporary `pre_tasks` below, `bind_mounts: []` on `network_storage` so that it does not mount `~/u` again, and the `syncthing` role. The run replaces the mount with an empty directory and leaves the files on odroidh3plus alone; `/srv/tier1` stays mounted. Tested in the VM 2026-12-29, with a local directory in place of the NFS share.
 
   ```yaml
   # Delete this section once this host has run it.
@@ -226,12 +226,11 @@ Org files:
       ansible.posix.mount:
         path: /home/{{ user }}/u
         state: absent
-      register: u_mount
 
     - name: systemd forgets the mount of ~/u
       ansible.builtin.systemd:
         daemon_reload: true
-      when: u_mount is changed
+      changed_when: false
   ```
 - [ ] On each desktop, close Emacs and anything else using `~/u` before that run, since a program with a file open there keeps using the old mount. Then pair the desktop in Syncthing's web interface, and delete its `pre_tasks`.
 - [ ] After both desktops have moved, set `org-directory` in `dotfiles/emacs/init.el` to `~/u`. Until then, it uses `~/u/org` where that exists.
