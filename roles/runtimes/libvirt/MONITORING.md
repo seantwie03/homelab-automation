@@ -29,6 +29,12 @@ virsh --readonly -c qemu:///system list --all
 
 Expected: the `default` and `isos` pools are running and autostart. Report other inactive resources only when they are expected to autostart or currently serve a guest. Confirm storage pools have sufficient free space.
 
+```sh
+lsattr -d /var/lib/libvirt/images
+```
+
+Expected: on btrfs, a `C`, since the role turns copy-on-write off for VM disks.
+
 ## Failures
 
 ```sh

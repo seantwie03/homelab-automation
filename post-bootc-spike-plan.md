@@ -4,15 +4,15 @@
 
 - **Waiting to run on the desktops:** desktop22 still has to run the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix, which desktop25 has run. Both still have to run the `devops` removal and the `ansible_pull` hygiene changes. They were tested only on Fedora 45, and the desktops run 44, so check each run with `h logs`.
 - **After each host has run them:** delete the `tasks:` section from its playbook. x1carbon18's is deleted. odroidh3plus's, which only repairs the permissions of the system's Python, goes once its run of 2026-12-29 succeeds.
-- **Next:** step 6 removes `immutable/`. Step 4 is done, apart from the desktops' runs above.
+- **Next:** step 7a replaces the network shares, which lock up KDE away from the LAN. Step 4 is done, apart from the desktops' runs above.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
 ## Decision
 
-The homelab stays on standard Fedora, with ansible-pull and this repository's roles. The bootc spike under `immutable/` got x1carbon18 running from a bootc image with every role ported except `network_storage`. That experience showed the cost of an image-based OS for workstations whose software changes often: every program costs either deliberation, to keep it out of the image, or an image rebuild, VM tests, a download, and a reboot of every host, to put it in. `immutable/docs/pros_cons.md` has the full assessment.
+The homelab stays on standard Fedora, with ansible-pull and this repository's roles. The bootc spike, which was under `immutable/`, got x1carbon18 running from a bootc image with every role ported except `network_storage`. That experience showed the cost of an image-based OS for workstations whose software changes often: every program costs either deliberation, to keep it out of the image, or an image rebuild, VM tests, a download, and a reboot of every host, to put it in. The appendix of [`docs/bootc-spike-2026.md`](docs/bootc-spike-2026.md) has the full assessment.
 
-The spike's final state, with imgman, the images, the kickstarts, the overlay roles, and the migration plan, is commit [`dd6fba5`](https://github.com/seantwie03/homelab-automation/commit/dd6fba5a6ea864a85a10af90ba53fdeb99fd3062) (2026-12-10). Everything under `immutable/` is removed at the end of this plan, but stays readable in that commit.
+The spike's final state, with imgman, the images, the kickstarts, the overlay roles, and the migration plan, is commit [`dd6fba5`](https://github.com/seantwie03/homelab-automation/commit/dd6fba5a6ea864a85a10af90ba53fdeb99fd3062) (2026-12-10). Everything under `immutable/` was removed on 2026-12-29, but stays readable in that commit.
 
 ## Goals
 
@@ -176,20 +176,69 @@ Done early, before the VM test loop, by hand from Fedora 45's KDE ISO (`Fedora-K
 
 ## 6. Remove the spike
 
-- [ ] Fold any remaining keepers from `immutable/` into the root.
-- [ ] Delete `immutable/`, imgman included, and what refers to it: the `test-bootc-image` skill, settings, and mentions in the root `README.md`, `AGENTS.md`, and elsewhere.
-- [ ] Check that `docs/bootc-spike-2026.md` links only to commits that still hold what was deleted.
-- [ ] Delete published images from github
+- [x] Fold any remaining keepers from `immutable/` into the root. Done 2026-12-29: restoring a file from a btrbk snapshot, in the `btrfs` README; copy-on-write turned off for VM disks, now set by the `libvirt` role; and the hardware checks, in step 7b.
+- [x] Delete `immutable/`, imgman included, and what refers to it: the `test-bootc-image` skill, settings, and mentions in the root `README.md`, `AGENTS.md`, and elsewhere. Done 2026-12-29. Paths under `immutable/` in this plan are readable at the [`bootc-spike-2026`](https://github.com/seantwie03/homelab-automation/tree/bootc-spike-2026) tag.
+- [x] Check that `docs/bootc-spike-2026.md` links only to commits that still hold what was deleted. Checked 2026-12-29: every link into the repository exists at its tag.
+- [x] Delete published images from github. Done 2026-12-29: the package `ghcr.io/seantwie03/workstation-kde`.
 
-## 7. Reinstall the desktops with Fedora 45
+## 7. Replace the network shares, then reinstall the desktops with Fedora 45
+
+### 7a. Replace the network shares
+
+Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and binds `/srv/tier1/docs` to `~/u`. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 still use the role; x1carbon18 does not, so it has no `~/u` and no org files.
+
+The likely cause of the lockups, not confirmed: the mounts set neither `soft` nor a short `timeo`, so NFS's default, `hard`, applies, and a program that touches a share waits without limit for the server. The automounts start that wait whenever something looks at the path.
+
+The direction, by kind of data:
+
+- **Source code:** git clones in `~/s` on each workstation, instead of the `/source` share.
+- **Org files:** synced with Syncthing to every workstation and the phone, so each has a local copy that works offline.
+- **Sensitive documents:** only on odroidh3plus, reached at `~/u` and never copied to other devices.
+
+Source code:
+
+- [ ] Before retiring `/source`, check it for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
+- [ ] Clone what is still in use into `~/s`, then remove `/source` from `network_storage` and from the `nfs` role's exports. Keep the data on odroidh3plus until the clones have been in use for a while.
+
+Org files:
+
+- [ ] Choose their directory. `~/org` is recommended: `~/u/org` would put a synced folder inside the network mount. Change `org-directory` in `dotfiles/emacs/init.el`, which is `~/u/org`, to match.
+- [ ] Check that no org file holds something that belongs with the sensitive documents, since every synced device gets a copy.
+- [ ] Write a `syncthing` role, with Fedora's package running as `sean`'s user service, for the workstations and odroidh3plus. odroidh3plus is always on, so devices that are never on at the same time still sync, and btrbk's snapshots there keep old versions, since Syncthing also copies deletions and mistakes.
+- [ ] Choose the phone's Syncthing app and org editor, checking which are maintained at the time.
+- [ ] Decide how to notice and merge Syncthing's `.sync-conflict` files, which it writes when two devices change a file before syncing.
+
+Sensitive documents:
+
+- [ ] Decide how `~/u` is reached. NFS is the first idea, but the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. Compare:
+  - NFS exported only to the tailnet, which encrypts it and identifies each device.
+  - SFTP, through `sshfs` or Dolphin, which is encrypted and uses the SSH keys in 1Password.
+  - Samba, whose role already exists, with its password and encryption required.
+- [ ] Mount `~/u` only on request, with no automount, and with options that make an unreachable server return an error instead of waiting. Test it by cutting the VM off from the server while Dolphin has `~/u` open.
+- [ ] Narrow the server's exports to match the choice. The Samba shares export the same files.
+
+Then:
+
+- [ ] Decide whether the desktops still need `/srv/tier1` and `/srv/tier2` for anything else, such as media.
+- [ ] Remove `network_storage` from `desktop22.yml` and `desktop25.yml`, with temporary `tasks:` that delete its `/etc/fstab` entries and mount points. Delete a mount point only when nothing is mounted there and it is empty.
+- [ ] Update what names the old paths: `docs/emacs-kiro-multi-root-projects.md`, the Windows guide, the comment in `dotfiles/bash/.bash_functions`, and steps 8 and 8d of this plan, which test the NFS mounts.
+
+### 7b. Reinstall the desktops
 
 desktop22 and desktop25 move from Fedora 44 to 45 by reinstalling, not upgrading, from the same kickstarts as their VMs, before Fedora 44's end of life on 2027-06-02. A fresh install drops what years of desktop changes left behind: `imsettings` and `setroubleshoot-server`, behind some of desktop25's boot errors, are in neither Fedora's KDE image nor the KDE kickstart.
 
 - [x] Decide what of step 8's work carries over to real hosts (2026-12-26): the same `.ks.j2` kickstart templates (`workstation-kde.ks.j2`, `odroidh3plus.ks.j2`) drive both VMs and bare metal without any `is_vm` flag, parameterized by real machine properties (`system_disk` relative to `/dev`, `srv_disks`, `host_name`, `user_password_hash`, plus `{% if vm.ip is defined and vm.ip %}` and `{% if vm.ssh_public_key is defined and vm.ssh_public_key %}`). Bare-metal kickstarts render with `kslauncher render <host> --fleet vms/hardware/kslauncher.toml`.
 - [ ] Decide how a kickstart reaches the hardware, proven on the first desktop reinstalled: a USB stick or SD card labeled `OEMDRV` beside the stock netinst USB, which Anaconda reads `ks.cfg` from automatically; an ISO with the kickstart inside, built by `mkksiso` from the `lorax` package; or a web server, which odroidh3plus could not use for its own reinstall.
 - [ ] desktop25 gains its second NVIDIA card. Without Secure Boot, RPM Fusion's NVIDIA driver needs no module signing.
-- [ ] Fix the failing network mounts, the most of desktop25's boot errors, which come from the `network_storage` role and return after any reinstall.
 - [ ] For each desktop: back up what lives only on it, test its kickstart in its VM, reinstall it, run its playbook, then the capability tests and the hardware checks.
+- [ ] The hardware checks, from the spike's list for x1carbon18, plus what each desktop adds:
+  - Audio: output switching, the microphone, and media keys work.
+  - Zoom: audio, microphone, webcam, and screen sharing work.
+  - Suspend and resume work, and the network reconnects.
+  - External displays work on every port in use.
+  - `vainfo`, or the NVIDIA equivalent, lists hardware video decoding.
+  - `fwupdmgr get-updates` runs.
+  - On the desktops, `nvidia-smi` reports each card, and Steam sees the library on the games disk.
 
 ## 8. Workflow, part 1: the VM test loop
 
@@ -238,7 +287,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8d. Runner second pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
-- [ ] Capability tests, starting from the spike's Phase 4 list: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `odroidh3plus:/srv/tier1/...` mounts and reads cleanly. Add per-host checks as roles need them.
+- [ ] Capability tests, starting from the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md), whose hardware checks are in step 7b: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `odroidh3plus:/srv/tier1/...` mounts and reads cleanly. Add per-host checks as roles need them.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
 

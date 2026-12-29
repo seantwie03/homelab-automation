@@ -73,6 +73,15 @@ journalctl -u btrbk.service --since '2 days ago'
 
 `btrbk dryrun` shows what the next run would create and delete, which is the quickest check that the configuration does what it should.
 
+### Restoring a File
+
+Snapshots are read-only, so restore a file by copying it out of one, as root. `cp -a` keeps the file's owner, mode, and SELinux label:
+
+```bash
+sudo ls /.btrbk_snapshots/
+sudo cp -a /.btrbk_snapshots/home.20261208T140000-0600/sean/notes.org ~/notes.org
+```
+
 ## 3. System Snapshots with Snapper
 
 The role installs `snapper`, creates its `root` configuration for `/` if it does not exist, and keeps the settings in `snapper_root_config` applied with `snapper -c root set-config`:

@@ -1,6 +1,0 @@
----
-- name: btrbk.timer is restarted
-  ansible.builtin.systemd:
-    name: btrbk.timer
-    daemon_reload: true
-    state: restarted

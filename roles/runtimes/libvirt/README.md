@@ -17,6 +17,10 @@ Sets up libvirt's system instance, `qemu:///system`, for virtual machines:
 
 QEMU runs as the `qemu` user, which cannot read files in a home directory, so installer ISOs go in `/var/lib/libvirt/images/isos`. Members of `wheel` can write there without sudo, and `virt-manager` lists the files in the `isos` pool.
 
+## Copy-on-write
+
+On btrfs, copy-on-write fragments a VM's disk as the guest writes to it, so the role turns it off for `/var/lib/libvirt/images`. Files created there afterwards inherit the setting; existing disks keep copy-on-write until they are recreated. btrfs keeps no checksums for these disks and does not compress them, so a scrub cannot find corruption in them.
+
 ## Windows virtual machines
 
 Windows has no drivers for the virtio disks and network cards that perform best under KVM. To install them, set the variable in the host's playbook, then run the playbook:

@@ -1,8 +1,0 @@
----
-# Each command's bash completion, loaded from whichever version is active in
-# the current directory the first time the command is completed.
-nodejs_completion_loaders:
-  - {command: node, generator: node --completion-bash}
-  - {command: npm, generator: npm completion}
-  - {command: pnpm, generator: pnpm completion bash}
-  - {command: bun, generator: bun completions}

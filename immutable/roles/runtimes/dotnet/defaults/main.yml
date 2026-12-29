@@ -1,4 +1,0 @@
----
-# The SDK every user gets. mise installs it with Microsoft's dotnet-install
-# script into one directory per user, where other SDKs install beside it.
-dotnet_sdk_version: 10.0.404

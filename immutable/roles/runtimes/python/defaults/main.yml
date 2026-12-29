@@ -1,6 +1,0 @@
----
-# The versions every user gets outside a project that names its own. mise
-# installs each.
-uv_version: 0.13.10
-ruff_version: 0.17.6
-ty_version: 1.2.0

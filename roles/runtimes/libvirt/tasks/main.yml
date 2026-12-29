@@ -26,6 +26,23 @@
     group: wheel
     mode: 0775
 
+- name: images directory's file system type is read
+  ansible.builtin.command:
+    argv: [stat, --file-system, --format=%T, /var/lib/libvirt/images]
+  register: libvirt_images_file_system
+  changed_when: false
+
+# virsh pool-build sets this too, but refuses to run on an active pool.
+- name: vm disks are created without copy-on-write
+  ansible.builtin.file:
+    path: /var/lib/libvirt/images
+    state: directory
+    owner: root
+    group: wheel
+    mode: 0775
+    attributes: +C
+  when: libvirt_images_file_system.stdout == 'btrfs'
+
 # Fedora enables these when it installs the packages, but does not start them
 # until the next boot. Starting them stops the older monolithic libvirtd, which
 # they conflict with.

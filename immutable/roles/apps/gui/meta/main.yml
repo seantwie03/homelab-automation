@@ -1,3 +1,0 @@
----
-dependencies:
-  - role: flatpak # Adds Flathub before the role installs its apps

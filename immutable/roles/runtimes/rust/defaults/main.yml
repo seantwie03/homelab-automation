@@ -1,4 +1,0 @@
----
-# The toolchain every user gets outside a project whose rust-toolchain.toml
-# names its own. mise installs rustup, then this toolchain through it.
-rust_version: 1.100.1

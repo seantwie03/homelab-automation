@@ -1,8 +1,0 @@
----
-# Each command's bash completion, loaded from whichever version is active in
-# the current directory the first time the command is completed.
-python_completion_loaders:
-  - {command: uv, generator: uv generate-shell-completion bash}
-  - {command: uvx, generator: uvx --generate-shell-completion bash}
-  - {command: ruff, generator: ruff generate-shell-completion bash}
-  - {command: ty, generator: ty generate-shell-completion bash}

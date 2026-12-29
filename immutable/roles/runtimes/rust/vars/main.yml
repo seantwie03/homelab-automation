@@ -1,6 +1,0 @@
----
-# Each command's bash completion, loaded the first time the command is
-# completed in a shell.
-rust_completion_loaders:
-  - {command: rustup, generator: rustup completions bash rustup}
-  - {command: cargo, generator: rustup completions bash cargo}

@@ -30,7 +30,6 @@ SKIP_IN_VM_UNITS = (
 
 RSYNC_EXCLUDES = (
     "/homelab-vm-spike/",
-    "/immutable/imgman/.venv/",
     "/.pytest_cache/",
     "/.ruff_cache/",
     "__pycache__/",
