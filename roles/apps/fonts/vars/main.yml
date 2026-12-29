@@ -1,0 +1,29 @@
+---
+# Font releases in /usr/local, installed by the pinned_install role, whose
+# README describes each field. Each links its version directory into
+# /usr/local/share/fonts, where fontconfig finds it. To update a font, change
+# its version, URL, and checksum together, as README.md shows.
+fonts_versioned_tools:
+  - name: iosevka-curly
+    version: 34.10.0
+    url: https://github.com/be5invis/Iosevka/releases/download/v34.10.0/PkgTTF-IosevkaCurly-34.10.0.zip
+    checksum: sha256:f379bd7fc93d0da78f0f568f4058749dcedcca43419b1cff987884a78f638731
+    format: zip
+    integration_links:
+      - {src: ., dest: fonts/iosevka-curly}
+  # Iosevka in the style of Ubuntu Mono, a second terminal font.
+  - name: iosevka-ss12
+    version: 34.10.0
+    url: https://github.com/be5invis/Iosevka/releases/download/v34.10.0/PkgTTF-IosevkaSS12-34.10.0.zip
+    checksum: sha256:a7072f5e03a1e3fcc7b6f9641e1f46acce79b450f505068cf98ec0588438da47
+    format: zip
+    integration_links:
+      - {src: ., dest: fonts/iosevka-ss12}
+  # Icons only, for every program whose text font lacks them.
+  - name: symbols-nerd-font
+    version: 3.5.1
+    url: https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/NerdFontsSymbolsOnly.tar.xz
+    checksum: sha256:01172f37db8543edb102e5cb5c64101c9f4686630804d49b419aa07b23a69996
+    format: tar
+    integration_links:
+      - {src: ., dest: fonts/symbols-nerd-font}

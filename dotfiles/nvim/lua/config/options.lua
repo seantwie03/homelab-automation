@@ -21,7 +21,7 @@ vim.opt.laststatus = 3
 vim.opt.swapfile = false
 vim.opt.undofile = true
 -- TODO: Setup backups and backupdir
-vim.opt.guifont = "Iosevka Nerd Font Mono:h12"
+vim.opt.guifont = "Iosevka Curly:h12"
 
 -- Window Splits
 vim.opt.splitright = true

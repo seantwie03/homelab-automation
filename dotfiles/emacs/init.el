@@ -82,8 +82,7 @@ of reporting it absent, which defeats the alternatives fallback."
     (when (display-graphic-p)
       (when-let* ((font (seq-find (lambda (f) (member f (font-family-list)))
                                   '("Iosevka Curly"
-                                    "Iosevka Nerd Font"
-                                    "Ubuntu Mono"))))
+                                    "Iosevka SS12")))) ;; Ubuntu Mono
         (set-face-attribute 'default nil :family font :height 140))))
   (if (daemonp)
       (add-hook 'server-after-make-frame-hook #'my/apply-default-font)

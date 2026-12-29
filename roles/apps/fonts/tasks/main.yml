@@ -1,35 +1,33 @@
 ---
-- name: prerequisites are installed
+- name: fonts packaged by fedora are installed
   ansible.builtin.package:
     name:
-      - cabextract
-      - xorg-x11-font-utils
-      - fontconfig
+      # The desktop's own fonts, and the generic sans-serif, serif, and
+      # monospace.
+      - google-noto-sans-vf-fonts
+      - google-noto-sans-mono-vf-fonts
+      - google-noto-serif-vf-fonts
+      - google-noto-color-emoji-fonts
+      # Fonts that web pages name without serving them.
+      - adobe-source-code-pro-fonts
+      - cascadia-code-fonts
+      - cascadia-mono-fonts
+      - dejavu-sans-mono-fonts
+      - fira-code-fonts
+      - google-roboto-fonts
+      - google-roboto-mono-fonts
+      - jetbrains-mono-fonts
+      - lato-fonts
+      # Not rsms-inter-vf-fonts, whose family is Inter Variable, a name that
+      # pages asking for Inter do not match.
+      - rsms-inter-fonts
     state: present
 
-- name: install noto color emoji font
-  ansible.builtin.package:
-    name: google-noto-color-emoji-fonts
-    state: present
-  notify: rebuild font cache
-
-# - name: microsoft fonts are installed
-#  ansible.builtin.dnf:
-#    name: "{{ role_path }}/files/msttcore-fonts-installer-2.6-1.noarch.rpm"
-#    state: present
-#  notify: rebuild font cache
-
-- name: download and extract nerd fonts
-  ansible.builtin.include_tasks: download_extract_fonts.yml
-  loop: "{{ fonts }}"
-  loop_control:
-    loop_var: font
-
-- name: iosevka curly font is installed
-  ansible.builtin.include_tasks: iosevka_curly.yml
-
-- name: install google fonts
-  ansible.builtin.include_tasks: google_fonts.yml
-
-- name: install adobe fonts
-  ansible.builtin.include_tasks: adobe_fonts.yml
+# One old version, because each Iosevka Curly release unpacks to 650 MB.
+- name: fonts fedora does not package are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: versioned_install
+  vars:
+    versioned_install_tools: "{{ fonts_versioned_tools }}"
+    pinned_install_keep_old: 1

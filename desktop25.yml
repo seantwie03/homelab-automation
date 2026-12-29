@@ -31,7 +31,8 @@
     - role: gaming
 
   # Removes the .NET SDK that the dotnet role installed and the Roslyn language
-  # server that Mason installed, which the repository no longer uses.
+  # server that Mason installed, which the repository no longer uses, and the
+  # fonts that the fonts role no longer installs.
   # Delete this section once this host has run it.
   tasks:
     # Every package is listed because the module keeps unused dependencies.
@@ -59,3 +60,33 @@
         - .dotnet
         - .nuget
         - .local/share/NuGet
+
+    # The fonts role used to install these. It now installs Fedora's packages
+    # and pinned releases, which are linked beside them under other names.
+    - name: font collections and nerd fonts are absent
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /usr/share/fonts/adobe-fonts
+        - /usr/share/fonts/google
+        - /usr/local/share/fonts/Iosevka
+        - /usr/local/share/fonts/IosevkaCurly
+        - /usr/local/share/fonts/IosevkaTerm
+        - /usr/local/share/fonts/Monofur
+        - /usr/local/share/fonts/MPlus
+        - /usr/local/share/fonts/NerdFontsSymbolsOnly
+        - /usr/local/share/fonts/UbuntuMono
+        - /usr/local/share/fonts/ZedMono
+
+    # Its uninstall script deletes the fonts it downloaded, but not their
+    # directory.
+    - name: microsoft fonts installer is absent
+      ansible.builtin.package:
+        name: msttcore-fonts-installer
+        state: absent
+
+    - name: microsoft fonts directory is absent
+      ansible.builtin.file:
+        path: /usr/share/fonts/msttcore
+        state: absent
