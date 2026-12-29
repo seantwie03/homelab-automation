@@ -2,9 +2,9 @@
 
 ## Current state (2026-12-29)
 
-- **Waiting to run on the hosts:** the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix. desktop25 has run them and was checked; the other three hosts have not. Commit them together: on a host that had Hyprland, the cleanup without the fix makes the next run fail at `wheel group can edit /opt/homelab-automation`.
-- **After every host has run them:** delete the `tasks:` section from all four playbooks, and tick the `niri` item in step 4.
-- **Next:** finish step 4 with `system/ansible_pull` and `apps/devops`, both optional, and the per-role porting criteria. Then step 6 removes `immutable/`.
+- **Waiting to run on the hosts:** the `niri` cleanup, Wayscriber's move to `gui`, and the `ansible_pull` permissions fix. desktop25 and x1carbon18 have run them and were checked 2026-12-29; desktop22 and odroidh3plus have not. The `devops` removal and the `ansible_pull` hygiene changes, written later that day, have run only on x1carbon18, where they were checked.
+- **After every host has run them:** delete the `tasks:` section from all four playbooks, and tick the `niri` and `apps/devops` items in step 4.
+- **Next:** finish step 4 with the per-role porting criteria. Then step 6 removes `immutable/`.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
@@ -142,13 +142,17 @@ Ordered from safest and most self-contained to highest touch, accounting for all
   - The role no longer installs VS Code, VS Code Insiders, JetBrains Toolbox, or tldraw. Hosts that have them keep them.
   - The `tasks:` sections of desktop22 and desktop25 remove Hyprland and its COPR, which also supplied desktop25's Kitty. They were deleted 2026-12-29.
   - Wayscriber moved into this role from `wm/screen_annotation`, which is deleted. Section 10 has the rest of its work.
-- [ ] Unused `niri` setup (written 2026-12-29; still to run on the hosts): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
+- [ ] Unused `niri` setup (written 2026-12-29; run on desktop25 and x1carbon18 the same day, still to run on desktop22): the `tasks:` sections of the three workstations remove `niri`, Waybar, and the programs around them. The `wm` roles and their dotfiles stay. Delete the sections once each host has run them.
   - Every playbook's section also makes `/usr/bin/python3` writable only by root again. `ansible_pull`'s permissions task followed symlinks out of the repository; it now skips them.
 
 #### Optional hygiene and root-only cleanup
 
-- [ ] `system/ansible_pull` (hygiene only; the task that sets the repository's permissions was fixed 2026-12-29): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
-- [ ] `apps/devops` (optional): decide whether to drop the role in favor of per-project `mise.toml` for Terraform, AWS CLI, and ShellCheck.
+- [x] `system/ansible_pull` (hygiene only, 2026-12-29, run on x1carbon18 the same day; the task that sets the repository's permissions was fixed 2026-12-29 too): `0644 root:root` on `h_completion.bash`, `mapfile` ShellCheck cleanup in `h_completion.bash.j2`, and separate `daemon_reload` + `service` tasks per `AGENTS.md`. Leave pip, Snapper, `dnf-makecache`, and `/opt/homelab-automation` intact for standard Fedora.
+- [ ] `apps/devops` (written 2026-12-29; run on x1carbon18 the same day, still to run on desktop22 and desktop25): the role is deleted. Decided 2026-12-29:
+  - ShellCheck stays available to every user, for one-off scripts, as a Fedora package in `apps/cli`. It releases rarely, and projects seldom need different versions.
+  - A project that needs Terraform or the AWS CLI pins it in its own `mise.toml`. `mise x aws-cli -- aws` runs one without adding it to any configuration.
+  - Vagrant is dropped, since `kslauncher` creates the VMs, and so is `bcvk`, which only boots bootc images.
+  - The `tasks:` sections of the three workstations remove the packages, the HashiCorp repository and key, and the AWS CLI. Vagrant's boxes and settings in a user's `~/.vagrant.d` stay.
 - [x] `apps/emacs` (2026-12-28, with the agent roles): tighten `~/.config`, `~/.config/emacs`, and `~/.local/share/applications` modes from `0755` to `0700`.
 
 ### Per-role porting criteria
@@ -258,6 +262,7 @@ Also decide or check:
 - [ ] VMs, their snapshots, and `kslauncher`'s generated keys exist only on the machine that created them. On another machine, start from "Typical Workflow" in `vms/README.md`, or decide that testing happens on one machine.
 - [ ] Only `x1carbon18-kde-vm` exists on desktop25. Create and test the other three: desktop22's and desktop25's playbooks include `gaming` and `network_storage`, and odroidh3plus's has its server roles, which no VM test on desktop25 has covered.
 - [ ] Bootstrap: check that `vm-test.py bootstrap` still matches the host steps in `docs/fedora-install-snapper-support.md`, that running it twice is safe, and that it is clear when a new VM is ready for `apply`.
+- [ ] **`apply` races the VM's metadata refresh.** On 2026-12-29, `dnf-makecache.service` ran shortly after the VM booted and replaced RPM Fusion's metadata while a package task was reading it, so the run failed with `cannot open file`. `ansible-pull.service` starts after `dnf-makecache.service` on the hosts. Have `apply` wait for it too.
 - [ ] A full `apply --check-idempotence` is slow. Measure where the time goes before deciding what to shorten, such as reusing a package cache.
 - [ ] Add tests for the runner's own logic: which files `sync` sends, how results are parsed, and its exit codes.
 - [ ] Update `vms/README.md` with what changes.

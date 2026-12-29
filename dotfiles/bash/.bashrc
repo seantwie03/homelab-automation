@@ -94,16 +94,6 @@ eval "$(dircolors ~/.dircolors)"
 #PS1='\[\033[0;34m\]\u\[\033[1;30m\]@\[\033[0;34m\]\h\[\033[1;30m\]:\[\033[0;36m\]\w\[\033[1;30m\]$ \[\033[0;30m\]'
 #PS1='\[\033[0;34m\]\u\[\033[1;30m\]@\[\033[0;34m\]\h\[\033[1;30m\]:\[\033[0;36m\]\w\[\033[0;30m\]$ '
 
-####################################### Completion #######################################
-# Load AWS CLI completion if available
-if command -v aws &> /dev/null && command -v aws_completer &> /dev/null; then
-    complete -C '/usr/local/bin/aws_completer' aws
-fi
-
-if command -v terraform &> /dev/null; then
-    complete -C /usr/bin/terraform terraform
-fi
-
 ######################################## Variables ########################################
 # Windows Home (WH) - This variable is the linux-style path to the windows user's home directory
 if is_wsl ; then
@@ -112,6 +102,3 @@ if is_wsl ; then
     WH=$(wslpath "$(powershell.exe -NoProfile -NonInteractive -Command \$env:USERPROFILE)" | sed 's/\r//')
     export WH
 fi
-
-# Use libvirt with Vagrant
-export VAGRANT_DEFAULT_PROVIDER='libvirt'

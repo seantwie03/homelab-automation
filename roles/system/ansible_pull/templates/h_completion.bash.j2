@@ -51,7 +51,7 @@ _h() {
 
     case ${COMP_CWORD} in
         1)
-            COMPREPLY=( $(compgen -W "${subcommands}" -- "${cur}") )
+            mapfile -t COMPREPLY < <(compgen -W "${subcommands}" -- "${cur}")
             ;;
         2)
             case "${prev}" in
@@ -63,17 +63,17 @@ _h() {
                         done < <(find "${AUTOMATION_DIR}" -maxdepth 1 \( -name "*.yml" -o -name "*.yaml" \) ! -name ".*" -print0 2>/dev/null)
 
                         {% raw %}if [ ${#yaml_files[@]} -gt 0 ]; then{% endraw %}
-                            COMPREPLY=( $(compgen -W "${yaml_files[*]}" -- "${cur}") )
+                            mapfile -t COMPREPLY < <(compgen -W "${yaml_files[*]}" -- "${cur}")
                         fi
                     fi
                     ;;
                 j|job)
                     local job_actions="enable disable"
-                    COMPREPLY=( $(compgen -W "${job_actions}" -- "${cur}") )
+                    mapfile -t COMPREPLY < <(compgen -W "${job_actions}" -- "${cur}")
                     ;;
                 g|git)
                     local git_subcommands="add commit push pull status log diff branch checkout reset fetch merge rebase tag remote stash show config"
-                    COMPREPLY=( $(compgen -W "${git_subcommands}" -- "${cur}") )
+                    mapfile -t COMPREPLY < <(compgen -W "${git_subcommands}" -- "${cur}")
                     ;;
             esac
             ;;

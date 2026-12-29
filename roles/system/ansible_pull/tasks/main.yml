@@ -73,12 +73,16 @@
     owner: root
     group: wheel
 
-- name: enable and start ansible-pull timer
-  ansible.builtin.systemd_service:
+- name: systemd daemon is reloaded
+  ansible.builtin.systemd:
+    daemon_reload: true
+  changed_when: false
+
+- name: ansible-pull.timer is enabled and started
+  ansible.builtin.service:
     name: ansible-pull.timer
     enabled: true
     state: started
-    daemon_reload: true
 
 - name: ansible-pull-notify script is deployed
   ansible.builtin.template:
@@ -100,6 +104,6 @@
   ansible.builtin.template:
     src: h_completion.bash.j2
     dest: /etc/bash_completion.d/h_completion.bash
-    mode: 0640
+    mode: 0644
     owner: root
-    group: wheel
+    group: root

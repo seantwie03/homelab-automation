@@ -26,6 +26,7 @@
       - abduco # attach/detach workflow from tmux
       - gh
       - asciinema
+      - ShellCheck
       # Yazi uses these for previews, archives, and jumping to directories.
       - jq
       - 7zip

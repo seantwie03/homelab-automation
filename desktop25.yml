@@ -27,14 +27,13 @@
     - role: antigravity
     - role: ai_health_monitor
     - role: network_storage
-    - role: devops
     - role: gui
     - role: gaming
 
   # Removes niri and the programs around it, which no role in this playbook
   # installs any more. Does nothing on a host that never had them, or that has
   # no Plasma session to log in to instead. Also repairs the permissions of
-  # the system's Python.
+  # the system's Python, and removes what the deleted devops role installed.
   # Delete this section once this host has run it.
   tasks:
     # The ansible_pull role used to follow a virtual environment's symlink out
@@ -47,6 +46,50 @@
         owner: root
         group: root
         mode: 0755
+
+    # The devops role installed these. A project that needs Terraform or the AWS
+    # CLI pins it in its own mise.toml.
+    - name: terraform and vagrant packages are absent
+      ansible.builtin.package:
+        name:
+          - terraform
+          - vagrant
+          - vagrant-libvirt
+          - libvirt-devel # Only the vagrant-libvirt plugin needed it
+        state: absent
+
+    - name: hashicorp repository is absent
+      ansible.builtin.yum_repository:
+        name: hashicorp
+        state: absent
+
+    - name: hashicorp signing key is absent
+      ansible.builtin.rpm_key:
+        key: d55c0d1ac78a8d8126cb631cfc9ca96aca026560
+        state: absent
+
+    - name: aws cli downloads are found
+      ansible.builtin.find:
+        paths: /var/tmp
+        patterns: awscli-*
+        file_type: any
+      register: awscli_downloads
+
+    # Vagrant's directory in root's home also holds state the role did not
+    # create, so only the plugin the role installed there is removed.
+    - name: aws cli, hashicorp key file, and root's vagrant plugin are absent
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ devops_files + awscli_downloads.files | map(attribute='path') | list }}"
+      vars:
+        devops_files:
+          - /usr/local/bin/aws
+          - /usr/local/bin/aws_completer
+          - /usr/local/aws-cli
+          - /etc/pki/rpm-gpg/RPM-GPG-KEY-hashicorp
+          - /root/.vagrant.d/gems
+          - /root/.vagrant.d/plugins.json
 
     - name: plasma session is looked up
       ansible.builtin.stat:
