@@ -11,6 +11,10 @@ The role has two entry points:
 
 `dotfiles/agents/AGENTS.md` holds user-level instructions that apply to every project. The role links it to `~/.codex/AGENTS.md`. Edit the repository file directly; each new session reads the change.
 
+## Command Rules
+
+The role links `dotfiles/codex/rules/user.rules` to `~/.codex/rules/user.rules`, which stops Codex from using `sudo`, `pkexec`, or `run0` in any project. It applies only to `user`. The rules in this repository's `.codex/rules/` apply to every user who trusts the repository, including `ai-health-monitor`, which needs some `sudo` commands. Codex saves the commands that the user approves in `default.rules`, next to the link.
+
 ## OpenRouter Profile
 
 The regular `codex` command keeps the ChatGPT sign-in. `~/bin/codex-openrouter` runs `codex --profile openrouter`, whose profile the role links from `dotfiles/codex/openrouter.config.toml`. Edit that file to change the model or reasoning effort.

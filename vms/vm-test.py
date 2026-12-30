@@ -9,8 +9,10 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import tomllib
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 VMS_DIR = Path(__file__).resolve().parent
@@ -28,12 +30,9 @@ SKIP_IN_VM_UNITS = (
     "ai-health-monitor.service",
 )
 
-RSYNC_EXCLUDES = (
-    "/homelab-vm-spike/",
-    "/.pytest_cache/",
-    "/.ruff_cache/",
-    "__pycache__/",
-)
+LOG_ROOT = Path.home() / ".local/state/homelab-vms"
+REMOTE_REPORT = "/root/vm-report.jsonl"
+MAX_DIFF_LINES = 20
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,18 +106,53 @@ def ssh_run(
     )
 
 
+def list_repo_files(repo: Path = REPO_ROOT) -> list[str]:
+    """List the files a sync sends: tracked, or untracked and not ignored by Git."""
+    result = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=repo,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    names = sorted({name for name in result.stdout.split("\0") if name})
+    # Git still lists a tracked file that was deleted but not committed.
+    return [name for name in names if (repo / name).is_symlink() or (repo / name).is_file()]
+
+
+def sync_files(repo: Path, dest: str) -> None:
+    """Make dest match the repository's files, as if it had pulled them.
+
+    Files that Git ignores are not sent, and dest keeps its own, such as the
+    machine-specific.conf links that roles create.
+    """
+    with tempfile.TemporaryDirectory(prefix="vm-test-sync-") as staging:
+        subprocess.run(
+            ["rsync", "-a", "--from0", "--files-from=-", f"{repo}/", f"{staging}/"],
+            input="\0".join(list_repo_files(repo)),
+            text=True,
+            check=True,
+        )
+        # The r modifier applies .gitignore only to deletion in dest, so a
+        # tracked file that matches it is still sent. rsync reads those rules
+        # from dest, so it must delete only after .gitignore has arrived.
+        run_cmd(
+            [
+                "rsync",
+                "-a",
+                "--delete-after",
+                "--omit-dir-times",
+                "--filter=dir-merge,-r .gitignore",
+                *(["--chown=root:wheel"] if ":" in dest else []),
+                f"{staging}/",
+                dest,
+            ]
+        )
+
+
 def sync_repo(target: VmTarget) -> None:
     """Sync the local working tree into /opt/homelab-automation inside the VM."""
-    cmd = [
-        "rsync",
-        "-a",
-        "--delete",
-        "--chown=root:wheel",
-    ]
-    for pattern in RSYNC_EXCLUDES:
-        cmd.extend(["--exclude", pattern])
-    cmd.extend([f"{REPO_ROOT}/", f"{target.root_ssh_host}:{REMOTE_REPO}/"])
-    run_cmd(cmd)
+    sync_files(REPO_ROOT, f"{target.root_ssh_host}:{REMOTE_REPO}/")
 
 
 def read_required_collections() -> list[tuple[str, str]]:
@@ -224,38 +258,111 @@ mkdir -p {shlex.quote(REMOTE_REPO)}
         run_kslauncher("snap", "create", target.name, "--snap", "bootstrapped", "--offline")
 
 
+def playbook_command(playbook: str, *, tags: str | None) -> str:
+    """Build the shell command that runs a playbook inside the VM."""
+    # ansible-pull.service starts after dnf-makecache.service on the hosts. If
+    # its timer fires during a run, it replaces metadata that a package task is
+    # reading. Starting it here waits for it, and restarts its timer's countdown.
+    parts = [
+        "systemctl start dnf-makecache.service",
+        "|| echo 'warning: dnf-makecache.service failed' >&2;",
+        f"cd {shlex.quote(REMOTE_REPO)} &&",
+        f"ANSIBLE_CONFIG={shlex.quote(REMOTE_REPO)}/ansible.cfg",
+        f"ANSIBLE_CALLBACK_PLUGINS={shlex.quote(REMOTE_REPO)}/vms/callback_plugins",
+        "ANSIBLE_CALLBACKS_ENABLED=vm_report",
+        f"VM_REPORT_FILE={shlex.quote(REMOTE_REPORT)}",
+        "PYTHONUNBUFFERED=True",
+        "ansible-playbook --diff",
+    ]
+    if tags:
+        parts.append(f"--tags {shlex.quote(tags)}")
+    parts.append(shlex.quote(playbook))
+    return " ".join(parts)
+
+
+def run_logged(cmd: list[str], log_path: Path) -> int:
+    """Run a command, print its output as it comes, save it, and return its exit code."""
+    print(f"+ {shlex.join(cmd)}", file=sys.stderr)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with (
+        log_path.open("w", encoding="utf-8") as log,
+        subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+        ) as process,
+    ):
+        assert process.stdout is not None
+        for line in process.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            log.write(line)
+    return process.returncode
+
+
+def parse_report(text: str) -> list[dict[str, str | None]]:
+    """Parse the JSON Lines that the vm_report callback writes."""
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+def format_report(entries: list[dict[str, str | None]], *, show_diffs: bool) -> str:
+    """Describe the changed and failed tasks, one per line, failures last."""
+    lines: list[str] = []
+    for status in ("changed", "ignored", "failed"):
+        for entry in entries:
+            if entry["status"] != status:
+                continue
+            where = f"{entry['role']} : " if entry["role"] else ""
+            item = f" => {entry['item']}" if entry["item"] is not None else ""
+            lines.append(f"{status}: {where}{entry['task']}{item}")
+            if status != "changed":
+                details = [str(entry[key]) for key in ("msg", "stderr") if entry[key]]
+                lines.extend(f"    {line}" for detail in details for line in detail.splitlines())
+            if show_diffs and entry["diff"]:
+                diff = str(entry["diff"]).strip().splitlines()
+                lines.extend(f"    {line}" for line in diff[:MAX_DIFF_LINES])
+                if len(diff) > MAX_DIFF_LINES:
+                    lines.append(f"    ... {len(diff) - MAX_DIFF_LINES} more lines in the log")
+    return "\n".join(lines)
+
+
 def run_playbook_once(
     target: VmTarget,
     playbook: str,
     *,
     tags: str | None,
-    json_output: bool,
-) -> subprocess.CompletedProcess[str]:
-    """Run ansible-playbook locally inside the VM."""
-    parts = [
-        "cd",
-        shlex.quote(REMOTE_REPO),
-        "&&",
-        f"ANSIBLE_CONFIG={shlex.quote(REMOTE_REPO)}/ansible.cfg",
-        "PYTHONUNBUFFERED=True",
-    ]
-    if json_output:
-        parts.append("ANSIBLE_STDOUT_CALLBACK=json")
-    parts.extend(["ansible-playbook", "--diff"])
-    if tags:
-        parts.extend(["--tags", shlex.quote(tags)])
-    parts.append(shlex.quote(playbook))
-    return ssh_run(target, " ".join(parts), capture_output=json_output)
+    log_path: Path,
+    show_diffs: bool,
+) -> tuple[int, list[dict[str, str | None]]]:
+    """Run a playbook inside the VM; print and return what it changed or failed."""
+    ssh_run(target, f"rm -f {shlex.quote(REMOTE_REPORT)}")
+    returncode = run_logged(
+        ["ssh", "-o", "BatchMode=yes", target.root_ssh_host, playbook_command(playbook, tags=tags)],
+        log_path,
+    )
+    # A playbook that never started, such as one with a syntax error, may leave
+    # no report.
+    report = ssh_run(target, f"cat {shlex.quote(REMOTE_REPORT)} || true", capture_output=True)
+    entries = parse_report(report.stdout)
+    if returncode == 0 and report.stderr:
+        raise RuntimeError(f"no report from the playbook run: {report.stderr.strip()}")
 
-
-def parse_json_changed_count(stdout: str) -> int:
-    """Extract total changed tasks from Ansible JSON callback output."""
-    start = stdout.find("{")
-    if start == -1:
-        raise RuntimeError("Ansible JSON callback output did not contain a JSON object")
-    payload = json.loads(stdout[start:])
-    stats = payload.get("stats", {})
-    return sum(int(host_stats.get("changed", 0)) for host_stats in stats.values())
+    summary = format_report(entries, show_diffs=show_diffs)
+    counts = {
+        status: sum(entry["status"] == status for entry in entries)
+        for status in ("changed", "failed")
+    }
+    with log_path.open("a", encoding="utf-8") as log:
+        log.write(f"\n{summary}\n")
+    print(f"\n{summary}" if summary else "", file=sys.stderr)
+    print(
+        f"{counts['changed']} changed, {counts['failed']} failed, exit code {returncode}. "
+        f"Full output: {log_path}",
+        file=sys.stderr,
+    )
+    return returncode, entries
 
 
 def apply_playbook(
@@ -278,14 +385,25 @@ def apply_playbook(
     if do_sync:
         sync_repo(target)
 
-    run_playbook_once(target, playbook, tags=tags, json_output=False)
+    stamp = datetime.now().strftime("%Y-%m-%dT%H%M%S")
+    log_dir = LOG_ROOT / target.name
+
+    returncode, _ = run_playbook_once(
+        target, playbook, tags=tags, log_path=log_dir / f"{stamp}-run1.log", show_diffs=False
+    )
+    if returncode != 0:
+        return returncode
 
     if check_idempotence:
         print("Running second pass to verify idempotence...", file=sys.stderr)
-        second = run_playbook_once(target, playbook, tags=tags, json_output=True)
-        changed = parse_json_changed_count(second.stdout)
+        returncode, entries = run_playbook_once(
+            target, playbook, tags=tags, log_path=log_dir / f"{stamp}-run2.log", show_diffs=True
+        )
+        if returncode != 0:
+            return returncode
+        changed = sum(entry["status"] == "changed" for entry in entries)
         if changed != 0:
-            print(f"Idempotence check failed: second run reported {changed} change(s).", file=sys.stderr)
+            print(f"Idempotence check failed: second run made {changed} change(s), listed above.", file=sys.stderr)
             return 1
         print("Idempotence check passed: 0 changes on second run.", file=sys.stderr)
 
@@ -337,7 +455,7 @@ def build_parser(vm_names: list[str]) -> argparse.ArgumentParser:
     p_apply.add_argument(
         "--check-idempotence",
         action="store_true",
-        help="Run the playbook a second time with JSON output and fail if changed > 0.",
+        help="Run the playbook a second time, and fail if it changes anything.",
     )
     p_apply.add_argument(
         "--playbook",

@@ -1,0 +1,16 @@
+{
+    "block-user-only-commands": {
+        "PreToolUse": [
+            {
+                "matcher": "run_command|manage_task",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "./hooks/block_user_only_commands.py",
+                        "timeout": 10
+                    }
+                ]
+            }
+        ]
+    }
+}

@@ -1,0 +1,9 @@
+# Rules for this user in every project. A repository's .codex/rules apply to every
+# user who trusts that repository, so a rule for this user alone goes here:
+# ai-health-monitor also runs Codex in the homelab repository, and needs sudo.
+prefix_rule(
+    pattern=[["pkexec", "run0", "sudo"]],
+    decision="forbidden",
+    justification="Agents do not use root. Print the command for the user to run.",
+    match=["sudo -n true", "pkexec true", "run0 true"],
+)

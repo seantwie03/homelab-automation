@@ -19,6 +19,23 @@
     owner: "{{ user }}"
     group: "{{ user }}"
 
+- name: /home/{{ user }}/.codex/rules directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.codex/rules
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0755
+
+- name: codex user rules are linked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/codex/rules/user.rules"
+    dest: /home/{{ user }}/.codex/rules/user.rules
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+
 - name: codex openrouter profile is linked
   ansible.builtin.file:
     src: "{{ dotfiles_path }}/codex/openrouter.config.toml"

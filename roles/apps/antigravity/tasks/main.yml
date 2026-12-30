@@ -37,11 +37,22 @@
     group: "{{ user }}"
     mode: 0700
 
-- name: antigravity dotfiles directory is linked
+# This was a link into the repository, where agy then wrote its own files.
+- name: /home/{{ user }}/.config/antigravity is inspected
+  ansible.builtin.stat:
+    path: /home/{{ user }}/.config/antigravity
+  register: antigravity_config_directory
+
+- name: /home/{{ user }}/.config/antigravity is not a link
   ansible.builtin.file:
-    src: "{{ dotfiles_path }}/antigravity"
-    dest: /home/{{ user }}/.config/antigravity
-    state: link
-    follow: false
+    path: /home/{{ user }}/.config/antigravity
+    state: absent
+  when: antigravity_config_directory.stat.islnk | default(false)
+
+- name: /home/{{ user }}/.config/antigravity directory exists
+  ansible.builtin.file:
+    path: /home/{{ user }}/.config/antigravity
+    state: directory
     owner: "{{ user }}"
     group: "{{ user }}"
+    mode: 0700

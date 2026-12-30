@@ -9,6 +9,8 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 - `kickstarts/workstation-kde.ks.j2` — Shared Fedora KDE workstation template (11-subvolume btrfs layout and nested home subvolumes from [`docs/fedora-install-snapper-support.md`](../docs/fedora-install-snapper-support.md)).
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).
 - `vm-test.py` — Thin Python runner (`bootstrap`, `sync`, `apply`) built on `kslauncher`, `ssh`, and `rsync`.
+- `callback_plugins/vm_report.py` — Ansible callback that records each changed and failed task, for the runner's summaries.
+- `tests/` — Tests for the runner's own logic. They need no VM: `python3 -B -m unittest discover -s vms/tests`.
 
 ## Prerequisites
 
@@ -45,6 +47,10 @@ Iterate on role changes from the `playbook-applied` snapshot:
 ```sh
 ./vms/vm-test.py apply x1carbon18-kde-vm --revert playbook-applied --check-idempotence
 ```
+
+`apply` sends the repository's tracked files, plus untracked files that Git does not ignore. The VM keeps its own ignored files, such as the `machine-specific.conf` links that roles create, as a host does when it pulls.
+
+Each run ends with a list of the tasks that changed or failed, and saves its full output under `~/.local/state/homelab-vms/<vm>/`. With `--check-idempotence`, the second run's list includes diffs, and `apply` fails if that run changes anything.
 
 Connect interactively or open the graphical console:
 

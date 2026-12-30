@@ -1,5 +1,4 @@
 prefix_rule(pattern=["ansible-lint"], decision="allow")
-prefix_rule(pattern=["ansible-playbook", "--syntax-check"], decision="allow")
 prefix_rule(pattern=["ansible-doc"], decision="allow")
 prefix_rule(pattern=["ec"], decision="allow")
 prefix_rule(pattern=["systemctl", ["show", "status", "cat"]], decision="allow")
@@ -7,3 +6,68 @@ prefix_rule(pattern=[".agents/skills/check-homelab-host/scripts/list-roles.sh"],
 prefix_rule(pattern=[".agents/skills/query-running-emacs/scripts/query-emacs-eval.sh"], decision="allow")
 prefix_rule(pattern=[".agents/skills/test-emacs-config/scripts/emacs-container"], decision="allow")
 prefix_rule(pattern=[".agents/skills/test-neovim-config/scripts/neovim-container"], decision="allow")
+
+# The ground rules in AGENTS.md. Keep these the same as in .claude/settings.json.
+# These rules also apply to ai-health-monitor, which runs Codex here and needs a few
+# sudo commands. dotfiles/codex/rules/user.rules forbids sudo for the user alone.
+prefix_rule(
+    pattern=[["ansible", "ansible-console", "ansible-playbook", "ansible-pull"]],
+    decision="forbidden",
+    justification="Only the user applies playbooks to a real host. Test in a VM with vms/vm-test.py, and check syntax with ansible-lint.",
+    match=["ansible-playbook desktop22.yml", "ansible-pull desktop22.yml", "ansible localhost -m ping"],
+    not_match=["ansible-lint", "ansible-doc copy"],
+)
+prefix_rule(
+    pattern=["sudo", ["ansible", "ansible-console", "ansible-playbook", "ansible-pull", "h", "/usr/local/bin/h"]],
+    decision="forbidden",
+    justification="Only the user applies playbooks to a real host. Test in a VM with vms/vm-test.py, and check syntax with ansible-lint.",
+    match=["sudo ansible-pull desktop22.yml"],
+    not_match=["sudo -n /usr/bin/systemctl --failed"],
+)
+prefix_rule(
+    pattern=[["h", "/usr/local/bin/h"], ["c", "commit", "g", "git", "j", "job", "r", "run", "t", "test"]],
+    decision="forbidden",
+    justification="Only the user runs these h subcommands.",
+    match=["h t", "h run", "h commit", "h git push"],
+    not_match=["h logs", "h k ps"],
+)
+prefix_rule(
+    pattern=["systemctl", ["restart", "start"], ["ansible-pull", "ansible-pull.service"]],
+    decision="forbidden",
+    justification="Only the user applies playbooks to a real host. Test in a VM with vms/vm-test.py, and check syntax with ansible-lint.",
+    match=["systemctl start ansible-pull.service"],
+    not_match=["systemctl status ansible-pull.service"],
+)
+prefix_rule(
+    pattern=["git", ["add", "am", "cherry-pick", "commit", "merge", "mv", "pull", "push", "rebase", "reset", "revert", "rm", "stage", "stash", "update-index"]],
+    decision="forbidden",
+    justification="Only the user stages, commits, and pushes. Leave the change unstaged and ask for a review.",
+    match=["git add -A", "git commit -m x", "git push origin main"],
+    not_match=["git status", "git diff --cached", "git log"],
+)
+prefix_rule(
+    pattern=["git", "restore", "--staged"],
+    decision="forbidden",
+    justification="Only the user stages, commits, and pushes. Leave the change unstaged and ask for a review.",
+    match=["git restore --staged README.md"],
+)
+prefix_rule(
+    pattern=["git", "-C", "/opt/homelab-automation", ["add", "commit", "push"]],
+    decision="forbidden",
+    justification="Only the user stages, commits, and pushes. Leave the change unstaged and ask for a review.",
+    match=["git -C /opt/homelab-automation commit -m x"],
+    not_match=["git -C /opt/homelab-automation status"],
+)
+prefix_rule(
+    pattern=["gh", "pr", "merge"],
+    decision="forbidden",
+    justification="Only the user stages, commits, and pushes. Leave the change unstaged and ask for a review.",
+    match=["gh pr merge 1"],
+    not_match=["gh pr view 1"],
+)
+prefix_rule(
+    pattern=["gh", "api"],
+    decision="prompt",
+    justification="gh api can write to GitHub.",
+    match=["gh api user"],
+)
