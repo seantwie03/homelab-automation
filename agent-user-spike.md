@@ -115,7 +115,7 @@ Agreed with the user, 2026-12-30:
 - [x] Shared projects may live outside `~/s`.
 - [x] The agent must not reach `/srv/tier1`, `/srv/tier2`, or anything else on the NFS server.
 - [x] The agent may read and edit the org directory. It may move from `~/u` to a place both users can reach. Most of this repository's documentation is to move there eventually, and the agent should be able to work on it.
-- [x] Share `s` and `u` with ordinary Linux permissions if possible, and with ACLs only if necessary.
+- [x] Share directories with an ACL for the agent user. This replaces the earlier wish to use only ordinary Linux permissions, which need setgid directories and a different umask.
 - [x] The agent's harness configuration belongs to the role that creates the agent, as `copy` and `template` tasks. It does not come from `dotfiles/`.
 - [x] The agent's home directory needs no btrbk snapshots.
 - [x] The main Emacs configuration, agent-shell included, must keep working on a machine without the agent user or the wrapper, such as the work machine.
@@ -124,7 +124,10 @@ Agreed with the user, 2026-12-30:
 - [x] One user, `dev-bot3246`, runs every harness used for development: systems, servers, and code. The harnesses can read each other's logins. `ai-health-monitor` stays separate.
 - [x] Other `*-bot3246` users may follow for other work, such as shopping research, so the role should not assume that there is only one.
 - [x] The NFS shares are mounted below a directory that only `sean` can enter.
-- [x] `s` and `u` go in `/srv/s` and `/srv/u`, with a group for each.
+- [x] `s` and `u` go in `/srv/s` and `/srv/u`, without links from `~/s` and `~/u`. btrbk keeps only a few snapshots of them.
+- [x] `sean` and the agent use the same VMs, whose contents need no protection from it.
+- [x] The wrapper applies to Claude Code and Antigravity only, in the main Emacs configuration, so that Kiro on the work machine is not affected.
+- [x] `claude` and `agy` in a terminal also run as the agent user, through aliases.
 - [x] The workflow for this repository stays as it is: the user and the agent both edit `/opt/homelab-automation`, so the agent user gets write access to it. `h s` and a separate shared checkout belong to `vm-centric-workflow.md`, which is paused.
 - [x] agent-kwin is a nice-to-have, at the end of the plan.
 - [x] This plan and `vm-centric-workflow.md` stay separate. They have to fit together, but neither depends on the other being finished.
@@ -134,6 +137,8 @@ Open:
 - [ ] How agents run the test VMs. Access to the system's libvirt is close to root access, so the agent user should not simply join the `libvirt` group.
 
 ## Considerations
+
+Written while deciding. Where this section and the decisions above or `agent-user.md` differ, those are current.
 
 ### Linux permissions instead of ACLs
 
