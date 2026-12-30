@@ -1,6 +1,10 @@
 # VM-centric workflow plan
 
+**Paused, 2026-12-30.** The user finds that this plan adds a lot of complication for limited protection, and that [`agent-user.md`](agent-user.md) gives more for less, so that plan comes first. That plan keeps today's workflow, with everyone editing in `/opt/homelab-automation`, and uses nothing from this one. This plan is kept as it stood, in case it is wanted later.
+
 Status, 2026-12-30: the implementation is on the feature branch `vm-centric-workflow`, not on `main`. It has step 1 of "Building it" and the runner improvements in `vms/vm-test.py`, tested in a VM but not on a real host. Steps 2 to 7 are not started. The decisions below were agreed on 2026-12-29, but the user wants to do more research before going on, so some may change. To continue on another host or in a new agent session, start with "Building it".
+
+Simplified 2026-12-30: there are two copies of the repository, the directory that the user and agents share, and `/opt/homelab-automation`. `h s` copies changes from the first to the second. The user wants to try this before settling on it. [`agent-user.md`](agent-user.md) is a separate plan, for running agents as their own user.
 
 ## Requirements
 
@@ -36,32 +40,50 @@ Two more came out of the discussion:
 
 ## The design
 
-Writing changes and running them happen in different places:
+Writing changes and running them happen in different places. There are two copies of the repository on a host where changes are written, and only `/opt` on the others:
 
-- **Working directory:** a normal clone at `~/s/homelab-automation`. The user and agents edit here, and the user reviews and commits here. A host needs one only if changes are written on it.
-- **VM:** the only place an agent runs a playbook. `vms/vm-test.py` copies the working directory into it.
-- **`/opt/homelab-automation`:** a disposable copy that the host runs, and that dotfile symlinks point to. It holds either `main` or the change being tested. Only root can write to it, so neither an agent nor the user can change it by accident.
+- **Shared directory:** a normal clone, where the user and agents both edit. It is at `~/s/homelab-automation`, or `/srv/s/homelab-automation` once [`agent-user.md`](agent-user.md) has moved shared projects there. Nobody has to commit here.
+- **`/opt/homelab-automation`:** what the host runs, what dotfile symlinks point to, and where the user reviews and commits. Only root and `wheel` can write to it, as today. Agents never edit it, and once they run as their own user, which is not in `wheel`, they cannot.
+- **VM:** the only place an agent runs a playbook. `vms/vm-test.py` copies the shared directory into it.
 - **GitHub:** the only route from one host to another.
 
-### Staged means approved
+### Running `h s` means approved
 
-The user approves a change by staging it in the working directory. `h t` and `h c` use only what is staged. If an agent edits a file after the review, that edit is unstaged, so it is neither run nor committed, and `h t` says that it left something out. Agents never stage, commit, or push.
+The user reviews the changes in the shared directory, which is the copy open in Emacs, and then runs `h s` and `h t`. `h s` copies without showing a difference or asking. Dotfiles in `/opt` are live, so they take effect at that moment.
+
+`h t` and `h c` use what is in `/opt`, as today. What an agent edits after `h s` stays in the shared directory until the next one. What it edits between the review and `h s` is copied unseen, which the user accepts, so the agent should be idle by then. Agents never commit or push.
 
 ### Commands
 
 Only the user runs these:
 
-- `h e`: opens the working directory instead of `/opt`. Otherwise it is unchanged, and nothing in this workflow depends on it.
-- `h g`: runs Git in the working directory, so `h g pull` still fetches a recent change by hand.
-- `h t`: puts the staged version in `/opt` and runs the host's playbook. It asks nothing, but prints whether that exact version passed in the VM. It runs `ansible-playbook` rather than `ansible-pull`, which could replace the test with `main` before running. Root never runs Git in the working directory, because a repository's own Git configuration can start programs; `h` exports the staged files as the user, and root only copies them.
-- `h c`: commits the staged version, pushes it, and updates `/opt`. It warns if that version is not the one last run with `h t`, and stops if GitHub has newer commits, so that an untested combination is not pushed.
-- `h undo`: puts `/opt` back to the last commit, with `git reset --hard` and `git clean`, which keeps files that Git ignores. It restores files only, and does not reverse what a playbook did to the host.
-- `h r`: starts ansible-pull now instead of at 3 AM, as today.
+- `h s`, `sync` (new): first updates the shared directory to `main`, as described below. Then it copies the shared directory's files to `/opt`, new and deleted ones included. It leaves out files that Git ignores, and never copies anything from `.git`. It overwrites an edit made only in `/opt` and not committed, so commit that with `h c` first.
+- `h t`: runs the host's playbook from `/opt`, as today. It also prints whether that exact version passed in the VM.
+- `h c`: commits what is in `/opt` and pushes it, as today. It stops first if GitHub has newer commits. Then it updates the shared directory.
+- `h undo` (new): puts `/opt` back to the last commit, with `git reset --hard` and `git clean`, which keeps files that Git ignores. The change is still in the shared directory. It restores files only, and does not reverse what a playbook did to the host.
+- `h e`: opens the shared directory, if there is one, and otherwise `/opt`.
+- `h g` and `h r`: as today. `h g` runs Git in `/opt`.
 
 Agents run these:
 
-- `vm-test.py apply`: tries the working directory's current state in the VM, for quick iteration.
+- `vm-test.py apply`: tries the shared directory's current state in the VM, for quick iteration.
 - `vm-test.py verify` (new): the last check before asking for review. It returns the VM to a snapshot that matches `main`, runs the playbook twice, requires 0 changes the second time, and records which version passed.
+
+### Updating the shared directory
+
+After `h c`, the shared directory still has the same changes uncommitted, on the old commit. `git pull --ff-only` refuses then, even with `--autostash`, because it would overwrite them. This works, tested 2026-12-30 with changed, new, and deleted files:
+
+```sh
+git add -A
+git stash
+git pull --ff-only
+git stash pop
+git reset
+```
+
+Git merges the stashed changes with the new commit, so what was committed disappears from the difference, and newer edits remain. If an edit conflicts with the new commit, it stops, and the stash still holds the edits. With nothing uncommitted, only the pull is needed.
+
+It runs after `h c`, at the start of `h s`, and at the end of the nightly run. It pulls from GitHub over HTTPS, which needs no login. It runs as the directory's owner, not as the user, because Git can start programs named in a repository's hooks and configuration, and agents can write those. That protects the user once the owner is the agent's own user.
 
 ### Snapshots
 
@@ -75,7 +97,7 @@ Bootstrap stops `ansible-pull`, `dnf5-automatic`, and `ai-health-monitor` from r
 
 1. Returns the VM to its `main` snapshot, so nothing from a test is carried along.
 2. Installs all package updates, and reboots.
-3. Applies `main`, as on GitHub rather than in the working directory, and requires 0 changes on a second run.
+3. Applies `main`, as on GitHub rather than in the shared directory, and requires 0 changes on a second run.
 4. Replaces the snapshot. If any step fails, it keeps the old one and says why. That failure is useful too: an update has broken something before a real host installed it, or `main` itself has a problem.
 
 `verify` runs `refresh` first when `main` has moved on or the snapshot is more than a month old. A new Fedora release gets a new VM instead, except when the upgrade itself is being rehearsed.
@@ -94,99 +116,62 @@ Roles that use the home network, such as `network_storage`, are tested against a
 
 ### The nightly run
 
-At 3 AM, ansible-pull on every host does the following. Steps 2 to 5 happen only when no test is in progress:
+At 3 AM, ansible-pull on every host does the following:
 
-1. **If a test is in progress, stops there and sends a notification.** It leaves `/opt` exactly as it is, and runs nothing. A test is in progress from the first `h t` until `h c` or `h undo`. The host may be in a state that `main` has never been applied to, so running `main` on it unattended could make things worse. The notification says to run one of those two. This is not a failure of the service.
-2. Saves any other edits in `/opt`, such as one made with `sudo`, as a patch file outside the repository, and mentions it in the notification.
-3. Resets `/opt` to `main` from GitHub.
-4. Runs the host's playbook.
-5. As the user, fast-forwards the working directory, if there is one. Git does this even when there is unfinished work, as long as the new commits do not touch the same files. If it cannot, the working directory stays as it is, and the service still succeeds: it only means that work is in progress.
-
-`h t` and `h undo` also save edits that they did not make themselves before they replace anything in `/opt`.
+1. If `/opt` has uncommitted changes, stops there and sends a notification, as today. A test is probably in progress, and running `main` on that host unattended could make things worse. The user runs `h c` or `h undo`.
+2. Updates `/opt` to `main` from GitHub, and runs the host's playbook, as today.
+3. Updates the shared directory, if there is one. If that fails, the service still succeeds: it only means that work is in progress.
 
 ## Scenarios
 
-### A playbook change on this machine
+### A change on this machine
 
-1. The user and an agent agree on a step of a plan. The nightly run has already brought the working directory up to date, or the user runs `h g pull`.
-2. The agent edits roles in the working directory. The host is unaffected, since it runs from `/opt`.
-3. The agent runs `vm-test.py apply` on the VMs that the change concerns, reads the list of changed and failed tasks, inspects the VM, and repeats until the goal is met.
-4. The agent runs `vm-test.py verify`. It then tells the user what changed and why, which tasks changed in the VM, how it checked the goal, and what the VM could not test.
-5. The user reviews the diff in the working directory, and stages what they approve. If something is wrong, they tell the agent, and the work returns to step 2.
-6. The user runs `h t`. It should make the same changes as in the VM. The user runs it again, and it should make 0 changes.
-7. The user tells the agent. The agent reads the log and inspects the host without changing it, compares the result with the VM's, and reports. It cannot use root: for a check that needs it, it prints the commands, and the user runs them and pastes the output.
-8. The user runs `h c`. GitHub, the working directory, and `/opt` now hold the same commit.
+1. The user and an agent agree on a step of a plan.
+2. The agent edits roles or dotfiles in the shared directory. The host is unaffected, since it runs from `/opt`.
+3. The agent tests it. For a role, it runs `vm-test.py apply` until the goal is met, then `vm-test.py verify`. For Emacs and Neovim, it uses the existing containers, which start in seconds. It then tells the user what changed and why, how it checked the goal, and what it could not test.
+4. The user reviews the changes in the shared directory. If something is wrong, they tell the agent, and the work returns to step 2. Otherwise they run `h s`. Dotfiles are live from here on.
+5. The user runs `h t`. It should make the same changes as in the VM. The user runs it again, and it should make 0 changes. A change to dotfiles alone may not need this.
+6. The user tells the agent. The agent reads the log and inspects the host without changing it, and reports. For a check that needs root, it prints the commands, and the user runs them and pastes the output.
+7. The user runs `h c`. GitHub, `/opt`, and the shared directory now hold the same commit.
 
-If `h t` shows a problem, the agent fixes it in the working directory and verifies it in the VM again. The earlier version stays staged, so the user's next review shows only what is new since then. If the idea is dropped, the user runs `h undo`. A package or service that the test added has to be removed separately.
+If `h t` shows a problem, the agent fixes it in the shared directory, and the user runs `h s` again. If the idea is dropped, the user runs `h undo`. A package or service that the test added has to be removed separately.
 
-If the user stops after `h t` without either, the nightly run leaves the host alone and reminds them. The host gets no updates from GitHub until they run `h c` or `h undo`. After `h undo`, the next run applies `main`; the user decides first whether anything the test did needs reversing by hand.
+The user can still edit a dotfile directly in `/opt` and commit it with `h c`, and programs that write through the symlinks, such as Neovim with `lazy-lock.json`, keep working.
 
-### A dotfile change on this machine
+### A change on another machine
 
-By an agent:
-
-1. The agent edits the dotfile in the working directory. The user's live configuration does not change.
-2. The agent tests it. For Emacs and Neovim, the most-edited configurations, it uses the existing containers: they start in seconds, need no `h t`, mount the configuration read-only, and take it from the working directory. The VM is for what a container lacks: a graphical session, the role that installs the editor, and every other dotfile.
-3. The user reviews and stages it, then runs `h t`, which puts it in `/opt`. The symlinks make it live, though a running program may have to reload it.
-4. The user runs `h c`.
-
-By the user, this is the same without the agent. A quick experiment on the live file needs `sudo`, and lasts until the next `h t`, `h undo`, or nightly run, which saves it as a patch.
-
-Neovim is the exception that needs a new habit. `:Lazy update` writes `lazy-lock.json` next to the configuration, which is in `/opt`, so it can no longer save it. Instead, `nvim-update` updates everything with the working directory's configuration, then opens Neovim's health check. The user stages and commits the lock file like any other change:
-
-```sh
-nvim-update() {
-    local config_home=~/s/homelab-automation/dotfiles
-
-    # Mason runs in a second process, so that it uses the updated plugins.
-    XDG_CONFIG_HOME="$config_home" nvim --headless '+Lazy! sync' +qa || return
-    XDG_CONFIG_HOME="$config_home" nvim --headless +MasonUpdate +MasonToolsUpdateSync +qa || return
-    XDG_CONFIG_HOME="$config_home" nvim +checkhealth
-    echo "Review and commit $config_home/nvim/lazy-lock.json"
-}
-```
-
-It is a function in `.bash_functions`, because an alias that long is hard to read. `:Lazy sync` also removes plugins that the configuration no longer lists. The commands were tested in the Neovim container on 2026-12-29, except the health check, which needs a terminal.
-
-### A playbook or dotfile change on another machine
-
-For example, a change made on desktop25:
-
-1. The user follows one of the scenarios above on desktop25, ending with `h c`, which pushes the commit.
-2. At 3 AM, or when a host that was off or asleep is next on, each other host's ansible-pull resets `/opt` to the new commit. Changed dotfiles are live from that moment.
-3. ansible-pull runs the host's playbook, which applies changed roles.
-4. If the host has a working directory that can be fast-forwarded, it is updated too.
-5. If the run fails, the user gets a notification, as today.
-
-No one has to do anything on the other hosts. The one thing that holds a host back is a test in progress on it. To avoid waiting for 3 AM, the user runs `h r` there.
-
-If another host has unfinished work in its working directory, it still gets the change through `/opt`. The working directory is fast-forwarded too, unless the change touches the same files. In that case the user merges it when they return to that work. If they run `h c` first, it stops, and they pull and test again.
+1. The user follows the scenario above on one host, ending with `h c`.
+2. At 3 AM, or when a host that was off or asleep is next on, each other host's ansible-pull updates `/opt` and runs the playbook. To avoid waiting, the user runs `h r` there.
+3. If the host has a shared directory, it is updated too. Unfinished work there stays, unless it conflicts, in which case the user or an agent resolves it when they return to it.
+4. If the run fails, or a test is in progress on that host, the user gets a notification.
 
 ## Decisions
 
-Agreed, 2026-12-29:
+Agreed, 2026-12-29, and still valid:
 
 - [x] The two ground rules. Agents test only in VMs, and in the editor containers.
 - [x] Approval comes before `h t`.
 - [x] Changes reach other hosts automatically, through GitHub and `/opt`.
-- [x] The working directory is the real repository, at `~/s/homelab-automation`, and `/opt` only receives.
-- [x] Staged means approved.
-- [x] `/opt` is writable only by root. If that is too annoying in practice, loosen it.
-- [x] When no test is in progress, the nightly run wipes uncommitted changes in `/opt`, after saving them as a patch.
-- [x] When a test is in progress, the nightly run does not touch `/opt` or run the playbook. It only notifies the user, who can wipe `/opt` with `h undo`.
-- [x] The nightly run fast-forwards the working directory when it can, and does not fail when it cannot.
+- [x] When a test is in progress, the nightly run does not touch `/opt` or run the playbook. It only notifies the user.
 - [x] `h undo`.
-- [x] `h e` opens the working directory, and has no other part in the workflow.
 - [x] Agents do not inspect anything that needs root on a real host. They print the commands, and the user runs them.
 - [x] VMs are cut off from the home network, if that is not too complicated.
 - [x] Every host can have a VM. One workstation and one server are enough day to day.
-- [x] Only two programs are known to write through the symlinks: Neovim, to `lazy-lock.json`, and Antigravity, to `~/.config/antigravity`. On the feature branch, the `antigravity` role no longer links that directory.
-- [x] Neovim's plugins are updated from the working directory, with `nvim-update`, which also updates Mason's tools and opens the health check.
 - [x] `vm-test.py refresh` updates the VMs, to start with when the snapshot is a month old.
+
+Agreed, 2026-12-30:
+
+- [x] The user and agents edit one shared directory.
+- [x] `h s` copies it to `/opt`. There is no third copy.
+- [x] `/opt` stays writable by `wheel`, instead of only by root. Anyone in `wheel` can do more damage in easier ways.
+- [x] `h s` does not check who made the edits that it finds in `/opt`.
+- [x] The user reviews in the shared directory, then runs `h s`, which does not ask. This replaces staging as the sign of approval.
+
+No longer needed: staging as approval, saving stray edits in `/opt` as patches, and `nvim-update`, since Neovim can write its lock file again.
 
 ## Limits
 
-Staging and blocked commands protect against a confused agent, not a determined one. An agent running as `sean` can read `~/.ssh`, change what is staged, or use the GitHub login, whatever this workflow says. Preventing that means running agents as their own user, or in their own VM, without the user's keys. That is step 11 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md), and the ground rules are a reason to do it sooner.
+Blocked commands protect against a confused agent, not a determined one. An agent running as `sean` can read `~/.ssh`, write to `/opt`, or use the GitHub login, whatever this workflow says. Preventing that means running agents as their own user, or in their own VM, without the user's keys. [`agent-user.md`](agent-user.md) is the plan for that. Until then, `h s` only prevents accidents.
 
 ## Building it
 
@@ -194,7 +179,7 @@ Staging and blocked commands protect against a confused agent, not a determined 
 
 The implementation is on the branch `vm-centric-workflow`. This plan is on `main`. The branch is merged into `main` only when the user decides that it is ready, because every host applies `main` at 3 AM.
 
-- **Work in a clone at `~/s/homelab-automation`, not in `/opt/homelab-automation`.** This is the working directory of the design, so it starts step 4 early. `/opt` stays on `main`, and that host keeps getting its nightly updates.
+- **Work in a clone at `~/s/homelab-automation`, not in `/opt/homelab-automation`.** This is the shared directory of the design, so it starts step 4 early. `/opt` stays on `main`, and that host keeps getting its nightly updates.
 - **Start agents in the clone, with the branch checked out.** Until the merge, `main` has neither the ground rules in `AGENTS.md` nor the blocked commands, and its `AGENTS.md` still lists `h test` as a common command. The ground rules under "Requirements" apply on `main` too.
 - **Plan changes go to `main`,** then `main` is merged into the branch. If both branches change this file, the merge can conflict.
 - **Only the user commits, merges, switches branches, and pushes.** For the clone, use plain `git`: today's `h g` and `h c` work in `/opt`. On a feature branch, `h c` would also commit to that branch but push only `main`.
@@ -255,7 +240,7 @@ Not checked:
 - The branch on any real host.
 - Codex's rules in a live session.
 - The `antigravity` role when `~/.config/antigravity` is a link whose target is gone. That is the state of every host that has pulled the merge, because the pull deletes the target before the role runs. The VM's link still had its target. **Test this in a VM before merging.**
-- `:checkhealth` in `nvim-update`, and the Mason tools that need `npm` or Java, which the Neovim container lacks.
+- The Mason tools that need `npm` or Java, which the Neovim container lacks.
 
 Known weaknesses:
 
@@ -311,41 +296,36 @@ Put the ground rules in `AGENTS.md`, correct the `ansible-commands` skill, and b
 #### 3. [ ] `verify`, `refresh`, automatic snapshots, and several VMs
 
 - **Now:** `vm-test.py` has `bootstrap`, `sync`, and `apply`. `apply` takes one VM, and `--revert SNAPSHOT` returns it to a snapshot first. Snapshots are made by hand.
-- **`verify`:** needs a name for "exactly this version". Git's tree hash fits, because it depends only on the files' content and names: `git write-tree` gives the staged version's, and a temporary index gives the working directory's without touching what is staged. The two match only when everything that was verified has been staged, which is what `h t` has to report.
-- **`refresh`:** needs `main` as on GitHub, so it must send files from a fetched commit rather than from the working directory.
+- **`verify`:** needs a name for "exactly this version". Git's tree hash fits, because it depends only on the files' content and names: `git write-tree` with a temporary index gives it for the shared directory and for `/opt`. The two match only when everything that was verified has been copied, which is what `h t` has to report.
+- **`refresh`:** needs `main` as on GitHub, so it must send files from a fetched commit rather than from the shared directory.
 - **Several VMs:** each has its own log already, but their live output would mix. Print it to the logs only, and show the lists at the end.
 - **Question:** where does `verify` record a pass? `~/.local/state/homelab-vms/` is the obvious place, but an agent can write there, so `h t` can only treat the record as information.
 - **Done when:** the logic has tests in `vms/tests/`, `refresh` keeps the old snapshot when a step fails, and two VMs pass `verify` at the same time.
 
-#### 4. [ ] The working directory
+#### 4. [ ] The shared directory
 
-- Create the clone on each host where changes are written, and move agent sessions to it.
-- Claude Code keeps its memory per directory. On desktop22, copy `~/.claude/projects/-opt-homelab-automation/memory/` to the new directory's folder.
-- Add the clone's path to the `git -C` rule in `.codex/rules/default.rules`.
-- Add `nvim-update` to `.bash_functions`.
+- Create it on each host where changes are written, and move agent sessions to it.
+- Claude Code keeps its memory per directory. Copy `~/.claude/projects/-opt-homelab-automation/memory/` to the new directory's folder.
+- Add its path to the `git -C` rule in `.codex/rules/default.rules`.
 - Look for tools and skills that assume `/opt`: `h k`, the editor containers, and `query-running-emacs`.
-- Before `/opt` on desktop22 stops being a normal repository, check it for stashes and unpushed branches. `~/s/homelab-automation-immutable` is a worktree of it, on the branch `immutable`, so it depends on `/opt/homelab-automation/.git`.
-- **Done when:** an agent started in the clone has the ground rules and its memory, and `vm-test.py apply` and both editor containers work from there.
+- **Done when:** an agent started there has the ground rules and its memory, and `vm-test.py apply` and both editor containers work from there.
 
 #### 5. [ ] Change `h`
 
-- **Now:** `roles/system/ansible_pull/templates/h.sh.j2`. `h t` runs `ansible-pull --force`, which runs whatever is in `/opt` when there are uncommitted changes. `h c` runs `git add .`, commits, and pushes.
-- **Change:** `e`, `g`, `t`, and `c`, a new `undo`, and the completion in `h_completion.bash.j2`. See "Commands".
-- `h t` exports the staged files as the user, for example with `git checkout-index`, and root copies them. The copy must delete what was deleted, but keep files that Git ignores, such as the `machine-specific.conf` links that roles create. `sync_files` in `vm-test.py` solves the same problem.
-- `h t` marks a test as in progress, and `h c` and `h undo` clear the mark. The nightly run depends on it, so it belongs in a place that only root can write.
-- **Question:** what should `h t` and `h c` do on a host without a working directory?
-- **Question:** should they work on a feature branch? This branch shows the need, and today they do not.
-- **Done when:** these work in a VM, with a local bare repository in place of GitHub: added, changed, deleted, and renamed files, an edit after staging, a failed playbook, `h undo` after a test, and new commits on the remote.
+- **Now:** `roles/system/ansible_pull/templates/h.sh.j2`. `h t` runs `ansible-pull --force`, which runs whatever is in `/opt`. `h c` runs `git add .`, commits, and pushes.
+- **Change:** a new `s` and `undo`, the update of the shared directory after `h c`, and the completion in `h_completion.bash.j2`. `h t` and `h c` otherwise stay close to what they are.
+- `h s` lists the shared directory's files with Git, run as that directory's owner. `sync_files` in `vm-test.py` has the same rules for new, deleted, and ignored files. Ignored files in `/opt`, such as the `machine-specific.conf` links that roles create, must survive.
+- `h s` creates files that `wheel` can write, and must not follow a symlink from the shared directory.
+- **Question:** what should `h s` do on a host without a shared directory?
+- **Question:** should these work on a feature branch? This branch shows the need, and today they do not.
+- Test that a hook and a `core.fsmonitor` program planted in the shared directory's `.git` never run as the user during `h s`, `h t`, or `h c`.
+- **Done when:** these work in a VM, with a local bare repository in place of GitHub: added, changed, deleted, and renamed files, an edit after `h s`, a conflict, a failed playbook, `h undo` after a test, and new commits on the remote.
 
-#### 6. [ ] The nightly run, and `/opt` writable only by root
+#### 6. [ ] The nightly run
 
-- **Now:** `ansible-pull.service` runs `ansible-pull` directly and fails when `/opt` has uncommitted changes, as it did on desktop22 on 2026-12-30. `ansible-pull-notify.sh.j2` recognizes that by its message in the log. The task "wheel group can edit" gives `wheel` write access on every run.
-- **Change:** a script in `/usr/local/bin` does the steps listed under "The nightly run". The service keeps its Snapper snapshots, its sleep lock, and its log.
-- Do this after step 5. Without the new `h t`, nobody could put a change in `/opt`.
-- Test that dotfiles still work when `/opt` is read-only for the user. Only Neovim and Antigravity are known to write through the links, but nobody has looked at every program.
-- **Question:** where do the saved patches go, and when are they deleted? They can hold anything that was in `/opt`, so only the user and root should be able to read them.
-- **Question:** does `ai-health-monitor`, which works in `/opt`, need to write there?
-- **Done when:** each of these gives the right result and notification in a VM: a clean `/opt`, a test in progress, a stray edit, no network, a failed playbook, and a working directory that cannot be fast-forwarded. The VM needs its `99-skip-in-vm.conf` for ansible-pull removed for this.
+- **Now:** `ansible-pull.service` runs `ansible-pull`, and fails when `/opt` has uncommitted changes. `ansible-pull-notify.sh.j2` recognizes that by its message in the log.
+- **Change:** update the shared directory afterward, without failing the service. The notification about uncommitted changes names `h c` and `h undo`.
+- **Done when:** each of these gives the right result and notification in a VM: a clean `/opt`, a test in progress, no network, a failed playbook, and a shared directory with unfinished work, with and without a conflict. The VM needs its `99-skip-in-vm.conf` for ansible-pull removed for this.
 
 #### 7. [ ] Documentation
 
