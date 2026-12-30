@@ -43,10 +43,15 @@ The always-on server is the hub. Every other device pairs only with it, not with
 
 ### Phones
 
-Pair a phone the same way, with two differences:
+Pair a phone the same way, with three differences:
 
 - Set the server's address to `dynamic, tcp://192.168.0.149:22000`. An IP address works whatever DNS the phone uses, and also over Tailscale, since odroidh3plus advertises the LAN's subnet there.
 - Turn off relays, global discovery, NAT traversal, and crash and usage reports in the phone's app, since the role cannot.
+- To sync over mobile data with BasicSync, open Network Conditions and uncheck "Require unmetered network".
+
+If BasicSync's web interface says that Syncthing is not listening on any address, a run condition has paused it: it neither accepts nor makes connections, whatever addresses are set. BasicSync's notification names the condition.
+
+To hide BasicSync's persistent notification, open Android's Settings, then Apps, BasicSync, Notifications, and turn off "Persistent notification when started" and "Persistent notification when stopped". Syncthing keeps running. Leave the app's overall notification permission on, since it needs that to run reliably in the background, and leave the other alerts on, since they report failures and conflicts. To see why syncing is paused, turn "Persistent notification when stopped" back on.
 
 ## Conflicts
 
