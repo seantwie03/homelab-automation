@@ -173,7 +173,9 @@ When adding a DNF/YUM repository that uses a remote RPM signing key:
 - Keep `gpgcheck: true`; use `repo_gpgcheck: true` when the upstream repository supports signed metadata.
 - Update the role README with signing key rotation instructions: fetch command, fingerprint inspection command, and the task file/fingerprint value to update.
 
-Reference implementation: `roles/apps/onepassword/tasks/main.yml`.
+Reference implementation: `roles/apps/gui/tasks/wayscriber.yml`.
+
+If the vendor's package writes the repository file itself, a file of our own changes back and forth with every update. Install an identical copy of the package's file instead, and put the settings above in `/etc/dnf/repos.override.d/<name>.repo`, which DNF 5 applies on top. Reference implementation: `roles/apps/onepassword/tasks/main.yml`.
 
 For direct remote RPM installs or release RPMs that own their repository files, such as Zoom or RPM Fusion, add retries around networked key imports and package installs:
 

@@ -15,16 +15,24 @@
         fingerprint: 3fef9748469adbe15da7ca80ac2d62742012ea22
         state: present
 
+    # Before the repository itself, so that dnf never uses it without these.
+    - name: 1password repository uses only the local key, and signed metadata
+      ansible.builtin.copy:
+        src: 1password-override.repo
+        dest: /etc/dnf/repos.override.d/1password.repo
+        owner: root
+        group: root
+        mode: 0644
+
+    # The GUI's package writes this file whenever it is installed or updated.
+    # The copy is identical, so that the two do not keep changing it.
     - name: 1password repository is enabled
-      ansible.builtin.yum_repository:
-        name: 1password
-        description: 1Password Stable Channel
-        baseurl: https://downloads.1password.com/linux/rpm/stable/$basearch/
-        enabled: true
-        gpgcheck: true
-        repo_gpgcheck: true
-        gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-1password
-        skip_if_unavailable: true
+      ansible.builtin.copy:
+        src: 1password.repo
+        dest: /etc/yum.repos.d/1password.repo
+        owner: root
+        group: root
+        mode: 0644
 
 - name: 1password CLI is installed
   ansible.builtin.package:

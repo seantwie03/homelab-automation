@@ -26,6 +26,17 @@
         gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-google
         skip_if_unavailable: true
 
+# Otherwise the package's first install replaces the repository file above with
+# one that trusts the key at a URL and does not check the repository's signature.
+- name: google chrome does not configure its own repository
+  ansible.builtin.copy:
+    content: |
+      repo_add_once="false"
+    dest: /etc/default/google-chrome
+    owner: root
+    group: root
+    mode: 0644
+
 - name: google chrome is installed
   ansible.builtin.package:
     name: google-chrome-stable

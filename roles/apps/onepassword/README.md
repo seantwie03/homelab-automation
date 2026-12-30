@@ -9,6 +9,16 @@ Autostarts 1Password GUI when user specified in `user` variable logs in.
 The 1Password RPM signing key is checked into this role and deployed to `/etc/pki/rpm-gpg/RPM-GPG-KEY-1password`.
 The DNF repository uses that local key file instead of the upstream key URL so unattended updates cannot automatically trust a rotated remote key.
 
+## Repository File
+
+The GUI's package writes `/etc/yum.repos.d/1password.repo` whenever it is installed or updated. The role installs an identical file, so that the two do not keep overwriting each other's. That file names the upstream key URL and does not check the repository's signature, so the role puts the stricter settings in `/etc/dnf/repos.override.d/1password.repo`, which the package leaves alone. DNF 5 applies them on top. To see the result:
+
+```sh
+dnf --dump-repo-config=1password repo list | grep -E '^(gpgkey|gpgcheck|repo_gpgcheck|pkg_gpgcheck|skip_if)'
+```
+
+If every playbook run after a 1Password update changes `1password.repo`, the package's version of the file has changed. Copy it from `/etc/yum.repos.d/1password.repo` after an update to `roles/apps/onepassword/files/1password.repo`, and check that the override still covers what it sets.
+
 ## Signing Key Rotation
 
 If 1Password rotates its RPM signing key, package updates may fail until this role is updated.
