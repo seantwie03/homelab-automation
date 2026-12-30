@@ -2,8 +2,7 @@
 
 ## Expected Mounts
 
-Read `nfs_mounts` and `bind_mounts` from the role defaults and host variables.
-Then compare them with the deployed configuration:
+Read `nfs_mounts` from the role defaults and host variables. Then compare it with the deployed configuration:
 
 ```sh
 findmnt --fstab
@@ -11,28 +10,22 @@ systemctl list-units --type=automount --all
 systemctl list-units --type=mount --all
 ```
 
-Every configured path should have a generated automount unit. Because these
-mounts use `x-systemd.automount`, the corresponding mount unit may remain
-inactive until the path is accessed.
+NFS shares are mounted only on request, so they have no automount unit, and an
+inactive mount unit is normal.
 
 ## Trigger And Verify
 
-For each configured NFS path:
+For each configured NFS path, as `user` and without `sudo`:
 
 ```sh
-ls /srv/tier1 >/dev/null
+mount /srv/tier1
 findmnt /srv/tier1
+umount /srv/tier1
 ```
 
-Use the actual configured paths. A successful access should activate the mount
-without delaying boot when the server is unavailable.
-
-For bind mounts, verify that the source and destination expose the same
-filesystem content:
-
-```sh
-findmnt /home/sean/u
-```
+Use the actual configured paths. The options that `findmnt` prints should
+include `softerr`, `timeo=50`, and `retrans=2`. Leave a share mounted if it was
+mounted before the check.
 
 ## Failures
 

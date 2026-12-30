@@ -13,13 +13,17 @@
   loop_control:
     label: "{{ item.path }}"
 
-- name: automount configured for nfs shares
+# Mounted only on request, by the user, so nothing waits for the server until
+# then. When the server stops answering, softerr returns an error to programs
+# instead of making them wait forever. In a VM test, that took 45 to 90 seconds
+# per request, longer than timeo and retrans suggest.
+- name: nfs shares can be mounted on request
   ansible.posix.mount:
     path: "{{ item.path }}"
     src: "{{ item.server }}:{{ item.path }}"
     fstype: nfs
     boot: false
-    opts: x-systemd.mount-timeout=10,x-systemd.automount,x-systemd.idle-timeout=10min,nofail,softreval
+    opts: user,softerr,softreval,timeo=50,retrans=2,retry=0
     state: present
   loop: "{{ nfs_mounts }}"
   notify: restart remote-fs.target

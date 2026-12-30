@@ -3,7 +3,7 @@
 ## Current state (2026-12-29)
 
 - **Every host has run the temporary cleanup tasks,** and they are deleted from the playbooks.
-- **Next:** step 7a replaces the network shares, which lock up KDE away from the LAN. Step 4 is done. The org files now sync with Syncthing on every host, so what remains is the phone, `/source`, and the sensitive documents. Suggested next: the read-only check of `/source`, the first item under "Source code" in 7a.
+- **Next:** step 7a replaces the network shares, which lock up KDE away from the LAN. Step 4 is done. The org files now sync with Syncthing on every host and the phone, so what remains is `/source` and the sensitive documents. Decided 2026-12-29: `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. Next: run desktop25's playbook, as "Then" in 7a describes; desktop22's has run.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
@@ -184,9 +184,9 @@ Done early, before the VM test loop, by hand from Fedora 45's KDE ISO (`Fedora-K
 
 ### 7a. Replace the network shares
 
-Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and bound `/srv/tier1/docs` to `~/u` until the org files moved. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 still use the role; x1carbon18 does not, so it had no org files.
+Added 2026-12-29. It comes before the reinstalls, so they never set up the old mounts. The `network_storage` role mounts `/srv/tier1`, `/srv/tier2`, and `/source` from odroidh3plus over NFS, and bound `/srv/tier1/docs` to `~/u` until the org files moved. Away from the LAN, the mounts lock up KDE until a reboot. They also cause most of desktop25's boot errors. desktop22 and desktop25 kept the role; x1carbon18 did not have it, so it had no org files, until 2026-12-29, when the role was added there with the shares mounted only on request.
 
-The likely cause of the lockups, not confirmed: the mounts set neither `soft` nor a short `timeo`, so NFS's default, `hard`, applies, and a program that touches a share waits without limit for the server. The automounts start that wait whenever something looks at the path.
+The cause of the lockups, reproduced in `x1carbon18-kde-vm` on 2026-12-29: the automounted bind mount of `/srv/tier1/docs` on `~/u`. When something touched `~/u` while `/srv/tier1` was mounted and the server was unreachable, systemd's main process checked the bind mount's source itself and froze, since NFS's default, `hard`, waits without limit. `systemctl` and new logins then hung until the server was back. The NFS automounts alone did not freeze systemd, only programs that touched the shares.
 
 The direction, by kind of data:
 
@@ -196,8 +196,9 @@ The direction, by kind of data:
 
 Source code:
 
-- [ ] Next, not started: write a read-only script and run it on odroidh3plus or a desktop, since x1carbon18 does not mount `/source`. Before retiring `/source`, check it for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
-- [ ] Clone what is still in use into `~/s`, then remove `/source` from `network_storage` and from the `nfs` role's exports. Keep the data on odroidh3plus until the clones have been in use for a while.
+- [x] Decided 2026-12-29: stop mounting `/source` now, and move each project to `~/s` when it is next worked on. The data stays on odroidh3plus. A clone from there brings unpushed commits on branches, but not stashes, uncommitted changes, or ignored files, so check for those first.
+- [ ] Before deleting the data: write a read-only script and run it on odroidh3plus, since no other host mounts `/source` any more. Check `/source` for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
+- [ ] Once the projects in use have moved to `~/s`, remove `/source` from the `nfs` role's exports. Keep the data on odroidh3plus until the clones have been in use for a while.
 
 Org files:
 
@@ -206,11 +207,11 @@ Org files:
   - A systemd sandbox hides everything but Syncthing's state and `syncthing_folders`, so the sensitive documents beside the org files on odroidh3plus cannot be shared by mistake. The role also refuses a folder on a network mount.
   - Decided 2026-12-29: no relays or global discovery. Devices sync on the LAN, or over Tailscale when it is on.
 - [x] Done 2026-12-29, and edits sync both ways: run both hosts' playbooks, then pair them by hand and share only `/srv/tier1/docs/org`, as the role's README describes, with a password on each web interface. Its parent, `/srv/tier1/docs`, holds the sensitive documents and must never be shared.
-- [ ] Pair the phone, as the `syncthing` role's README describes. The phone runs Android and already uses Bloom for org files.
-  - Recommended 2026-12-29, not yet installed: [BasicSync](https://github.com/chenxiaolong/BasicSync), through Obtainium, with the `arm64-v8a` APK. Verify the first APK's signature, allow direct file access, and exempt it from battery optimization. Point Bloom at the same folder.
+- [x] Done 2026-12-29: pair the phone, as the `syncthing` role's README describes. The phone runs Android and already uses Bloom for org files.
+  - Uses [BasicSync](https://github.com/chenxiaolong/BasicSync), through Obtainium, with the `arm64-v8a` APK. Verify the first APK's signature, allow direct file access, and exempt it from battery optimization. Point Bloom at the same folder.
   - Turn off relays, global discovery, and NAT traversal by hand, since no role configures the phone.
-  - It uses NextDNS as its Private DNS, which cannot be on together with Tailscale, so expect it to sync mostly on the LAN.
-  - CIFS Document Provider is to be deleted once this works. It is also how the phone reaches the other documents on `/srv/tier1`, over Samba, so decide first whether the phone still needs them.
+  - It syncs on the LAN, and over mobile data with Tailscale on, once BasicSync's "Require unmetered network" is unchecked. It uses NextDNS as its Private DNS, which cannot be on together with Tailscale, so expect it to sync mostly on the LAN.
+- [x] Delete CIFS Document Provider from the phone, now that Syncthing works there. It is also how the phone reaches the other documents on `/srv/tier1`, over Samba, so decide first whether the phone still needs them.
 - [x] Done on both desktops 2026-12-29: after the org files sync between odroidh3plus and x1carbon18, move the desktops. Not before: their timers apply a commit the same night, and Emacs would then start an empty inbox in the new `~/u`. In each desktop's playbook, add the temporary `pre_tasks` below, `bind_mounts: []` on `network_storage` so that it does not mount `~/u` again, and the `syncthing` role. The run replaces the mount with an empty directory and leaves the files on odroidh3plus alone; `/srv/tier1` stays mounted. Tested in the VM 2026-12-29, with a local directory in place of the NFS share.
 
   ```yaml
@@ -240,18 +241,19 @@ Org files:
 
 Sensitive documents:
 
-- [ ] Undecided; the agent's suggestion on 2026-12-29 was SFTP, which is encrypted, needs a login, and needs no permanent mount. Decide how they are reached, and at what path, now that `~/u` holds the org files. NFS is the first idea, but the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. Compare:
+- [x] Decided 2026-12-29: they stay on `/srv/tier1` over NFS, since they are rarely used. Known weakness: the `nfs` role's exports let any device on the LAN or the tailnet read and write the files as `sean`, without a password, and NFS sends them unencrypted on the LAN. The alternatives, if that matters later:
   - NFS exported only to the tailnet, which encrypts it and identifies each device.
   - SFTP, through `sshfs` or Dolphin, which is encrypted and uses the SSH keys in 1Password.
   - Samba, whose role already exists, with its password and encryption required.
-- [ ] If they are mounted, mount them only on request, with no automount, and with options that make an unreachable server return an error instead of waiting. Test it by cutting the VM off from the server while Dolphin has the mount open.
+- [x] The `network_storage` role mounts the shares only on request, with no automount, and with options that make an unreachable server return an error instead of waiting. Tested 2026-12-29 in `x1carbon18-kde-vm`, cut off from a stand-in NFS server. With nothing mounted, KDE and systemd were unaffected, and Dolphin listed the shares without mounting them. With a share left mounted, Plasma, KWin, and systemd still answered, but Dolphin and `df` froze, and requests failed only after 45 to 90 seconds, so unmount before leaving.
 - [ ] Narrow the server's exports to match the choice. The Samba shares export the same files.
 
 Then:
 
-- [ ] Decide whether the desktops still need `/srv/tier1` and `/srv/tier2` for anything else, such as media.
-- [ ] Remove `network_storage` from `desktop22.yml` and `desktop25.yml`, with temporary `tasks:` that delete its `/etc/fstab` entries and mount points. Delete a mount point only when nothing is mounted there and it is empty.
-- [ ] Update what names the old paths: `docs/emacs-kiro-multi-root-projects.md`, the Windows guide, the comment in `dotfiles/bash/.bash_functions`, and steps 8 and 8d of this plan, which test the NFS mounts.
+- [x] Decided 2026-12-29: the desktops keep `/srv/tier1` and `/srv/tier2`, mounted on request, since they are used rarely.
+- [x] Done on desktop22 2026-12-29: run its playbook with the temporary `pre_tasks` that stop the automounts and remove `/source` from `/etc/fstab`, then delete them. Both shares mount and unmount without `sudo`.
+- [ ] The same on desktop25: close whatever uses the shares, run its playbook, then delete its `pre_tasks`.
+- [ ] Update what names the old paths: `docs/emacs-kiro-multi-root-projects.md`, the Windows guide, and steps 8 and 8d of this plan, which test the NFS mounts.
 
 ### 7b. Reinstall the desktops
 

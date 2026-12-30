@@ -24,8 +24,6 @@
     - role: tailscale
     - role: nextdns
     - role: network_storage
-      vars:
-        bind_mounts: [] # ~/u is synced by syncthing instead
     - role: syncthing
     - role: libvirt
     - role: nodejs

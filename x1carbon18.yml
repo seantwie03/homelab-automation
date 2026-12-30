@@ -20,6 +20,7 @@
     - role: tailscale
     - role: syncthing
     - role: nextdns
+    - role: network_storage
     - role: nodejs
     - role: python
     - role: rust

@@ -1,7 +1,17 @@
 # Network Storage
 
-This role mounts remote NFS shares and configures local bind mounts on a client machine.
-All mounts use `x-systemd.automount` and `nofail` so that an unreachable server never blocks boot.
+This role sets up remote NFS shares on a client machine.
+
+NFS shares are mounted only on request, so an unreachable server never blocks boot or a program that looks at the path. Until a share is mounted, its mount point is an empty directory. Mount and unmount one as `user`, without `sudo`:
+
+```sh
+mount /srv/tier1
+umount /srv/tier1
+```
+
+A share stays mounted until it is unmounted or the host shuts down. If the server stops answering, programs using the share, and any that check every mount, such as `df`, freeze for a minute or more per request, then get a "timed out" error (`softerr`) instead of waiting forever. Unmount the shares before leaving the LAN; `sudo umount -l /srv/tier1` detaches one that is stuck. A write interrupted that way can leave a damaged file, so do not keep git repositories on these shares. Programs cannot be run from a share, since the `user` option implies `noexec`.
+
+Never automount a bind mount whose source is a directory on an NFS share, as this role once did for `~/u`: systemd's main process checks the source itself, so when the server is unreachable, all of systemd freezes, and `systemctl` and new logins hang until the server is back.
 
 The `ansible.posix` collection must be available.
 
@@ -11,13 +21,9 @@ The `ansible.posix` collection must be available.
 
 `network_share_group` / `network_share_gid`: Group name and GID created on the client to match server-side share permissions. The `user` is added to this group automatically.
 
-`nfs_mounts`: List of NFS shares to automount. Each entry requires:
+`nfs_mounts`: List of NFS shares to mount on request. Each entry requires:
 - `server`: Hostname or IP of the NFS server.
 - `path`: Absolute path of the export on the server (also used as the local mount point).
-
-`bind_mounts`: List of local bind mounts to automount. Each entry requires:
-- `src`: Source directory to expose at a second path.
-- `path`: Local mount point.
 
 `samba_mounts` *(disabled)*: List of CIFS shares. Currently commented out. Each entry requires `server` and `share`.
 
@@ -41,9 +47,4 @@ The `ansible.posix` collection must be available.
             path: /srv/tier1
           - server: odroidh3plus
             path: /srv/tier2
-          - server: odroidh3plus
-            path: /source
-        bind_mounts:
-          - src: /srv/tier1/docs
-            path: /home/sean/u
 ```
