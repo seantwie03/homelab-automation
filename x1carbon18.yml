@@ -9,16 +9,6 @@
     uid: 1000
     gid: 1000
 
-  # Delete this section once this host has run it.
-  pre_tasks:
-    - name: nfs shares are not mounted directly in /srv
-      ansible.posix.mount:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /srv/tier1
-        - /srv/tier2
-
   roles:
     - role: ansible_pull
     - role: dnf

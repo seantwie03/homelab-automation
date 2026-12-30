@@ -2,6 +2,9 @@
 - name: setup btrfs maitenance
   ansible.builtin.include_tasks: btrfs-maintenance.yml
 
+- name: setup subvolumes
+  ansible.builtin.include_tasks: subvolumes.yml
+
 - name: setup btrbk
   ansible.builtin.include_tasks: btrbk.yml
 

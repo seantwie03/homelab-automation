@@ -1,3 +1,4 @@
+#jinja2: lstrip_blocks: True
 # /etc/btrbk/btrbk.conf
 # This file is managed by Ansible. DO NOT EDIT MANUALLY.
 
@@ -14,8 +15,13 @@ volume {{ vol_group.volume }}
     snapshot_dir {{ vol_group.snapshot_dir }}
     snapshot_preserve_min latest
     snapshot_preserve {{ vol_group.snapshot_preserve }}
-    {% for subvol_name in vol_group.subvolumes %}
-    subvolume {{ subvol_name }}
+    {% for subvol in vol_group.subvolumes %}
+    {% if subvol is mapping %}
+    subvolume {{ subvol.name }}
+        snapshot_preserve {{ subvol.snapshot_preserve }}
+    {% else %}
+    subvolume {{ subvol }}
+    {% endif %}
     {% endfor %}
 
 {% endfor %}

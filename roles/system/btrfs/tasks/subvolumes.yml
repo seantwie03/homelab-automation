@@ -1,0 +1,49 @@
+---
+- name: packages for subvolumes are installed
+  ansible.builtin.package:
+    name: btrfs-progs
+    state: present
+
+- name: subvolumes exist
+  community.general.btrfs_subvolume:
+    name: /{{ item.name }}
+    filesystem_uuid: "{{ btrfs_root_uuid }}"
+    automount: true
+    state: present
+  loop: "{{ btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: subvolumes are mounted
+  ansible.posix.mount:
+    path: "{{ item.path }}"
+    src: UUID={{ btrfs_root_uuid }}
+    fstype: btrfs
+    opts: subvol={{ item.name }},compress=zstd:1
+    state: mounted
+  loop: "{{ btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# The group bits must stay rwx: on a directory with an ACL, such as one that the
+# agent_user role shares, they limit every entry in it.
+- name: mounted subvolumes belong to {{ user }}
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0770
+  loop: "{{ btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# A new subvolume's top directory has no SELinux label.
+- name: mounted subvolumes have their SELinux type
+  ansible.builtin.command:
+    argv: [restorecon, -v, "{{ item.path }}"]
+  loop: "{{ btrfs_subvolumes }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: btrfs_subvolume_labels
+  changed_when: "'Relabeled' in btrfs_subvolume_labels.stdout"

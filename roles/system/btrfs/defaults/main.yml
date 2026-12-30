@@ -1,10 +1,24 @@
 ---
+# Subvolumes at the top level of the root file system, each mounted at its path
+# and owned by the playbook's user. A rollback of / leaves them alone.
+btrfs_subvolumes:
+  - name: srv-s
+    path: /srv/s
+  - name: srv-u
+    path: /srv/u
+
+# An entry in subvolumes is a path relative to volume, or a mapping with a name
+# and a snapshot_preserve of its own.
 btrbk_volumes:
   - volume: /
     snapshot_dir: /.btrbk_snapshots
     snapshot_preserve: 24h 7d 4w
     subvolumes:
       - home
+      - name: srv/s
+        snapshot_preserve: 4h 1d
+      - name: srv/u
+        snapshot_preserve: 4h 1d
 
 # Settings in /etc/snapper/configs/root, applied with snapper set-config.
 snapper_root_config:

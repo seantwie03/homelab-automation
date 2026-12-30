@@ -1,0 +1,14 @@
+---
+agent_user_name: dev-bot3246
+agent_user_uid: 1500
+
+# Directories that the user and the agent both edit. They must exist already; the
+# btrfs role creates these two.
+agent_user_shared_dirs:
+  - /srv/s
+  - /srv/u
+
+# Git refuses to work in a repository that another user owns, unless it is
+# below one of these.
+agent_user_git_dirs:
+  - /srv/s

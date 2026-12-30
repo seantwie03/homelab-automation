@@ -1,0 +1,24 @@
+---
+- name: shared directories are read
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ agent_user_shared_dirs }}"
+  register: agent_user_shared_dir_stats
+
+# The btrfs role creates them from a list of its own, which can differ.
+- name: shared directories exist
+  ansible.builtin.assert:
+    that: item.stat.isdir | default(false)
+    fail_msg: >-
+      {{ item.item }} in agent_user_shared_dirs is not a directory.
+      Does btrfs_subvolumes, from the btrfs role, have the same path?
+    quiet: true
+  loop: "{{ agent_user_shared_dir_stats.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: agent user tasks
+  ansible.builtin.import_tasks: user.yml
+
+- name: shared directory tasks
+  ansible.builtin.import_tasks: shared-dirs.yml

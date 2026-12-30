@@ -1,0 +1,38 @@
+#!/bin/bash
+# Managed by Ansible.
+#
+# Runs a command as {{ agent_user_name }}, in a transient service of that user's systemd
+# manager. Stopping this script stops the service, with everything the command
+# started. Plain sudo would leave those processes running, since a user may not
+# signal another user's processes.
+
+agent_user={{ agent_user_name }}
+
+if [ "$#" -eq 0 ]; then
+    echo "Usage: agent-run COMMAND [ARGUMENT...]" >&2
+    exit 2
+fi
+
+unit="agent-run-$$"
+as_agent=(sudo -n -H -u "$agent_user" -- env "XDG_RUNTIME_DIR=/run/user/$(id -u "$agent_user")")
+
+if ! "${as_agent[@]}" test -x "$PWD"; then
+    echo "agent-run: $agent_user cannot enter $PWD" >&2
+    exit 1
+fi
+
+"${as_agent[@]}" systemd-run --user --quiet --collect --pipe --wait --unit="$unit" \
+    --working-directory="$PWD" --property=TimeoutStopSec=3 \
+    bash -lc 'exec "$@"' bash "$@" <&0 &
+run_pid=$!
+
+# Called by the trap.
+# shellcheck disable=SC2329
+stop() {
+    trap '' TERM INT HUP
+    "${as_agent[@]}" systemctl --user stop "$unit" 2>/dev/null
+    exit 143
+}
+trap stop TERM INT HUP
+
+wait "$run_pid"

@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on desktop25, and the other two workstations apply it at their next ansible-pull run. Step 3 is next. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, is done on desktop25. Next is `org-directory` in Emacs, then moving the org files. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -20,6 +20,7 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 - **The wrapper** starts an agent in a systemd service of its user, so that closing the agent-shell buffer stops everything the agent started.
 - **Emacs** uses the wrapper only for the harnesses that run as `dev-bot3246`, Claude Code and Antigravity. That is in `init.el`, so Kiro on the work machine is not affected.
 - **VMs** are shared: `sean` and `dev-bot3246` can work on the same one. They are for teaching and testing, and nothing in them has to be protected from the agent.
+- **`agent-run`** is the wrapper's name. The `agent_user` role installs it, and its [README](roles/system/agent_user/README.md) describes it.
 - **Harness configuration** for `dev-bot3246` is in the role, as `copy` and `template` tasks, not in `dotfiles/`.
 
 ## Steps
@@ -37,36 +38,38 @@ Either way, `dev-bot3246` cannot use `kslauncher`'s SSH keys, which are in `sean
 
 **Done when:** `sean` and `dev-bot3246` can both reach the same VM over SSH, start, snapshot, and revert it, and `vm-test.py apply` works as `dev-bot3246`. With polkit, also: `dev-bot3246` cannot define a VM or attach a disk.
 
-### 2. [ ] Lock the NFS shares away
+### 2. [x] Lock the NFS shares away
 
 - [x] The `network_storage` role mounts the shares in `/srv/nfs`, which only root and the `networkshare` group can enter. The role adds `sean` to the group, and `dev-bot3246` must not join it. Written and tested in `x1carbon18-kde-vm` 2026-12-30, with a stand-in NFS server. In the old layout, another user could mount a share, read it, and write to it. Now that user can do none of these, except run `mount`, which the `user` option allows, without being able to see into the share.
 - [x] Temporary `pre_tasks` in the three workstations' playbooks unmount `/srv/tier1` and `/srv/tier2`, and remove their entries and empty directories.
 - [x] Done on desktop25 2026-12-30: both shares mount and unmount in the new place, and its `pre_tasks` are deleted.
-- [ ] The same on desktop22 and x1carbon18: run the playbook, then delete its `pre_tasks`. On odroidh3plus, `/srv/tier1` and `/srv/tier2` are the real directories, and stay where they are.
+- [x] Done on desktop22 and x1carbon18 2026-12-30: their playbooks ran without failures, and their `pre_tasks` are deleted. On odroidh3plus, `/srv/tier1` and `/srv/tier2` are the real directories, and stay where they are.
 
-### 3. [ ] Shared directories
+### 3. [ ] The agent user and the shared directories
 
-- Create `/srv/s` and `/srv/u` as btrfs subvolumes that belong to `sean`.
-- Give `dev-bot3246` access with an ACL, and with a default ACL that new files inherit. The default ACL names `sean` too, so that `sean` can write to files that the agent creates. The spike tested an ACL for a group, with the usual umask; one for a user works the same way, but repeat the Git and Claude Code tests with it.
-- A program that sets a file's mode itself can take the agent's access away: `chmod 644` leaves an ACL entry that is only good for reading, checked 2026-12-30. Syncthing does that unless its "Ignore Permissions" option is on for the folder, so turn it on for `/srv/u`.
-- Mark the repositories in `/srv/s` as safe in `/etc/gitconfig`, since Git refuses to work in one that another user owns.
-- Take few btrbk snapshots of the two: 2 hourly and 2 daily. odroidh3plus has snapshots of the org files, and GitHub has the source code. They cover only work that has not been synced or pushed. The btrbk template sets retention for each volume, so it needs a setting for each subvolume, which btrbk supports.
-- Move the org files on the workstations: change `syncthing_folders`, and move the folder in Syncthing. odroidh3plus keeps its copy in `/srv/tier1/docs/org`. Move one host first, and keep a copy of the files until it has synced.
-- Set `org-directory` in `init.el` to the first of these that exists: `/srv/u`, on the homelab's workstations; `~/u/org`, on the work machine, which sets it in `machine-specific.el` now; and `~/u`, for a host whose files have not moved yet. Look for other uses of `~/u`, such as in the `syncthing` role's documentation.
-- Move projects from `~/s` when they are next worked on.
+The first part includes the wrapper, the `sudo` rule, and lingering, so that a script can repeat the spike's tests as the agent user.
 
-**Done when:** each user can edit, commit, and delete what the other made in both places, a file that arrives through Syncthing is writable by both, a change syncs both ways, and btrbk keeps the few snapshots intended.
+- [x] Write the `agent_user` role, and test it in `x1carbon18-kde-vm`. Done 2026-12-30: the second run makes 0 changes, `check-agent-user.sh` passes, also after a reboot, and it fails when the isolation, the default ACL, or the wrapper is broken on purpose. The role creates:
+  - `dev-bot3246`, with a home directory that is a btrfs subvolume, so that btrbk leaves it out.
+  - ACLs on `/srv/s` and `/srv/u` for `sean` and `dev-bot3246`. The `btrfs` role creates the two directories, with or without the agent user. They are subvolumes at the top level of the file system, since a rollback of `/` leaves behind subvolumes inside it.
+  - The wrapper `agent-run`, its `sudo` rule, and Git's `safe.directory` for `/srv/s`.
+- [x] btrbk can keep a different number of snapshots for each subvolume: 4 hourly and 1 daily of `/srv/s` and `/srv/u`. odroidh3plus has snapshots of the org files, and GitHub has the source code, so these cover only work that has not been synced or pushed.
+- [x] Run it on desktop25: the playbook twice, then `roles/system/agent_user/scripts/check-agent-user.sh` as `sean`. Done 2026-12-30: the second run made 0 changes, and all checks passed, including the X11 one, which the VM could not run.
+- [ ] Set `org-directory` in `init.el` to the first of these that exists: `/srv/u`, on the homelab's workstations; `~/u/org`, on the work machine, which sets it in `machine-specific.el` now; and `~/u`, for a host whose files have not moved yet. The role creates `/srv/u` before the files move, so an empty `/srv/u` must not count. Do this before moving the first host.
+- [ ] Move the org files on the workstations, one host at a time: change `syncthing_folders`, move the folder in Syncthing, and turn on its "Ignore Permissions" option, since Syncthing otherwise sets each file's mode, which takes the agent's write access away. Keep a copy of the files until the host has synced. odroidh3plus keeps its copy in `/srv/tier1/docs/org`. Look for other uses of `~/u`, such as in the `syncthing` role's documentation.
+- [ ] Add the role to desktop22 and x1carbon18. Both get `/srv/s` and `/srv/u` from the `btrfs` role before that.
+- [ ] Move projects from `~/s` when they are next worked on. Files that are moved in, rather than created there, need the repair command from the role's README.
 
-### 4. [ ] A role for the agent user
+**Done when:** the check script passes on each workstation, a file that arrives through Syncthing is writable by both users, a change syncs both ways, and btrbk keeps the few snapshots intended.
+
+### 4. [ ] The rest of the agent user's setup
 
 - Access to `/opt/homelab-automation`, with an ACL as in step 3. The `ansible_pull` role's task "wheel group can edit" can stay as it is: a test on 2026-12-30 with its `chmod` kept the ACL entry working. `dev-bot3246` must not join `wheel`, which grants `sudo`.
 - The ACL has to cover `.git`, and files that root creates there in ansible-pull.
-- The user, lingering, the `sudo` rule, the wrapper, and a home directory that is a btrfs subvolume, so that btrbk leaves it out.
-- The user's name is a variable, and nothing assumes that there is only one bot.
 - Harness configuration, the Git identity, and the mise tools. Compare with the harness rules on the branch `vm-centric-workflow`, some of which the separate user makes unnecessary.
 - The user signs in to each harness by hand, over SSH or in a terminal, once per host.
 
-**Done when:** the playbook makes 0 changes on its second run in a VM, and the spike's isolation, stopping, Podman, and mise checks pass there. Both users can edit and commit in `/opt/homelab-automation`, and ansible-pull still runs afterward.
+**Done when:** the playbook makes 0 changes on its second run in a VM, and the check script and the spike's Podman and mise checks pass there. Both users can edit and commit in `/opt/homelab-automation`, and ansible-pull still runs afterward.
 
 ### 5. [ ] Emacs
 

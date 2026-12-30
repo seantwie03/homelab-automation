@@ -1,4 +1,7 @@
 ---
+# The btrfs file system that holds /, and so every subvolume in btrfs_subvolumes.
+btrfs_root_uuid: "{{ (ansible_facts['mounts'] | selectattr('mount', 'equalto', '/') | first).uuid }}"
+
 # grub-btrfs's release, installed by the pinned_install role into
 # /usr/local/lib/grub-btrfs. To update it, change the version and checksum
 # together, as README.md shows.

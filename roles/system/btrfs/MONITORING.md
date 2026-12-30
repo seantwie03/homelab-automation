@@ -10,8 +10,14 @@ btrbk -c /etc/btrbk/btrbk.conf config print
 findmnt -t btrfs -o TARGET,SOURCE,FSTYPE,OPTIONS
 ```
 
-The default configuration manages `/` and snapshots `/home`. Server hosts may
-also manage filesystems such as `/srv`.
+The default configuration manages `/` and snapshots `/home`, `/srv/s`, and `/srv/u`. Server hosts may also manage filesystems such as `/srv`.
+
+Each `path` in `btrfs_subvolumes` should be a mounted subvolume, not a plain directory. `findmnt` prints nothing for one that is not mounted:
+
+```sh
+findmnt /srv/s
+findmnt /srv/u
+```
 
 ## btrbk Snapshots
 

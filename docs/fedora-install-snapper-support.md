@@ -187,6 +187,7 @@ The rest of SysGuides' post-install script is in the playbook, so every host get
 
 - The `btrfs` role installs Snapper, creates its `root` configuration, and sets `ALLOW_USERS`, `SYNC_ACL=yes`, `TIMELINE_CREATE=no`, `NUMBER_LIMIT=35`, and `NUMBER_LIMIT_IMPORTANT=5`. It enables `snapper-cleanup.timer`, which prunes the snapshots that `ansible-pull.service` and `dnf5-automatic.service` take, and installs Btrfs Assistant on graphical systems.
 - The `btrfs` role builds grub-btrfs from a pinned release, sets Fedora's GRUB 2 paths in its configuration, and enables `grub-btrfsd.service`, which adds Snapper's snapshots to the GRUB menu.
+- The `btrfs` role creates two more top-level subvolumes, `srv-s` for source code and `srv-u` for org files, and mounts them at `/srv/s` and `/srv/u`.
 - The `cli` role sets git to push to GitHub over SSH.
 
 The `btrfs` role's [README](../roles/system/btrfs/README.md) describes these, and how to roll back.

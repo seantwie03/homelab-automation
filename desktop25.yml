@@ -14,6 +14,7 @@
     - role: dnf
     - role: libvirt
     - role: btrfs
+    - role: agent_user
     - role: fonts
     - role: onepassword
     - role: rpm_fusion

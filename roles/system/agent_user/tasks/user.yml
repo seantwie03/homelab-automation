@@ -1,0 +1,85 @@
+---
+# The user module cannot make the home directory a subvolume. As one, it stays
+# out of btrbk's snapshots of /home.
+- name: "{{ agent_user_name }} exists, with a home directory that is a btrfs subvolume"
+  ansible.builtin.command:
+    argv:
+      - useradd
+      - --create-home
+      - --btrfs-subvolume-home
+      - --user-group
+      - --uid={{ agent_user_uid }}
+      - --shell=/bin/bash
+      - --comment=Coding agent
+      - "{{ agent_user_name }}"
+    creates: /home/{{ agent_user_name }}
+  register: agent_user_created
+
+# A new subvolume's top directory has no SELinux label, and useradd copies files
+# into it before it gets one.
+- name: "{{ agent_user_name }}'s new home directory has its SELinux types"
+  ansible.builtin.command:
+    argv: [restorecon, -R, "/home/{{ agent_user_name }}"]
+  when: agent_user_created is changed  # noqa: no-handler
+  changed_when: true
+
+# Groups such as wheel, libvirt, and networkshare would undo the isolation.
+- name: "{{ agent_user_name }} is in no other group"
+  ansible.builtin.user:
+    name: "{{ agent_user_name }}"
+    groups: []
+    append: false
+
+- name: only {{ agent_user_name }} can enter its home directory
+  ansible.builtin.file:
+    path: /home/{{ agent_user_name }}
+    state: directory
+    owner: "{{ agent_user_name }}"
+    group: "{{ agent_user_name }}"
+    mode: 0700
+
+# agent-run starts agents in the user's systemd manager, which has to run
+# although the user never logs in.
+- name: "{{ agent_user_name }}'s systemd user manager always runs"
+  ansible.builtin.command:
+    argv: [loginctl, enable-linger, "{{ agent_user_name }}"]
+    creates: /var/lib/systemd/linger/{{ agent_user_name }}
+
+- name: "{{ user }} can run commands as {{ agent_user_name }} without a password"
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: /etc/sudoers.d/agent-user
+    owner: root
+    group: root
+    mode: 0440
+    validate: /usr/sbin/visudo -cf %s
+
+# Fedora aborts a service that ignores SIGTERM, which would write an agent's
+# memory to a core dump. Its drop-in for all services overrides the options that
+# agent-run gives systemd-run, but not a drop-in for these units.
+- name: directory for the settings of agent-run's services exists
+  ansible.builtin.file:
+    path: /etc/systemd/user/agent-run-.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: 0755
+
+- name: an agent that does not stop is killed without a core dump
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      [Service]
+      TimeoutStopFailureMode=kill
+    dest: /etc/systemd/user/agent-run-.service.d/no-core-dump.conf
+    owner: root
+    group: root
+    mode: 0644
+
+- name: agent-run is installed
+  ansible.builtin.template:
+    src: agent-run.sh.j2
+    dest: /usr/local/bin/agent-run
+    owner: root
+    group: root
+    mode: 0755

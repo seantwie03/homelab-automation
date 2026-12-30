@@ -9,6 +9,7 @@
     uid: 1000
     gid: 1000
     dnf_automatic_reboot: when-needed
+    btrfs_subvolumes: []
     btrbk_volumes:
       - volume: /
         snapshot_dir: /.btrbk_snapshots

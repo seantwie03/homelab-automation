@@ -1,11 +1,12 @@
 # BTRFS Ansible Role
 
-This role configures automated maintenance and local snapshotting for BTRFS filesystems. It handles four responsibilities:
+This role configures automated maintenance and local snapshotting for BTRFS filesystems. It handles five responsibilities:
 
 1.  **Scrub:** Scrubs every btrfs file system monthly with btrfsmaintenance.
-2.  **Home Snapshots:** Snapshots `/home` hourly with btrbk.
+2.  **Snapshots with btrbk:** Snapshots `/home`, `/srv/s`, and `/srv/u` hourly.
 3.  **System Snapshots:** Configures Snapper's `root` configuration, whose snapshots the `ansible_pull` and `dnf_automatic` roles take around each run, and installs Btrfs Assistant.
 4.  **Bootable Snapshots:** Builds grub-btrfs, which adds Snapper's snapshots to the GRUB menu.
+5.  **Subvolumes:** Creates and mounts the subvolumes for source code, `/srv/s`, and org files, `/srv/u`.
 
 The role expects the btrfs layout from [`docs/fedora-install-snapper-support.md`](../../../docs/fedora-install-snapper-support.md): a `root` subvolume at `/`, with `/home`, `/opt`, `/var/log`, and the other directories that must survive a rollback in subvolumes of their own.
 
@@ -30,17 +31,18 @@ sudo btrfs scrub status /
 journalctl -u btrfs-scrub.service --since '40 days ago'
 ```
 
-## 2. Home Snapshots with btrbk
+## 2. Snapshots with btrbk
 
 `btrbk.timer` runs `btrbk run`, which takes the snapshots and prunes old ones. The package's timer runs daily; the role's drop-in, `/etc/systemd/system/btrbk.timer.d/override.conf`, makes it hourly, which the hourly part of the retention needs. These snapshots are separate from the system snapshots that Snapper takes of `/`, described in section 3.
 
 The role writes `/etc/btrbk/btrbk.conf` from `btrbk_volumes`. By default:
 
-- Snapshots of the `home` subvolume go in `/.btrbk_snapshots`, on the same file system.
+- Snapshots of `/home`, `/srv/s`, and `/srv/u` go in `/.btrbk_snapshots`, on the same file system.
 - The snapshot directory is itself a subvolume, which the role creates, so Snapper's snapshots of `/` leave btrbk's snapshots out.
 - The snapshot directory is mode `0700`, owned by root. A snapshot keeps each file's mode from when it was taken, so a file made private since would stay readable to other users in older snapshots. The role also gives the directory the SELinux type the policy names for it, since a new subvolume's top directory has no label; the snapshots keep the labels of the files they hold.
 - Each snapshot is read-only and named for its subvolume and time, such as `home.20261208T140000-0600`.
-- The retention policy, `24h 7d 4w`, keeps hourly snapshots for 24 hours, then one a day for 7 days, then one a week for 4 weeks, and `snapshot_preserve_min latest` always keeps the newest.
+- The retention policy for `/home`, `24h 7d 4w`, keeps hourly snapshots for 24 hours, then one a day for 7 days, then one a week for 4 weeks, and `snapshot_preserve_min latest` always keeps the newest.
+- `/srv/s` and `/srv/u` keep 4 hourly snapshots and 1 daily one, `4h 1d`. Source code is also on GitHub, and Syncthing copies the org files to other hosts, so these cover only recent work.
 - Nested subvolumes are not part of a snapshot. The install creates subvolumes for caches, downloads, container images, the Trash, and `~/.ssh` inside the home directory, as [`docs/fedora-install-snapper-support.md`](../../../docs/fedora-install-snapper-support.md) describes, so they stay out of every snapshot.
 - `locate` skips the snapshots: the `cli` role's `plocate_prunenames` includes `.btrbk_snapshots`.
 
@@ -60,6 +62,15 @@ btrbk_volumes:
     snapshot_preserve: 24h 7d 4w 6m
     subvolumes:
       - .  # the subvolume mounted at /srv itself
+```
+
+An entry in `subvolumes` can have a retention policy of its own:
+
+```yaml
+subvolumes:
+  - home
+  - name: srv/s
+    snapshot_preserve: 4h 1d
 ```
 
 ### How to Inspect btrbk
@@ -157,4 +168,20 @@ systemctl status grub-btrfsd.service
 journalctl -u grub-btrfsd.service --since '7 days ago'
 sudo grep -c menuentry /boot/grub2/grub-btrfs.cfg
 readlink /usr/local/lib/grub-btrfs/current
+```
+
+## 5. Subvolumes
+
+The role creates each subvolume in `btrfs_subvolumes` at the top level of the root file system, mounts it at its `path` through `/etc/fstab`, and makes the playbook's `user` its owner. By default these are `srv-s` at `/srv/s`, for source code, and `srv-u` at `/srv/u`, for org files. A host that needs none sets `btrfs_subvolumes: []`, and leaves them out of `btrbk_volumes`.
+
+They are at the top level because a rollback replaces the `root` subvolume, and would leave behind any subvolume nested inside it.
+
+Mounting a subvolume hides what is already in the directory at its `path`, so move any files there out of the way first. Removing an entry from the list leaves the subvolume, its mount, and its files in place.
+
+### How to Inspect the Subvolumes
+
+```bash
+sudo btrfs subvolume list / | grep srv-
+findmnt /srv/s
+findmnt /srv/u
 ```

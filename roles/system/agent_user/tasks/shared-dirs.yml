@@ -1,0 +1,44 @@
+---
+- name: packages for shared directories are installed
+  ansible.builtin.package:
+    name:
+      - acl
+      - git-core
+    state: present
+
+- name: both users can use the shared directories
+  ansible.posix.acl:
+    path: "{{ item }}"
+    etype: user
+    entity: "{{ agent_user_name }}"
+    permissions: rwx
+    state: present
+  loop: "{{ agent_user_shared_dirs }}"
+
+# New files and directories inherit these. {{ user }} needs an entry too, for
+# what the agent creates and therefore owns.
+- name: both users can edit whatever is created in the shared directories
+  ansible.posix.acl:
+    path: "{{ item.0 }}"
+    default: true
+    etype: user
+    entity: "{{ item.1 }}"
+    permissions: rwx
+    state: present
+  loop: "{{ agent_user_shared_dirs | product([user, agent_user_name]) }}"
+  loop_control:
+    label: "{{ item.0 }}, {{ item.1 }}"
+
+- name: git accepts repositories in shared directories, whoever owns them
+  ansible.builtin.blockinfile:
+    path: /etc/gitconfig
+    create: true
+    owner: root
+    group: root
+    mode: 0644
+    marker: "# {mark} ANSIBLE MANAGED BLOCK agent_user"
+    block: |
+      [safe]
+      {% for dir in agent_user_git_dirs %}
+          directory = {{ dir }}/*
+      {% endfor %}

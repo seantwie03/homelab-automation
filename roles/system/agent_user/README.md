@@ -1,0 +1,68 @@
+# Agent User
+
+This role creates a user that coding agents run as, `agent_user_name`, and gives it access to the directories that it shares with `user`, who starts the agents. An agent then cannot read `user`'s home directory, use `sudo`, or signal `user`'s processes. This guards against a confused agent, not a malicious one.
+
+The agent user gets no groups beyond its own, and the role removes any it finds. Groups such as `wheel`, `libvirt`, and `networkshare` would undo the isolation.
+
+## Running a Command as the Agent User
+
+```sh
+agent-run COMMAND [ARGUMENT...]
+```
+
+`agent-run` runs the command in the current directory, with the agent user's login environment, and passes standard input and output through as pipes. It does not provide a terminal, and does not pass on the caller's environment variables. In a directory that the agent user cannot enter, it prints an error and does not run the command.
+
+The command runs in a service of the agent user's systemd manager. Stopping `agent-run` stops that service, with everything the command started. Plain `sudo` would leave those processes running, since `user` may not signal another user's processes. Lingering, which the role enables, keeps the systemd manager running although the agent user never logs in.
+
+A command that ignores the request to stop is killed after 3 seconds. Fedora's default is to abort it, which would write its memory, logins included, to a core dump, so the role changes that for these services.
+
+## Shared Directories
+
+The `btrfs` role, which this role depends on, creates `/srv/s` and `/srv/u`, and snapshots them. This role only adds the ACLs. `user` owns each directory in `agent_user_shared_dirs`, the agent user has an ACL entry on it, and both have default entries that everything created inside inherits. So each can edit and delete what the other made, whatever their umask. Users other than these two have no access.
+
+Two things take access away from the other user:
+
+- **Setting a file's mode.** With an ACL, the mode's group bits limit every entry. After `chmod 644`, the other user can only read the file, and after `chmod 600`, not even that. A program that creates private files does the same, such as `mktemp`.
+- **Moving files in.** `mv` and `cp -a` keep a file's old permissions, so it does not inherit any. Plain `cp -r` creates new files, which do.
+
+This gives both users access again, to everything in `DIRECTORY`. Run it as root, since each user can only change files of their own:
+
+```sh
+sudo setfacl -R -m u:USER:rwX,u:AGENT_USER:rwX DIRECTORY
+sudo setfacl -R -d -m u:USER:rwX,u:AGENT_USER:rwX DIRECTORY
+```
+
+Git refuses to work in a repository that another user owns, so the role lists the directories in `agent_user_git_dirs` as `safe.directory` in `/etc/gitconfig`. Git then runs the hooks and settings of any repository there, as whoever runs `git`.
+
+## Snapshots
+
+The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/home` leave it out.
+
+## Checking It
+
+```sh
+roles/system/agent_user/scripts/check-agent-user.sh
+```
+
+Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, and stopping. It works in temporary directories, which it removes, and exits with an error if a check fails.
+
+## Role Variables
+
+- `user`: The user who starts agents.
+- `agent_user_name`: The agent user's name.
+- `agent_user_uid`: Its UID.
+- `agent_user_shared_dirs`: The directories that both users edit. The role fails if one does not exist, so change a path here and in the `btrfs` role's `btrfs_subvolumes` together.
+- `agent_user_git_dirs`: The directories whose repositories Git accepts, whoever owns them.
+
+The root file system must be btrfs. The `ansible.posix` and `community.general` collections must be available.
+
+## Removing the Agent User
+
+Its home directory is a subvolume, and may hold work and logins, so look through it first:
+
+```sh
+sudo loginctl disable-linger AGENT_USER
+sudo loginctl terminate-user AGENT_USER
+sudo userdel --remove AGENT_USER
+sudo rm /etc/sudoers.d/agent-user
+```
