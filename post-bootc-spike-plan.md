@@ -3,8 +3,9 @@
 ## Current state (2026-12-29)
 
 - **Every host has run the temporary cleanup tasks,** and they are deleted from the playbooks.
-- **Next:** step 7a replaces the network shares, which lock up KDE away from the LAN. Step 4 is done. The org files now sync with Syncthing on every host and the phone, so what remains is `/source` and the sensitive documents. Decided 2026-12-29: `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. Next: run desktop25's playbook, as "Then" in 7a describes; desktop22's has run.
+- **Next:** step 7a is done except on desktop25, whose timer applies it on 2026-12-30; then delete its `pre_tasks`. It replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. Step 4 is done too.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
+- **How changes are written, tested in VMs, and applied** has its own plan, [`vm-centric-workflow.md`](vm-centric-workflow.md). It builds on step 8, and its implementation is on the branch `vm-centric-workflow`.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
 ## Decision
@@ -23,7 +24,7 @@ The spike's final state, with imgman, the images, the kickstarts, the overlay ro
 
 ## Order
 
-Coding agents, step 11, come at the very end, decided 2026-12-29. The VM test loop and the rest of the workflow work, steps 8 and 9, come last before them, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and reaches the real NFS shares and tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
+Coding agents, step 11, come at the very end, decided 2026-12-29. The VM test loop and the rest of the workflow work, steps 8 and 9, come last before them, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and could reach the real tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
 
 ## 1. Document the spike
 
@@ -197,8 +198,8 @@ The direction, by kind of data:
 Source code:
 
 - [x] Decided 2026-12-29: stop mounting `/source` now, and move each project to `~/s` when it is next worked on. The data stays on odroidh3plus. A clone from there brings unpushed commits on branches, but not stashes, uncommitted changes, or ignored files, so check for those first.
-- [ ] Before deleting the data: write a read-only script and run it on odroidh3plus, since no other host mounts `/source` any more. Check `/source` for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
-- [ ] Once the projects in use have moved to `~/s`, remove `/source` from the `nfs` role's exports. Keep the data on odroidh3plus until the clones have been in use for a while.
+- [x] Decided 2026-12-29: retiring `/source` is not part of this plan. Before its data is deleted, check it on odroidh3plus for repositories with uncommitted, unpushed, or stashed work, repositories with no remote, and files that are in no repository.
+- Once the projects in use have moved to `~/s`, remove `/source` from the `nfs` role's exports. Keep the data on odroidh3plus until the clones have been in use for a while.
 
 Org files:
 
@@ -246,14 +247,14 @@ Sensitive documents:
   - SFTP, through `sshfs` or Dolphin, which is encrypted and uses the SSH keys in 1Password.
   - Samba, whose role already exists, with its password and encryption required.
 - [x] The `network_storage` role mounts the shares only on request, with no automount, and with options that make an unreachable server return an error instead of waiting. Tested 2026-12-29 in `x1carbon18-kde-vm`, cut off from a stand-in NFS server. With nothing mounted, KDE and systemd were unaffected, and Dolphin listed the shares without mounting them. With a share left mounted, Plasma, KWin, and systemd still answered, but Dolphin and `df` froze, and requests failed only after 45 to 90 seconds, so unmount before leaving.
-- [ ] Narrow the server's exports to match the choice. The Samba shares export the same files.
+- [x] Decided 2026-12-29: leave the server's NFS exports and Samba shares as they are, open to any device on the LAN or the tailnet.
 
 Then:
 
 - [x] Decided 2026-12-29: the desktops keep `/srv/tier1` and `/srv/tier2`, mounted on request, since they are used rarely.
 - [x] Done on desktop22 2026-12-29: run its playbook with the temporary `pre_tasks` that stop the automounts and remove `/source` from `/etc/fstab`, then delete them. Both shares mount and unmount without `sudo`.
-- [ ] The same on desktop25: close whatever uses the shares, run its playbook, then delete its `pre_tasks`.
-- [ ] Update what names the old paths: `docs/emacs-kiro-multi-root-projects.md`, the Windows guide, and steps 8 and 8d of this plan, which test the NFS mounts.
+- [ ] The same on desktop25: close whatever uses the shares and let ansible-pull run its playbook on 2026-12-30, then delete its `pre_tasks`.
+- [x] Done 2026-12-29: update steps 8 and 8d of this plan, which test the NFS mounts. `docs/emacs-kiro-multi-root-projects.md` stays as it is, since it is for the work machine, which still has its own `~/u`, and so does the Windows guide, which is no longer used.
 
 ### 7b. Reinstall the desktops
 
@@ -285,7 +286,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 - **No Secure Boot on desktops (2026-12-12):** without disk encryption it adds little, and leaving it off spares desktop22 and desktop25 NVIDIA MOK/module signing. Turning it on later (e.g., for kernel anti-cheat such as Easy Anti-Cheat v2) is a firmware toggle plus signed driver work.
 - **Names (2026-12-12, updated 2026-12-26):** libvirt domains and SSH aliases add `-vm` (`x1carbon18-kde-vm`, `odroidh3plus-vm`), while guest OS hostnames stay the real host names (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) so roles reading `ansible_facts['hostname']` (`kitty.yml`, `ansible_pull`, `h`) run unmodified.
 - **Shared `.ks.j2` templates with no `is_vm` flag (2026-12-26):** one workstation template (`workstation-kde.ks.j2`) and one server template (`odroidh3plus.ks.j2`) serve both VMs and bare metal using real machine properties (`system_disk` relative to `/dev`, `srv_disks`, `host_name`, `user_password_hash`, `{% if vm.ip is defined and vm.ip %}`, and `{% if vm.ssh_public_key is defined and vm.ssh_public_key %}`). Bare-metal kickstarts render from the same templates with `kslauncher render <host> --fleet vms/hardware/kslauncher.toml`.
-- **Local playbook execution + `ConditionVirtualization=no` (2026-12-26):** the runner syncs the working tree into `/opt/homelab-automation` and runs `ansible-playbook` inside the VM over SSH as `root` (with `kslauncher`'s generated key, keeping `rootpw --lock` and `sean`'s passworded `sudo` identical to bare metal). No role gets an `is_vm` branch; instead, one-time VM bootstrap writes `/etc/systemd/system/<unit>.service.d/99-skip-in-vm.conf` with `ConditionVirtualization=no` for `ansible-pull.service`, `dnf5-automatic.service`, and `ai-health-monitor.service`, so Ansible still manages their real units idempotently while systemd cleanly skips catch-up runs in VMs. Real LAN NFS shares (`network_storage`) remain reachable for capability tests; login-gated services like Tailscale stay unauthenticated.
+- **Local playbook execution + `ConditionVirtualization=no` (2026-12-26):** the runner syncs the working tree into `/opt/homelab-automation` and runs `ansible-playbook` inside the VM over SSH as `root` (with `kslauncher`'s generated key, keeping `rootpw --lock` and `sean`'s passworded `sudo` identical to bare metal). No role gets an `is_vm` branch; instead, one-time VM bootstrap writes `/etc/systemd/system/<unit>.service.d/99-skip-in-vm.conf` with `ConditionVirtualization=no` for `ansible-pull.service`, `dnf5-automatic.service`, and `ai-health-monitor.service`, so Ansible still manages their real units idempotently while systemd cleanly skips catch-up runs in VMs. The real NFS shares (`network_storage`) are not usable from a VM: odroidh3plus refused `x1carbon18-kde-vm`'s mount on 2026-12-29, probably because NAT gives its requests an unprivileged source port, so test against a stand-in NFS server; login-gated services like Tailscale stay unauthenticated.
 
 ### 8a. Remaining stack decisions
 
@@ -319,7 +320,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8d. Runner second pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
-- [ ] Capability tests, starting from the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md), whose hardware checks are in step 7b: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `odroidh3plus:/srv/tier1/...` mounts and reads cleanly. Add per-host checks as roles need them.
+- [ ] Capability tests, starting from the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md), whose hardware checks are in step 7b: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `/srv/tier1` mounts on request as `sean`, without `sudo`, from a stand-in NFS server, reads cleanly, and unmounts. Add per-host checks as roles need them.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
 
