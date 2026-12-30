@@ -18,14 +18,25 @@ inactive mount unit is normal.
 For each configured NFS path, as `user` and without `sudo`:
 
 ```sh
-mount /srv/tier1
-findmnt /srv/tier1
-umount /srv/tier1
+mount /srv/nfs/tier1
+findmnt /srv/nfs/tier1
+umount /srv/nfs/tier1
 ```
 
 Use the actual configured paths. The options that `findmnt` prints should
 include `softerr`, `timeo=50`, and `retrans=2`. Leave a share mounted if it was
 mounted before the check.
+
+## Access
+
+Only root and members of `network_share_group` can enter the directory that holds
+the mount points. Expect `drwxr-x---`, owner `root`, and that group, and only the
+intended users in it:
+
+```sh
+stat -c '%A %U:%G %n' /srv/nfs
+getent group networkshare
+```
 
 ## Failures
 

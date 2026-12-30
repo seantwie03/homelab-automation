@@ -104,14 +104,9 @@ vim.keymap.set({ "n" }, "Y", "y$", { desc = "copy to end of line"})
 vim.keymap.set({ "v" }, "Y", "$y", { desc = "copy to end of line"})
 
 -- Copy context
-vim.keymap.set({ 'v' }, '<leader>y', function()
-    local start_line = vim.fn.line('v')
-    local rel_path = vim.fn.expand('%..')
-    local lang = vim.bo.filetype
-    local lines = vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = vim.fn.mode()})
-    local code = table.concat(lines, '\n')
-    vim.fn.setreg('+', rel_path .. ':' .. start_line .. '\n```' .. lang .. '\n' .. code .. '\n```')
-end, { desc = 'Copy path:line and selection' })
+vim.keymap.set({ 'n', 'x' }, '<leader>y', file_actions.copy_with_context, {
+    desc = 'Copy line or selection with context',
+})
 
 -- Make Backspace behave more like other applications:
 -- Pressing Backspace in visual mode will delete selected text without changing the unnamed register

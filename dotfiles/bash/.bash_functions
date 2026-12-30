@@ -87,7 +87,7 @@ emg() {
 
 # Move files or directories to the trash instead of deleting them outright.
 # gio picks the trash directory belonging to each file's own filesystem, so
-# this works the same on /home and on an NFS mount such as /srv/tier1, and the
+# this works the same on /home and on an NFS mount such as /srv/nfs/tier1, and the
 # desktop Trash can restore each item to where it came from.
 rmt() {
     if [ "$#" -eq 0 ]; then

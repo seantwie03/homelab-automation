@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Nothing is built. Start with step 2. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on desktop25, and the other two workstations apply it at their next ansible-pull run. Step 3 is next. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -16,7 +16,7 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 - **`/srv/s` and `/srv/u`** hold the source code and the org files. There are no links to them from `~/s` and `~/u`.
 - **ACLs** give `dev-bot3246` access to those two directories and to `/opt/homelab-automation`. Owners, groups, modes, and `sean`'s umask stay as they are. A later bot gets an entry of its own, only where it needs one.
 - **`/opt/homelab-automation`** can be edited by `dev-bot3246`, as it can by `sean`. That is no worse than today, when agents run as `sean`. It does mean that the separate user does not protect against what is in this repository: dotfiles there are live for `sean`, and roles run as root once the user runs `h t` or commits them. Reviewing before `h t` and `h c` matters as much as it does now.
-- **NFS shares** are mounted below a directory that only `sean` can enter, such as `/srv/nfs`.
+- **NFS shares** are mounted below `/srv/nfs`, which only the `networkshare` group can enter. `dev-bot3246` is not in it.
 - **The wrapper** starts an agent in a systemd service of its user, so that closing the agent-shell buffer stops everything the agent started.
 - **Emacs** uses the wrapper only for the harnesses that run as `dev-bot3246`, Claude Code and Antigravity. That is in `init.el`, so Kiro on the work machine is not affected.
 - **VMs** are shared: `sean` and `dev-bot3246` can work on the same one. They are for teaching and testing, and nothing in them has to be protected from the agent.
@@ -33,17 +33,16 @@ Options, in the order to try them:
 - **Limited access through polkit.** libvirt can check each action separately. `dev-bot3246` may list, start, stop, snapshot, and revert existing VMs, but not define or change one. `sean` creates VMs. Check that `sean` and `kslauncher` are not affected, and that no allowed action, such as restoring a snapshot's definition, is a way around the limit.
 - **The `libvirt` group,** as `sean` has. This is the simplest, and the agent can create VMs too. The cost is the one above: it takes deliberate steps, so a confused agent is unlikely to do it, but nothing prevents it.
 
-Either way, `dev-bot3246` gets an SSH key of its own that the VMs accept, since `kslauncher`'s keys are in `sean`'s home directory.
+Either way, `dev-bot3246` cannot use `kslauncher`'s SSH keys, which are in `sean`'s home directory. The kickstart gives `sean` in the VM a weak password, such as `changeit`, and the agent uses it to install a key of its own. Set it only for the VMs: the same kickstart template also installs real hosts, from `vms/hardware/kslauncher.toml`.
 
 **Done when:** `sean` and `dev-bot3246` can both reach the same VM over SSH, start, snapshot, and revert it, and `vm-test.py apply` works as `dev-bot3246`. With polkit, also: `dev-bot3246` cannot define a VM or attach a disk.
 
 ### 2. [ ] Lock the NFS shares away
 
-- The `network_storage` role uses `path` both for the export on the server and for the local mount point. Add a separate setting for the mount point, and create the locked directory above it.
-- Remove the old entries for `/srv/tier1` and `/srv/tier2` from `/etc/fstab`, and the empty directories.
-- On odroidh3plus, `/srv/tier1` and `/srv/tier2` are the real directories, and stay where they are.
-
-**Done when:** with a stand-in NFS server, `sean` can mount and unmount a share without `sudo`, while another user can neither mount it nor see into it while `sean` has it mounted.
+- [x] The `network_storage` role mounts the shares in `/srv/nfs`, which only root and the `networkshare` group can enter. The role adds `sean` to the group, and `dev-bot3246` must not join it. Written and tested in `x1carbon18-kde-vm` 2026-12-30, with a stand-in NFS server. In the old layout, another user could mount a share, read it, and write to it. Now that user can do none of these, except run `mount`, which the `user` option allows, without being able to see into the share.
+- [x] Temporary `pre_tasks` in the three workstations' playbooks unmount `/srv/tier1` and `/srv/tier2`, and remove their entries and empty directories.
+- [x] Done on desktop25 2026-12-30: both shares mount and unmount in the new place, and its `pre_tasks` are deleted.
+- [ ] The same on desktop22 and x1carbon18: run the playbook, then delete its `pre_tasks`. On odroidh3plus, `/srv/tier1` and `/srv/tier2` are the real directories, and stay where they are.
 
 ### 3. [ ] Shared directories
 
@@ -53,7 +52,7 @@ Either way, `dev-bot3246` gets an SSH key of its own that the VMs accept, since 
 - Mark the repositories in `/srv/s` as safe in `/etc/gitconfig`, since Git refuses to work in one that another user owns.
 - Take few btrbk snapshots of the two: 2 hourly and 2 daily. odroidh3plus has snapshots of the org files, and GitHub has the source code. They cover only work that has not been synced or pushed. The btrbk template sets retention for each volume, so it needs a setting for each subvolume, which btrbk supports.
 - Move the org files on the workstations: change `syncthing_folders`, and move the folder in Syncthing. odroidh3plus keeps its copy in `/srv/tier1/docs/org`. Move one host first, and keep a copy of the files until it has synced.
-- Set `org-directory` in `init.el` to `/srv/u` where that exists, and to `~/u` otherwise, for the work machine. Look for other uses of `~/u`, such as in the `syncthing` role's documentation.
+- Set `org-directory` in `init.el` to the first of these that exists: `/srv/u`, on the homelab's workstations; `~/u/org`, on the work machine, which sets it in `machine-specific.el` now; and `~/u`, for a host whose files have not moved yet. Look for other uses of `~/u`, such as in the `syncthing` role's documentation.
 - Move projects from `~/s` when they are next worked on.
 
 **Done when:** each user can edit, commit, and delete what the other made in both places, a file that arrives through Syncthing is writable by both, a change syncs both ways, and btrbk keeps the few snapshots intended.

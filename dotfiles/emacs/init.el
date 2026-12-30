@@ -1185,25 +1185,39 @@ Copy the absolute path when the file is not in a project."
       (kill-new path)
       (message "Copied file path: %s" path)))
 
-  (defun my/copy-region-with-context (begin end)
-    "Copy the region from BEGIN to END with its file, line, and language."
-    (interactive "r")
+  (defun my/copy-with-context (&optional begin end)
+    "Copy the active region or current line with its file, line, and language.
+When BEGIN and END are supplied, copy that range instead."
+    (interactive)
     (unless buffer-file-name
       (user-error "Current buffer is not visiting a file"))
-    (let* ((project (project-current nil
+    (let* ((has-bounds (and begin end))
+           (using-region (or has-bounds (use-region-p)))
+           (start (cond
+                   (has-bounds begin)
+                   ((use-region-p) (region-beginning))
+                   (t (line-beginning-position))))
+           (finish (cond
+                    (has-bounds end)
+                    ((use-region-p) (region-end))
+                    (t (line-end-position))))
+           (project (project-current nil
                                      (file-name-directory buffer-file-name)))
            (path (if project
                      (file-relative-name buffer-file-name
                                          (project-root project))
                    (expand-file-name buffer-file-name)))
-           (line (line-number-at-pos begin))
+           (line (line-number-at-pos start))
            (language (string-remove-suffix "-mode" (symbol-name major-mode)))
            (code (string-remove-suffix
-                  "\n" (buffer-substring-no-properties begin end)))
+                  "\n" (buffer-substring-no-properties start finish)))
            (context (format "%s:%d\n```%s\n%s\n```"
                             path line language code)))
       (kill-new context)
-      (message "Copied selection with context: %s:%d" path line))))
+      (message "Copied %s with context: %s:%d"
+               (if using-region "selection" "line")
+               path
+               line))))
 
 (use-package magit
   :ensure t
@@ -2195,6 +2209,7 @@ unsupported because the exported text must be available immediately."
   "j" #'evil-show-jumps
   "o" #'my/evil-open-line-below-and-stay-normal
   "u" #'universal-argument
+  "y" #'my/copy-with-context
   "w" my/leader-windows-map
   "a" my/leader-agents-map
   "b" my/leader-buffers-map
@@ -2207,11 +2222,6 @@ unsupported because the exported text must be available immediately."
   "s" my/leader-search-map
   "TAB" my/leader-tabs-map
   "t" my/leader-toggle-map)
-
-(defvar-keymap my/visual-leader-map
-  :doc "Global visual-state leader keymap."
-  :parent my/leader-map
-  "y" #'my/copy-region-with-context)
 
 (which-key-add-keymap-based-replacements
   my/leader-map
@@ -2300,9 +2310,8 @@ unsupported because the exported text must be available immediately."
 ;;;; Leader binding
 (with-eval-after-load 'evil
   (my/keymap-set-many
-   (list evil-normal-state-map evil-motion-state-map)
-   "SPC" my/leader-map)
-  (keymap-set evil-visual-state-map "SPC" my/visual-leader-map))
+   (list evil-normal-state-map evil-visual-state-map evil-motion-state-map)
+   "SPC" my/leader-map))
 
 (with-eval-after-load 'org-agenda
   (with-eval-after-load 'evil
@@ -2313,15 +2322,12 @@ unsupported because the exported text must be available immediately."
 (with-eval-after-load 'magit
   (with-eval-after-load 'evil
     (dolist (map (list magit-mode-map magit-diff-mode-map))
-      (evil-define-key* 'normal map (kbd "SPC") my/leader-map)
-      (evil-define-key* 'visual map (kbd "SPC") my/visual-leader-map))))
+      (evil-define-key* '(normal visual) map (kbd "SPC") my/leader-map))))
 
 (with-eval-after-load 'git-rebase
   (with-eval-after-load 'evil
-    (evil-define-key 'normal git-rebase-mode-map
-      (kbd "SPC") my/leader-map)
-    (evil-define-key 'visual git-rebase-mode-map
-      (kbd "SPC") my/visual-leader-map)))
+    (evil-define-key '(normal visual) git-rebase-mode-map
+      (kbd "SPC") my/leader-map)))
 
 ;;; Machine-specific configuration
 ;; Loaded last so it can override anything above. This file is intentionally

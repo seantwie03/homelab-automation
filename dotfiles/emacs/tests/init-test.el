@@ -604,7 +604,7 @@
   (with-temp-buffer
     (should-error (my/copy-project-relative-file-path) :type 'user-error)))
 
-(ert-deftest my/copy-region-with-context-copies-project-location-and-code ()
+(ert-deftest my/copy-with-context-copies-project-location-and-region ()
   (with-temp-buffer
     (setq buffer-file-name "/tmp/project/src/main.py"
           major-mode 'python-mode)
@@ -623,7 +623,7 @@
                 ((symbol-function 'kill-new)
                  (lambda (text &optional _replace)
                    (setq copied text))))
-        (my/copy-region-with-context begin end))
+        (my/copy-with-context begin end))
       (should (equal copied
                      (concat "src/main.py:2\n"
                              "```python\n"
@@ -631,11 +631,59 @@
                              "print('second')\n"
                              "```"))))))
 
-(ert-deftest my/copy-region-with-context-rejects-a-non-file-buffer ()
+(ert-deftest my/copy-with-context-copies-active-region ()
+  (with-temp-buffer
+    (setq buffer-file-name "/tmp/project/src/main.py"
+          major-mode 'python-mode)
+    (insert "ignored\nprint('first')\nprint('second')\nignored\n")
+    (transient-mark-mode 1)
+    (goto-char (point-min))
+    (forward-line 1)
+    (push-mark (point) t t)
+    (forward-line 2)
+    (let (copied)
+      (cl-letf (((symbol-function 'project-current)
+                 (lambda (&rest _) 'project))
+                ((symbol-function 'project-root)
+                 (lambda (_project) "/tmp/project/"))
+                ((symbol-function 'kill-new)
+                 (lambda (text &optional _replace)
+                   (setq copied text))))
+        (my/copy-with-context))
+      (should (equal copied
+                     (concat "src/main.py:2\n"
+                             "```python\n"
+                             "print('first')\n"
+                             "print('second')\n"
+                             "```"))))))
+
+(ert-deftest my/copy-with-context-copies-current-line-without-region ()
+  (with-temp-buffer
+    (setq buffer-file-name "/tmp/project/src/main.py"
+          major-mode 'python-mode)
+    (insert "ignored\nprint('current')\nignored\n")
+    (goto-char (point-min))
+    (forward-line 1)
+    (forward-char 4)
+    (let (copied)
+      (cl-letf (((symbol-function 'project-current)
+                 (lambda (&rest _) 'project))
+                ((symbol-function 'project-root)
+                 (lambda (_project) "/tmp/project/"))
+                ((symbol-function 'kill-new)
+                 (lambda (text &optional _replace)
+                   (setq copied text))))
+        (my/copy-with-context))
+      (should (equal copied
+                     (concat "src/main.py:2\n"
+                             "```python\n"
+                             "print('current')\n"
+                             "```"))))))
+
+(ert-deftest my/copy-with-context-rejects-a-non-file-buffer ()
   (with-temp-buffer
     (insert "text")
-    (should-error (my/copy-region-with-context (point-min) (point-max))
-                  :type 'user-error)))
+    (should-error (my/copy-with-context) :type 'user-error)))
 
 (ert-deftest my/magit-status-fullframe-opens-repository-with-fullframe-display ()
   (let (status-directory display-function)

@@ -3,7 +3,7 @@
 ## Current state (2026-12-30)
 
 - **Every host has run the temporary cleanup tasks,** and they are deleted from the playbooks.
-- **Steps 1 to 6 and 7a are done,** except for one open question in step 3, about what stages updates on a desktop other than Plasma. Step 7a replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request.
+- **Steps 1 to 6 and 7a are done,** except for one open question in step 3, about what stages updates on a desktop other than Plasma. Step 7a replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. [`agent-user.md`](agent-user.md) moves those two to `/srv/nfs`.
 - **Next:** running agents as their own user, by [`agent-user.md`](agent-user.md). Then the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **How changes are written, tested in VMs, and applied** has its own plan, [`vm-centric-workflow.md`](vm-centric-workflow.md). It builds on step 8, and its implementation is on the branch `vm-centric-workflow`. It is paused since 2026-12-30, while [`agent-user.md`](agent-user.md) comes first.
@@ -321,7 +321,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8d. Runner second pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
-- [ ] Capability tests, starting from the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md), whose hardware checks are in step 7b: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `/srv/tier1` mounts on request as `sean`, without `sudo`, from a stand-in NFS server, reads cleanly, and unmounts. Add per-host checks as roles need them.
+- [ ] Capability tests, starting from the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md), whose hardware checks are in step 7b: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `/srv/nfs/tier1` mounts on request as `sean`, without `sudo`, from a stand-in NFS server, reads cleanly, and unmounts. Add per-host checks as roles need them.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
 

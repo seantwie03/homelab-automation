@@ -4,14 +4,24 @@
     name: nfs-utils
     state: present
 
+# The server treats every client user as its own user, so access has to be
+# limited here. Only members of the group can pass this directory to reach a share.
+- name: only the {{ network_share_group }} group can enter {{ nfs_mount_root }}
+  ansible.builtin.file:
+    path: "{{ nfs_mount_root }}"
+    state: directory
+    owner: root
+    group: "{{ network_share_group }}"
+    mode: 0750
+
 - name: mount points exist
   ansible.builtin.file:
-    path: "{{ item.path }}"
+    path: "{{ nfs_mount_root }}/{{ item.local_subdir }}"
     state: directory
     mode: 0775
   loop: "{{ nfs_mounts }}"
   loop_control:
-    label: "{{ item.path }}"
+    label: "{{ nfs_mount_root }}/{{ item.local_subdir }}"
 
 # Mounted only on request, by the user, so nothing waits for the server until
 # then. When the server stops answering, softerr returns an error to programs
@@ -19,8 +29,8 @@
 # per request, longer than timeo and retrans suggest.
 - name: nfs shares can be mounted on request
   ansible.posix.mount:
-    path: "{{ item.path }}"
-    src: "{{ item.server }}:{{ item.path }}"
+    path: "{{ nfs_mount_root }}/{{ item.local_subdir }}"
+    src: "{{ item.server }}:{{ item.remote_path }}"
     fstype: nfs
     boot: false
     opts: user,softerr,softreval,timeo=50,retrans=2,retry=0
