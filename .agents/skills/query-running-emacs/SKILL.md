@@ -18,6 +18,8 @@ Prefer `emacsclient` over web search when the user asks about functions,
 variables, key bindings, package APIs, or documentation that may depend on the
 Emacs version and packages actually installed in the user's running session.
 
+This works only for an agent that runs as the user who started Emacs. An agent that runs as the separate agent user (see `roles/system/agent_user/README.md`) cannot reach the server, and must not look for a way to. Give the user the expression to evaluate with `M-:` instead, or use the `test-emacs-config` skill when the question is about the configuration and not the live session.
+
 ## Rules
 
 - Only run read-only Elisp through

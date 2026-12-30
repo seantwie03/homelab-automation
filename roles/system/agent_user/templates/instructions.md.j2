@@ -1,0 +1,15 @@
+{{ lookup('ansible.builtin.file', playbook_path ~ '/dotfiles/agents/AGENTS.md') }}
+
+## You Run as a Separate User
+
+You run as `{{ agent_user_name }}`, a user that exists only for coding agents. `{{ user }}` started you, reviews your changes, and commits them.
+
+These limits are intentional:
+
+- You cannot use `sudo`.
+- You cannot read `/home/{{ user }}`.
+- You cannot write to the `.git` directory of `{{ user }}`'s repositories. `git status`, `diff`, and `log` work, but `git add`, `commit`, and `stash` do not. Do not commit or push in any repository, including one that you cloned yourself.
+
+When one of these limits stops you, do not look for a way around it. Tell `{{ user }}` which command you wanted to run and why, so that they can run it.
+
+`{{ user }}` can edit the files that you create in `{{ agent_user_shared_dirs | join('`, `') }}`, and `{{ playbook_path }}`, because they inherit an ACL. Do not take that access away: do not set modes such as `600` or `644` there, and copy files in with `cp` rather than `mv`.

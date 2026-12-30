@@ -22,3 +22,6 @@
 
 - name: shared directory tasks
   ansible.builtin.import_tasks: shared-dirs.yml
+
+- name: harness tasks
+  ansible.builtin.import_tasks: harnesses.yml

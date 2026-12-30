@@ -10,7 +10,7 @@ On graphical systems, the role installs `~/.local/share/applications/emacs.deskt
 
 ## align-tables
 
-The role installs `~/bin/align-tables`, an Emacs Lisp script that aligns every table in the given Markdown and Org files in place, with Emacs in batch mode. The shared agent instructions in `dotfiles/agents/AGENTS.md` tell coding agents to use it. It needs the `markdown-mode` package from the Emacs configuration.
+The role installs `/usr/local/bin/align-tables`, an Emacs Lisp script that aligns every table in the given Markdown and Org files in place, with Emacs in batch mode. The shared agent instructions in `dotfiles/agents/AGENTS.md` tell coding agents to use it. For Markdown it uses the `markdown-mode` package of the user who runs it, and installs that from NonGNU ELPA if the user does not have it.
 
 ```sh
 align-tables README.md notes.org

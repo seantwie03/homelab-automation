@@ -63,10 +63,9 @@ Check:
 - `/sys` health and security status interfaces for degraded or vulnerable states
 - storage errors and OOM events
 
-Use read-only system commands and request scoped elevated access when the
-sandbox blocks the system bus, journal, or device metadata. Commands requiring
-an interactive sudo password may not work through this agent; report the exact
-remaining commands rather than weakening authentication.
+Use read-only system commands and request scoped elevated access when the sandbox blocks the system bus, journal, or device metadata. Do not use `sudo`: report the exact commands that need it, for the user to run.
+
+An agent that runs as the separate agent user (see `roles/system/agent_user/README.md`) sees less. It cannot use `sudo`, read the system journal, or inspect the user's home directory, user units, or desktop session. Do the checks that work, and list the commands for the others. Do not report a check as failed because the agent user may not run it.
 
 ### Sandboxed Execution Context
 

@@ -53,8 +53,13 @@ Return non-nil if an aligned table is too wide."
   "Align every table in the current buffer, which visits Markdown FILE.
 Return non-nil if an aligned table is too wide."
   (unless (require 'markdown-mode nil t)
-    (message "align-tables: markdown-mode is not installed; start Emacs once to install it")
-    (kill-emacs 1))
+    ;; Emacs's default archives have it.  Coding agents run as a user that has
+    ;; no Emacs configuration to install it.
+    (message "align-tables: installing markdown-mode")
+    (let ((inhibit-message t))
+      (package-refresh-contents)
+      (package-install 'markdown-mode))
+    (require 'markdown-mode))
   (let (too-wide)
     (gfm-mode)
     (goto-char (point-min))

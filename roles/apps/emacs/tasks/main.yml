@@ -36,21 +36,19 @@
     - scripts
     - tests
 
-- name: /home/{{ user }}/bin directory exists
-  ansible.builtin.file:
-    path: /home/{{ user }}/bin
-    state: directory
-    owner: "{{ user }}"
-    group: "{{ user }}"
-    mode: 0700
-
-- name: align-tables is installed
+- name: align-tables is installed for every user
   ansible.builtin.copy:
     src: align-tables.el
-    dest: /home/{{ user }}/bin/align-tables
-    owner: "{{ user }}"
-    group: "{{ user }}"
-    mode: 0550
+    dest: /usr/local/bin/align-tables
+    owner: root
+    group: root
+    mode: 0755
+
+# ~/bin comes first on PATH, so the copy that was there would hide the new one.
+- name: align-tables is no longer in /home/{{ user }}/bin
+  ansible.builtin.file:
+    path: /home/{{ user }}/bin/align-tables
+    state: absent
 
 - name: emacs desktop entry opens frames on the emacs server
   when: is_graphical_system

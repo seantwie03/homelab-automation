@@ -2,3 +2,5 @@
 dependencies:
   - role: core
   - role: btrfs
+  - role: nodejs
+  - role: python

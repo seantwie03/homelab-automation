@@ -1,0 +1,50 @@
+---
+- name: "{{ agent_user_name }}'s configuration directories for claude code and antigravity exist"
+  ansible.builtin.file:
+    path: /home/{{ agent_user_name }}/{{ item }}
+    state: directory
+    owner: "{{ agent_user_name }}"
+    group: "{{ agent_user_name }}"
+    mode: 0700
+  loop:
+    - .claude
+    - .gemini
+    - .gemini/antigravity-cli
+
+# {{ user }}'s own instructions, followed by what {{ agent_user_name }} cannot do.
+- name: "{{ agent_user_name }} has instructions for every project"
+  ansible.builtin.template:
+    src: instructions.md.j2
+    dest: /home/{{ agent_user_name }}/{{ item }}
+    owner: "{{ agent_user_name }}"
+    group: "{{ agent_user_name }}"
+    mode: 0644
+  loop:
+    - .claude/CLAUDE.md
+    - .gemini/GEMINI.md
+
+- name: claude code starts in auto mode for {{ agent_user_name }}
+  ansible.builtin.copy:
+    src: claude-settings.json
+    dest: /home/{{ agent_user_name }}/.claude/settings.json
+    owner: "{{ agent_user_name }}"
+    group: "{{ agent_user_name }}"
+    mode: 0600
+
+# Only the first time: agy saves its own changes in this file.
+- name: antigravity has initial settings for {{ agent_user_name }}
+  ansible.builtin.template:
+    src: antigravity-settings.json.j2
+    dest: /home/{{ agent_user_name }}/.gemini/antigravity-cli/settings.json
+    owner: "{{ agent_user_name }}"
+    group: "{{ agent_user_name }}"
+    mode: 0600
+    force: false
+
+# The nodejs and python roles pin the versions for every user.
+- name: mise's tools are installed for {{ agent_user_name }}
+  ansible.builtin.include_role:
+    name: mise
+    tasks_from: install
+  vars:
+    mise_user: "{{ agent_user_name }}"

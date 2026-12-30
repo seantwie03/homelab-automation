@@ -43,6 +43,22 @@ The agent user edits files, and `user` reviews and commits them. So the agent us
 
 Two things remain possible. The agent user can commit in a repository that it creates or clones itself. It can also rename a `.git` directory and put another in its place, since it can write to the directory that holds it. This guards against a confused agent, not a malicious one.
 
+## Claude Code and Antigravity
+
+The role sets up both harnesses in the agent user's home directory:
+
+- **Instructions for every project:** `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` have the same content, from `templates/instructions.md.j2`. It starts with `dotfiles/agents/AGENTS.md`, which `user`'s own harnesses read too. The rest is only for the agent user: what it cannot do, and to give `user` the command instead of looking for a way around it. A change to either source takes effect at the next playbook run.
+- **Claude Code's settings:** `~/.claude/settings.json` makes auto mode the default. Claude Code only accepts that from a user's settings, not from a project's. The role overwrites changes to this file.
+- **Antigravity's settings:** `~/.gemini/antigravity-cli/settings.json` allows a few commands and trusts `/opt/homelab-automation`. `agy` saves its own changes there, so the role writes the file only if it is missing. To get a change to the template, delete the file and run the playbook.
+
+In auto mode, `agy` runs commands in a sandbox of its own, which has no network and shows only system directories and the project. The `read_file` rules in its settings add mise's tools, and the Emacs package that `align-tables` needs. For the network, or for Podman, `agy` has to ask to run a command outside the sandbox, which auto mode decides on. The command then still runs as the agent user.
+
+When you sign in, `agy` warns that it cannot unlock a keyring and falls back to a file. That is expected: the agent user has no desktop session.
+
+The role also installs mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user. This role depends on both.
+
+You sign in to each harness once, by hand. The agent user has its own logins; do not copy yours.
+
 ## Snapshots
 
 The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/home` leave it out.

@@ -1,0 +1,17 @@
+{
+    "permissions": {
+        "allow": [
+            "command(ansible-lint)",
+            "command(ec)",
+            "command(git diff)",
+            "command(git log)",
+            "command(git show)",
+            "command(git status)",
+            "read_file(/home/{{ agent_user_name }}/.emacs.d)",
+            "read_file(/home/{{ agent_user_name }}/.local/share/mise)"
+        ]
+    },
+    "trustedWorkspaces": [
+        "{{ playbook_path }}"
+    ]
+}

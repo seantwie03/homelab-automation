@@ -12,13 +12,10 @@ discovery, local inventory behavior, or access to host state.
 Run these with full host access rather than a sandboxed shell; ask the user
 for approval to escalate if your environment blocks it by default:
 
-- `ansible ...`
 - `ansible-doc ...`
 - `ansible-playbook --syntax-check ...`
 
-Do not use unrestricted playbook execution as a validation shortcut. A normal
-`ansible-playbook` run can change the host and still requires explicit user
-intent.
+Never run a playbook on a real host, not even to validate a change. Apply it in a VM, as the ground rules in `AGENTS.md` say.
 
 Use the narrowest useful command:
 

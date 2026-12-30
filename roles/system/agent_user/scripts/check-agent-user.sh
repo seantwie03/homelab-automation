@@ -127,6 +127,12 @@ expect_refused "agent cannot write to .git" agent "touch '$homelab_repo/.git/che
 expect_refused "agent cannot stage" agent "git -C '$homelab_repo' add '$repo_file'"
 rm -f "$repo_file" "$homelab_repo/.git/check-agent-user"
 
+echo "== Tools and harnesses"
+expect_ok "mise's tools are installed" agent 'cd && mise install --dry-run-code && node --version && uv --version'
+expect_ok "align-tables works" agent 'printf "| a | b |\n|-|-|\n| long | c |\n" >t.md && align-tables t.md && grep -qx "| a    | b |" t.md'
+expect_ok "both harnesses have their instructions" agent 'cd && grep -q "You Run as a Separate User" .claude/CLAUDE.md && cmp .claude/CLAUDE.md .gemini/GEMINI.md'
+expect_ok "claude code starts in auto mode" agent 'grep "\"defaultMode\": \"auto\"" ~/.claude/settings.json'
+
 echo "== Stopping"
 # One child stays in the agent's process group, one leaves it, and the agent
 # itself ignores SIGTERM.

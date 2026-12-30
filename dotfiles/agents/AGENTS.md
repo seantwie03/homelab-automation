@@ -10,5 +10,5 @@ These instructions apply to every project. When they conflict with a project's i
 
 ## Table formatting in Markdown and Org
 
-- After you create or edit a table in a Markdown or Org file, align it with `~/bin/align-tables FILE [FILE ...]`. It uses Emacs to align every table in each file in place. Do not align tables by hand.
+- After you create or edit a table in a Markdown or Org file, align it with `align-tables FILE [FILE ...]`. It uses Emacs to align every table in each file in place. Do not align tables by hand.
 - `align-tables` exits with status 3 and prints `FILE:LINE: table is N characters wide (limit 109)` for each aligned table wider than 109 characters. Unless the user specifically asked for a table, rewrite that table's data as prose instead.

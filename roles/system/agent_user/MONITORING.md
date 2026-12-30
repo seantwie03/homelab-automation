@@ -34,6 +34,16 @@ git config --system --get-all safe.directory
 
 Expected: the first has `user:` and `default:user:` entries with `rwx` for the playbook's user and the agent user. The second has no entry for the agent user. The third has entries with `r-x` for it, once an agent has been started in that project. The last lists `/opt/homelab-automation` and each of `agent_user_git_dirs`, followed by `/*`.
 
+## Claude Code And Antigravity
+
+```sh
+cd /srv/s
+agent-run bash -c 'ls -l ~/.claude/CLAUDE.md ~/.claude/settings.json ~/.gemini/GEMINI.md ~/.gemini/antigravity-cli/settings.json'
+agent-run bash -c 'cd && mise ls --current'
+```
+
+Expected: all four files exist, and no tool is marked `(missing)`.
+
 ## Agents That Were Left Running
 
 ```sh

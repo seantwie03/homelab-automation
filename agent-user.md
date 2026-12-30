@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Next is step 4, whose first part is written and tested in a VM. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Next is step 4, which is done on desktop25 and has to be run on the other two. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -79,8 +79,13 @@ Part 1, access to `/opt/homelab-automation` and Git:
 
 Part 2, the harnesses:
 
-- Harness configuration and the mise tools. No Git identity, since the agent does not commit. Compare with the harness rules on the branch `vm-centric-workflow`; the separate user and the read-only `.git` make most of them unnecessary.
-- The user signs in to each harness by hand, over SSH or in a terminal, once per host.
+- [x] Written 2026-12-30: instructions, harness settings, and mise tools for `dev-bot3246`, and `align-tables` in `/usr/local/bin`. A new install in `x1carbon18-kde-vm` makes 0 changes on its second run, and the check script passes.
+- [x] Decided 2026-12-30: no permission rules in this repository. `.claude/settings.json` and `dotfiles/antigravity` are deleted, and the hook and block list on the branch `vm-centric-workflow` are left out. The separate user, the read-only `.git`, and auto mode take their place. The branch's ground rules are in `AGENTS.md`.
+- [x] No Git identity, since the agent does not commit.
+- [x] Antigravity tested as `dev-bot3246` on desktop25 2026-12-30, instead of in the VM: the login is stored in a file, since the bot has no unlocked keyring, and lasts. Its `auto` mode works, reads the bot's `GEMINI.md`, and can run a command outside its sandbox when it needs the network.
+- [x] Tested on desktop25 2026-12-30: Claude Code works in `auto` mode as `dev-bot3246` and reads its instructions. In Antigravity's sandbox, `uv`, `node`, and `align-tables` work. mise warns there that it cannot write to `~/.local/state/mise`, which is harmless. Podman does not work in that sandbox, and trying causes an SELinux denial (`nnp_transition`), also harmless; `agy` has to run it outside the sandbox.
+- [ ] Run it on the three workstations, with the check script. Done on desktop25.
+- [ ] Sign in to each harness by hand, once per host. Done on desktop25.
 
 **Done when:** the playbook makes 0 changes on its second run in a VM, and the check script and the spike's Podman and mise checks pass there. Both users can edit in `/opt/homelab-automation`, only `sean` can commit, and ansible-pull still runs afterward.
 
