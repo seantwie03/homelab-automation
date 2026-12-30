@@ -9,31 +9,6 @@
     uid: 1000
     gid: 1000
 
-  # Delete this section once this host has run it.
-  pre_tasks:
-    - name: automounts of the nfs shares are stopped
-      ansible.builtin.systemd:
-        name: "{{ item }}.automount"
-        state: stopped
-      loop:
-        - source
-        - srv-tier1
-        - srv-tier2
-      register: nfs_automounts
-      failed_when:
-        - nfs_automounts is failed
-        - "'Could not find the requested service' not in nfs_automounts.msg | default('')"
-
-    - name: /source is not a mount
-      ansible.posix.mount:
-        path: /source
-        state: absent
-
-    - name: systemd forgets the mount of /source
-      ansible.builtin.systemd:
-        daemon_reload: true
-      changed_when: false
-
   roles:
     - role: ansible_pull
     - role: dnf
@@ -55,4 +30,3 @@
     - role: syncthing
     - role: gui
     - role: gaming
-
