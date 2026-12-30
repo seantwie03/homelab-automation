@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, is done on desktop25. Next is `org-directory` in Emacs, then moving the org files. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, is done on desktop25. Next is moving the org files. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -55,9 +55,15 @@ The first part includes the wrapper, the `sudo` rule, and lingering, so that a s
   - The wrapper `agent-run`, its `sudo` rule, and Git's `safe.directory` for `/srv/s`.
 - [x] btrbk can keep a different number of snapshots for each subvolume: 4 hourly and 1 daily of `/srv/s` and `/srv/u`. odroidh3plus has snapshots of the org files, and GitHub has the source code, so these cover only work that has not been synced or pushed.
 - [x] Run it on desktop25: the playbook twice, then `roles/system/agent_user/scripts/check-agent-user.sh` as `sean`. Done 2026-12-30: the second run made 0 changes, and all checks passed, including the X11 one, which the VM could not run.
-- [ ] Set `org-directory` in `init.el` to the first of these that exists: `/srv/u`, on the homelab's workstations; `~/u/org`, on the work machine, which sets it in `machine-specific.el` now; and `~/u`, for a host whose files have not moved yet. The role creates `/srv/u` before the files move, so an empty `/srv/u` must not count. Do this before moving the first host.
-- [ ] Move the org files on the workstations, one host at a time: change `syncthing_folders`, move the folder in Syncthing, and turn on its "Ignore Permissions" option, since Syncthing otherwise sets each file's mode, which takes the agent's write access away. Keep a copy of the files until the host has synced. odroidh3plus keeps its copy in `/srv/tier1/docs/org`. Look for other uses of `~/u`, such as in the `syncthing` role's documentation.
-- [ ] Add the role to desktop22 and x1carbon18. Both get `/srv/s` and `/srv/u` from the `btrfs` role before that.
+- [x] Emacs finds the org files, done 2026-12-30: `my/org-find-directory` in `init.el` uses the first of `/srv/u`, `~/u/org`, on the work machine, and `~/u` that contains `inbox.org`. The directory alone is not enough, since `/srv/u` exists before its files have synced, and Emacs would then start a second inbox there. The work machine's setting in `machine-specific.el` still works, and is no longer needed. Emacs looks only when it starts, so restart it after a host's files move.
+- [ ] Move the org files on the workstations, one host at a time, by "Moving a folder" in the [`syncthing` role's README](roles/services/syncthing/README.md), with Ignore Permissions on. Without it, Syncthing sets each file's mode, which takes the agent's write access away. Rehearsed in `x1carbon18-kde-vm` 2026-12-30, against a second Syncthing in place of the server: removing the folder deleted nothing, both users could edit what arrived, and changes synced both ways. odroidh3plus keeps its copy in `/srv/tier1/docs/org`.
+  - [x] desktop25, done 2026-12-30. An edit reached the phone, and one from the phone came back.
+  - [ ] desktop22
+  - [ ] x1carbon18
+  - [x] `/srv/u` is the role's default for `syncthing_folders`, and only odroidh3plus sets another.
+- [x] Keep agent-shell's transcripts, `.agent-shell`, out of Syncthing, done 2026-12-30: the `syncthing` role writes `.stignore` in each folder.
+- [x] Add the role to desktop22 and x1carbon18, in their playbooks since 2026-12-30. It has to run before their org files move, so that the files inherit the ACL. odroidh3plus does not get the role, since no coding happens there.
+- [ ] Run the check script on both.
 - [ ] Move projects from `~/s` when they are next worked on. Files that are moved in, rather than created there, need the repair command from the role's README.
 
 **Done when:** the check script passes on each workstation, a file that arrives through Syncthing is writable by both users, a change syncs both ways, and btrbk keeps the few snapshots intended.
@@ -99,4 +105,9 @@ The first part includes the wrapper, the `sudo` rule, and lingering, so that a s
 
 - [ ] agent-kwin, so that the agent can use a browser and other graphical programs without `sean`'s logins. First test whether it works for a user without a graphical login.
 - [ ] A key binding that starts agent-shell as `sean`, not in `auto` mode, or read-only queries of the running Emacs, if losing that access becomes a problem.
+- [ ] SSH between hosts as `dev-bot3246`, so that an agent on one host can check the others, proposed 2026-12-30. An agent on desktop25 could not confirm a playbook run on desktop22 and x1carbon18. The user has the same limited access on every host, so a login gives an agent no more rights than it has on its own host. What it adds is reach: a confused agent could then damage `/srv/s` on every host, including work that is not pushed, not only on one. Before allowing it:
+  - Only the workstations take part. Decided 2026-12-30: odroidh3plus does not get the user.
+  - Consider which hosts may log in to which. Checking the workstations from one of them may be enough.
+  - Each host has a key of its own, made on that host and readable only by the user, and the role installs the public keys and the known host keys. The user has no password, and stays without one.
+  - Checks that need root, such as `btrbk list snapshots`, still have to be run by `sean`.
 - [ ] More `*-bot3246` users.

@@ -7,14 +7,18 @@ systemctl --user status syncthing.service --no-pager
 journalctl --user -u syncthing.service --since '2 days ago' -p warning --no-pager
 syncthing cli show connections
 syncthing cli errors show
-find ~/u -name '*.sync-conflict-*'
+find FOLDER -name '*.sync-conflict-*'
+cat FOLDER/.stignore
 ```
+
+`FOLDER` is each folder in `syncthing_folders`.
 
 Expected:
 
 - The service is enabled and active.
 - `connections` lists the always-on server as connected when the host is online. Phones and workstations that are off are not a failure.
 - There are no errors, and `find` prints nothing. A conflict copy needs merging by hand, as the README describes.
+- `.stignore` lists `syncthing_ignore_patterns`.
 
 ## Hardening
 

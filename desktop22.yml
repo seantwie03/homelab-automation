@@ -13,6 +13,7 @@
     - role: ansible_pull
     - role: dnf
     - role: btrfs
+    - role: agent_user
     - role: rpm_fusion
     - role: wifi
     - role: cli

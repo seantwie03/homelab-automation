@@ -7,7 +7,12 @@ Which devices and folders are synced is set by hand in Syncthing's web interface
 ## Role Variables
 
 - `user` and `uid`: the user Syncthing runs as, from the playbook.
-- `syncthing_folders`: the folders Syncthing may see, by absolute path. `~/u` by default. The role creates the ones in the user's home directory; others must exist already.
+- `syncthing_folders`: the folders Syncthing may see, by absolute path. `/srv/u` by default, which the `btrfs` role creates. This role creates the ones in the user's home directory; others must exist already.
+- `syncthing_ignore_patterns`: what Syncthing leaves alone in every folder, in the syntax of [`.stignore`](https://docs.syncthing.net/users/ignoring.html). agent-shell's transcripts by default.
+
+## Ignored files
+
+The role writes `syncthing_ignore_patterns` to `.stignore` in each folder. Syncthing does not sync that file, so a device that the role does not manage, such as a phone, has none, but a host that ignores a file never sends it there. A pattern added later does not delete copies that were already synced.
 
 ## Hardening
 
@@ -39,7 +44,17 @@ The always-on server is the hub. Every other device pairs only with it, not with
 1. On the server, add a folder with the ID `org` and set its path to the one in `syncthing_folders`. Leave File Versioning off, since btrbk already snapshots it.
 2. On the new workstation, choose Add Remote Device and enter the server's ID, which `syncthing device-id` prints on the server. Under Advanced, set Addresses to `dynamic, tcp://odroidh3plus:22000`: `dynamic` finds it on the LAN, and the name also works over Tailscale.
 3. On the server, accept the new device, and share the `org` folder with it.
-4. On the new device, accept the folder and set its path to `~/u`. Syncthing suggests a different one.
+4. On the new device, accept the folder and set its path to the one in `syncthing_folders`. Syncthing suggests a different one. If the folder is shared through an ACL, as the `agent_user` role does with `/srv/u`, also turn on Ignore Permissions, under Advanced. Otherwise Syncthing sets each file's mode, which can take away the other user's write access.
+
+### Moving a folder
+
+Syncthing cannot change a folder's path, so remove the folder and add it again. Removing it deletes no files, on this device or any other.
+
+1. Check that the web interface shows the folder as Up to Date, and close the programs that use its files.
+2. Change `syncthing_folders`, and run the playbook. Syncthing then reports that the old path is missing, because its sandbox hides it, and syncs nothing.
+3. In the web interface, choose the folder, then Edit, then Remove.
+4. Choose Add Folder, and enter the same folder ID, `org`, and the new path. Under Sharing, check the server. Under Advanced, turn on Ignore Permissions if the folder is shared through an ACL, as above. The interface may not offer the folder by itself, as it does on a new device.
+5. When it is Up to Date, compare the two directories, and delete the old one.
 
 ### Phones
 

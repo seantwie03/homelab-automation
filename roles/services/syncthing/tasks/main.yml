@@ -41,6 +41,16 @@
     mode: 0700
   loop: "{{ syncthing_folders | select('match', '/home/' ~ user ~ '/') | list }}"
 
+# Syncthing does not sync this file, so each host needs its own.
+- name: files that syncthing must not sync are ignored
+  ansible.builtin.template:
+    src: stignore.j2
+    dest: "{{ item }}/.stignore"
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0644
+  loop: "{{ syncthing_folders }}"
+
 # The sandbox binds the state directory, so it must exist before the service
 # first starts.
 - name: syncthing state directory exists

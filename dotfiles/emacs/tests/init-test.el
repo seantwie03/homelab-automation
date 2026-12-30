@@ -1463,6 +1463,39 @@
       (my/agent-shell-attention-dashboard-visit)
       (should-not calls))))
 
+(defmacro my--with-org-directory-candidates (&rest body)
+  "Run BODY with three empty candidate directories, FIRST, SECOND, and THIRD."
+  (declare (indent 0))
+  `(let* ((parent (make-temp-file "org-candidates-" t))
+          (first (expand-file-name "first" parent))
+          (second (expand-file-name "second" parent))
+          (third (expand-file-name "third" parent))
+          (my--org-directory-candidates (list first second third)))
+     (unwind-protect
+         (progn
+           (mapc #'make-directory my--org-directory-candidates)
+           ,@body)
+       (delete-directory parent t))))
+
+(ert-deftest my/org-find-directory-prefers-the-first-with-an-inbox ()
+  (my--with-org-directory-candidates
+    (dolist (dir my--org-directory-candidates)
+      (write-region "" nil (expand-file-name "inbox.org" dir) nil 'silent))
+    (should (equal (my/org-find-directory) first))))
+
+(ert-deftest my/org-find-directory-skips-directories-without-an-inbox ()
+  (my--with-org-directory-candidates
+    ;; A folder that Syncthing has only begun to fill.
+    (make-directory (expand-file-name ".stfolder" first))
+    (write-region "" nil (expand-file-name "shows.org" first) nil 'silent)
+    (delete-directory second)
+    (write-region "" nil (expand-file-name "inbox.org" third) nil 'silent)
+    (should (equal (my/org-find-directory) third))))
+
+(ert-deftest my/org-find-directory-falls-back-to-the-last ()
+  (my--with-org-directory-candidates
+    (should (equal (my/org-find-directory) third))))
+
 (ert-deftest my/initial-buffer-opens-notes-when-org-directory-exists ()
   (let ((dir (make-temp-file "org-dir-" t))
         opened)

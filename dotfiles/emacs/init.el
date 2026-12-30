@@ -1558,6 +1558,19 @@ decision, `unread' when any buffer has an unread reply, or nil."
   ((org-mode . org-indent-mode)
    (org-mode . visual-line-mode)
    (org-mode . my/org-enable-align-tags-on-save))
+  :preface
+  (defvar my--org-directory-candidates '("/srv/u" "~/u/org" "~/u")
+    "Directories that may hold the Org files, in order of preference.")
+
+  (defun my/org-find-directory ()
+    "Return the first Org directory candidate that contains inbox.org.
+Return the last candidate if none does.  A directory without the inbox
+may exist before its files have synced, and using it then would start a
+second, empty inbox."
+    (or (seq-find (lambda (dir)
+                    (file-exists-p (expand-file-name "inbox.org" dir)))
+                  my--org-directory-candidates)
+        (car (last my--org-directory-candidates))))
   :init
   (defun my/org-find-file-in-notes ()
     "Find a file beneath `org-directory'."
@@ -1848,7 +1861,7 @@ decision, `unread' when any buffer has an unread reply, or nil."
 
   :custom
   ;;; File Structure
-  (org-directory "~/u")
+  (org-directory (my/org-find-directory))
   (org-default-notes-file
    (expand-file-name "inbox.org" org-directory))
   ;; (org-agenda-files
