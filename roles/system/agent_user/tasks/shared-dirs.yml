@@ -6,18 +6,18 @@
       - git-core
     state: present
 
-- name: both users can use the shared directories
+- name: "{{ agent_user_name }} can use the shared directories and {{ playbook_path }}"
   ansible.posix.acl:
     path: "{{ item }}"
     etype: user
     entity: "{{ agent_user_name }}"
     permissions: rwx
     state: present
-  loop: "{{ agent_user_shared_dirs }}"
+  loop: "{{ agent_user_shared_dirs + [playbook_path] }}"
 
 # New files and directories inherit these. {{ user }} needs an entry too, for
 # what the agent creates and therefore owns.
-- name: both users can edit whatever is created in the shared directories
+- name: "{{ user }} and {{ agent_user_name }} can edit new files in the shared directories and {{ playbook_path }}"
   ansible.posix.acl:
     path: "{{ item.0 }}"
     default: true
@@ -25,9 +25,21 @@
     entity: "{{ item.1 }}"
     permissions: rwx
     state: present
-  loop: "{{ agent_user_shared_dirs | product([user, agent_user_name]) }}"
+  loop: "{{ (agent_user_shared_dirs + [playbook_path]) | product([user, agent_user_name]) }}"
   loop_control:
     label: "{{ item.0 }}, {{ item.1 }}"
+
+# Files that existed before the default entries above did not inherit them.
+# Not .git: the agent must not commit here, and root runs git in this repository,
+# so a hook or setting that the agent wrote there would run as root.
+- name: "{{ user }} and {{ agent_user_name }} can edit existing files in {{ playbook_path }}, except .git"
+  ansible.builtin.command:
+    cmd: >-
+      find {{ playbook_path }} -mindepth 1 -maxdepth 1 -not -name .git
+      -exec setfacl -R -P -n
+      -m u:{{ user }}:rwX,u:{{ agent_user_name }}:rwX
+      -m d:u:{{ user }}:rwX,d:u:{{ agent_user_name }}:rwX {} +
+  changed_when: false
 
 - name: git accepts repositories in shared directories, whoever owns them
   ansible.builtin.blockinfile:

@@ -21,6 +21,14 @@ if ! "${as_agent[@]}" test -x "$PWD"; then
     exit 1
 fi
 
+# The agent may read the repository that it starts in, but not commit. New files
+# in .git inherit this, so a repository needs it once. One that belongs to
+# someone else is left alone.
+git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+if [ -O "$git_dir" ] && ! getfacl -cp "$git_dir" | grep -qx "default:user:$agent_user:r-x"; then
+    setfacl -R -m "u:$agent_user:rX,d:u:$agent_user:rX" "$git_dir"
+fi
+
 "${as_agent[@]}" systemd-run --user --quiet --collect --pipe --wait --unit="$unit" \
     --working-directory="$PWD" --property=TimeoutStopSec=3 \
     bash -lc 'exec "$@"' bash "$@" <&0 &

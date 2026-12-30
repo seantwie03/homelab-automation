@@ -23,6 +23,17 @@ getfacl DIRECTORY
 
 Expected: the ACL has `user:` and `default:user:` entries for the agent user, a `default:user:` entry for the playbook's user, all with `rwx` and no `#effective` comment, and `other::---`.
 
+## Git Repositories
+
+```sh
+getfacl /opt/homelab-automation
+getfacl /opt/homelab-automation/.git
+getfacl /srv/s/PROJECT/.git
+git config --system --get-all safe.directory
+```
+
+Expected: the first has `user:` and `default:user:` entries with `rwx` for the playbook's user and the agent user. The second has no entry for the agent user. The third has entries with `r-x` for it, once an agent has been started in that project. The last lists `/opt/homelab-automation` and each of `agent_user_git_dirs`, followed by `/*`.
+
 ## Agents That Were Left Running
 
 ```sh

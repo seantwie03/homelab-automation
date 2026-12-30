@@ -25,7 +25,7 @@ Two things take access away from the other user:
 - **Setting a file's mode.** With an ACL, the mode's group bits limit every entry. After `chmod 644`, the other user can only read the file, and after `chmod 600`, not even that. A program that creates private files does the same, such as `mktemp`.
 - **Moving files in.** `mv` and `cp -a` keep a file's old permissions, so it does not inherit any. Plain `cp -r` creates new files, which do.
 
-This gives both users access again, to everything in `DIRECTORY`. Run it as root, since each user can only change files of their own:
+This gives `user` and the agent user access again, to everything in `DIRECTORY`. Run it as root, since each user can only change files of their own:
 
 ```sh
 sudo setfacl -R -m u:USER:rwX,u:AGENT_USER:rwX DIRECTORY
@@ -33,6 +33,15 @@ sudo setfacl -R -d -m u:USER:rwX,u:AGENT_USER:rwX DIRECTORY
 ```
 
 Git refuses to work in a repository that another user owns, so the role lists the directories in `agent_user_git_dirs` as `safe.directory` in `/etc/gitconfig`. Git then runs the hooks and settings of any repository there, as whoever runs `git`.
+
+## Git Repositories
+
+The agent user edits files, and `user` reviews and commits them. So the agent user can read `.git` directories, but not write to them: `git status`, `diff`, and `log` work, and `git add`, `commit`, and `stash` do not.
+
+- **In a project:** when `agent-run` starts in a repository that belongs to `user`, or in a directory inside it, it makes that repository's `.git` read-only for the agent user. It stays so from then on. A repository in which no agent has been started yet is still writable for one that goes there from another project.
+- **In `/opt/homelab-automation`:** the role gives `user` and the agent user access to everything except `.git`. Root runs `git` there, so a hook that an agent added would run as root.
+
+Two things remain possible. The agent user can commit in a repository that it creates or clones itself. It can also rename a `.git` directory and put another in its place, since it can write to the directory that holds it. This guards against a confused agent, not a malicious one.
 
 ## Snapshots
 
@@ -51,7 +60,7 @@ Run it as `user`, not as root. It tests, through `agent-run`, what the agent use
 - `user`: The user who starts agents.
 - `agent_user_name`: The agent user's name.
 - `agent_user_uid`: Its UID.
-- `agent_user_shared_dirs`: The directories that both users edit. The role fails if one does not exist, so change a path here and in the `btrfs` role's `btrfs_subvolumes` together.
+- `agent_user_shared_dirs`: The directories that `user` and the agent user both edit. The role fails if one does not exist, so change a path here and in the `btrfs` role's `btrfs_subvolumes` together.
 - `agent_user_git_dirs`: The directories whose repositories Git accepts, whoever owns them.
 
 The root file system must be btrfs. The `ansible.posix` and `community.general` collections must be available.

@@ -53,14 +53,15 @@
     group: "{{ user }}"
     mode: 0644
 
+# The ansible_pull role gives everything in the repository this owner and group.
 - name: symlink machine-specific niri config
   ansible.builtin.file:
     src: "{{ dotfiles_path }}/niri/{{ ansible_facts['hostname'] }}.conf"
     dest: "{{ dotfiles_path }}/niri/machine-specific.conf"
     state: link
     follow: false
-    owner: "{{ user }}"
-    group: "{{ user }}"
+    owner: root
+    group: wheel
 
 - name: niri_window_buttons is compiled and installed
   ansible.builtin.include_tasks: niri_window_buttons.yml

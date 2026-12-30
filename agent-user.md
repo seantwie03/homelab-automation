@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Next is step 4. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Next is step 4, whose first part is written and tested in a VM. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -70,12 +70,19 @@ The first part includes the wrapper, the `sudo` rule, and lingering, so that a s
 
 ### 4. [ ] The rest of the agent user's setup
 
-- Access to `/opt/homelab-automation`, with an ACL as in step 3. The `ansible_pull` role's task "wheel group can edit" can stay as it is: a test on 2026-12-30 with its `chmod` kept the ACL entry working. `dev-bot3246` must not join `wheel`, which grants `sudo`.
-- The ACL has to cover `.git`, and files that root creates there in ansible-pull.
-- Harness configuration, the Git identity, and the mise tools. Compare with the harness rules on the branch `vm-centric-workflow`, some of which the separate user makes unnecessary.
+Part 1, access to `/opt/homelab-automation` and Git:
+
+- [x] Written and tested in `x1carbon18-kde-vm` 2026-12-30. `dev-bot3246` can edit everything in `/opt/homelab-automation` except `.git`, through an ACL. It still works after root's `git` adds files there and after the `ansible_pull` role's task "wheel group can edit".
+- [x] Decided 2026-12-30: `dev-bot3246` never commits, so `.git` is read-only for it, here and in `/srv/s`. In a project, `agent-run` sees to that when it starts there, since a nightly run would be too late for a new repository. This also keeps an agent from adding a Git hook that root would run. The agent user can still rename a `.git` directory and put another in its place, so this guards only against confusion.
+- [x] `/etc/gitconfig` marks `/opt/homelab-automation` as safe for every user, by the `ansible_pull` role.
+- [ ] Run it on the three workstations, with the check script.
+
+Part 2, the harnesses:
+
+- Harness configuration and the mise tools. No Git identity, since the agent does not commit. Compare with the harness rules on the branch `vm-centric-workflow`; the separate user and the read-only `.git` make most of them unnecessary.
 - The user signs in to each harness by hand, over SSH or in a terminal, once per host.
 
-**Done when:** the playbook makes 0 changes on its second run in a VM, and the check script and the spike's Podman and mise checks pass there. Both users can edit and commit in `/opt/homelab-automation`, and ansible-pull still runs afterward.
+**Done when:** the playbook makes 0 changes on its second run in a VM, and the check script and the spike's Podman and mise checks pass there. Both users can edit in `/opt/homelab-automation`, only `sean` can commit, and ansible-pull still runs afterward.
 
 ### 5. [ ] Emacs
 

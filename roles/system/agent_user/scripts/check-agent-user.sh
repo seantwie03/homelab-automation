@@ -13,6 +13,7 @@ fi
 
 code_dir=/srv/s
 org_dir=/srv/u
+homelab_repo=/opt/homelab-automation
 failures=0
 
 pass() { echo "ok    $1"; }
@@ -31,12 +32,18 @@ expect_refused() {
 }
 
 agent() { (cd "$work" && agent-run bash -c "$1"); }
+agent_in_repo() { (cd "$work/repo" && agent-run bash -c "$1"); }
+agent_in_sub() { (cd "$work/repo2/sub" && agent-run bash -c "$1"); }
 me() { (cd "$work" && bash -c "$1"); }
+both_edit_repo() {
+    agent "echo one >'$repo_file'" && echo two >>"$repo_file" && agent "echo three >>'$repo_file'"
+}
 
+repo_file=
 work=$(mktemp -d "$code_dir/check-agent-user.XXXXXX") || exit 1
 org_work=$(mktemp -d "$org_dir/check-agent-user.XXXXXX") || exit 1
 secret=$(mktemp "$HOME/check-agent-user.XXXXXX") || exit 1
-trap 'rm -rf "$work" "$org_work" "$secret"' EXIT
+trap 'rm -rf "$work" "$org_work" "$secret" "$repo_file"' EXIT
 echo secret >"$secret"
 # mktemp makes private directories, which would hide the inherited ACL.
 chmod 770 "$work" "$org_work"
@@ -95,16 +102,30 @@ both_edit_org() {
         agent-run bash -c 'echo two >>inbox.org && echo one >note.org' &&
         echo two >>note.org
 }
-expect_ok "both edit files in $org_dir" both_edit_org
+expect_ok "user and agent both edit files in $org_dir" both_edit_org
 
 echo "== Git"
 git_id='git config user.name check; git config user.email check@example.invalid'
 expect_ok "user creates a repository" me "git init -q repo && cd repo && $git_id && echo a >a && git add . && git commit -qm 1"
-expect_ok "agent edits, commits, and packs it" agent 'cd repo && echo b >>a && echo c >c && git add . && git commit -qm 2 && git gc -q'
-expect_ok "user commits after the agent" me 'cd repo && echo d >>c && git commit -qam 3 && git switch -qc topic && git gc -q'
-expect_ok "agent stashes, rebases, and switches" agent 'cd repo && echo e >>c && git stash -q && git stash pop -q && git commit -qam 4 && git rebase -q @~2 && git switch -q -'
-expect_ok "agent clones it" agent "git clone -q repo clone && cd clone && $git_id && echo f >f && git add . && git commit -qm 5"
-expect_ok "user commits in the agent's clone" me 'cd clone && echo g >>f && git commit -qam 6 && git gc -q'
+expect_ok "agent reads its history" agent_in_repo 'git log --oneline && git diff'
+expect_refused "agent cannot commit" agent_in_repo 'echo b >>a && git commit -qam 2'
+expect_refused "agent cannot stage" agent_in_repo 'git add a'
+expect_refused "agent cannot write to .git" agent_in_repo 'touch .git/hooks/check || touch .git/check || echo >>.git/config'
+expect_ok "agent's edit shows as a change" agent_in_repo '[ "$(git status --porcelain)" = " M a" ]'
+expect_ok "user commits the agent's edit" me 'cd repo && git commit -qam 2 && git switch -qc topic && git gc -q'
+expect_refused "agent still cannot commit" agent_in_repo 'echo c >>a && git commit -qam 3'
+expect_ok "user creates another repository" me 'git init -q repo2 && mkdir repo2/sub'
+expect_refused "agent started in a subdirectory cannot write to .git" agent_in_sub 'touch ../.git/check'
+expect_ok "agent clones it" agent 'git clone -q repo clone'
+expect_ok "user commits in the agent's clone" me "cd clone && $git_id && echo g >>a && git commit -qam 4"
+
+echo "== $homelab_repo"
+repo_file=$homelab_repo/check-agent-user.$$
+expect_ok "agent reads its history" agent "git -C '$homelab_repo' log -1 && git -C '$homelab_repo' status"
+expect_ok "user and agent both edit a file that the agent creates" both_edit_repo
+expect_refused "agent cannot write to .git" agent "touch '$homelab_repo/.git/check-agent-user'"
+expect_refused "agent cannot stage" agent "git -C '$homelab_repo' add '$repo_file'"
+rm -f "$repo_file" "$homelab_repo/.git/check-agent-user"
 
 echo "== Stopping"
 # One child stays in the agent's process group, one leaves it, and the agent

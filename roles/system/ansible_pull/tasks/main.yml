@@ -7,23 +7,27 @@
       - editorconfig-checker~={{ editorconfig_checker_pip_version }}
     state: latest  # noqa: package-latest
 
-- name: "{{ playbook_path }} is a safe git directory for root"
-  community.general.git_config:
-    name: safe.directory
-    value: "{{ playbook_path }}"
-    scope: global
+# Its files belong to several users, and Git refuses to work in a repository that
+# another user owns.
+- name: "{{ playbook_path }} is a safe git directory for every user"
+  ansible.builtin.blockinfile:
+    path: /etc/gitconfig
+    create: true
+    owner: root
+    group: root
+    mode: 0644
+    marker: "# {mark} ANSIBLE MANAGED BLOCK ansible_pull"
+    block: |
+      [safe]
+          directory = {{ playbook_path }}
 
-# Skips symlinks because chown and chmod would change the files they point to,
-# which can be outside the repository, and fail on a broken one.
+# Neither command follows symlinks, whose targets can be outside the repository:
+# chown -h changes the link itself, and chmod -R skips links.
 - name: wheel group can edit {{ playbook_path }}
   ansible.builtin.shell:
     cmd: >-
-      find {{ playbook_path }} -xdev -not -type l
-      -not -path '{{ playbook_path }}/docs'
-      -exec chown root:wheel {} + &&
-      find {{ playbook_path }} -xdev -not -type l
-      -not -path '{{ playbook_path }}/docs'
-      -exec chmod u=rwX,g=rwX,o=rX {} +
+      chown -hR root:wheel {{ playbook_path }} &&
+      chmod -R u=rwX,g=rwX,o=rX {{ playbook_path }}
   changed_when: false
 
 - name: template ansible-pull systemd service

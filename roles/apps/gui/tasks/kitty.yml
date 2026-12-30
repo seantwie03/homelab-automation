@@ -13,12 +13,13 @@
     owner: "{{ user }}"
     group: "{{ user }}"
 
+# The ansible_pull role gives everything in the repository this owner and group.
 - name: symlink machine-specific kitty config
   ansible.builtin.file:
     src: "{{ dotfiles_path }}/kitty/{{ ansible_facts['hostname'] }}.conf"
     dest: "{{ dotfiles_path }}/kitty/machine-specific.conf"
     state: link
     follow: false
-    owner: "{{ user }}"
-    group: "{{ user }}"
+    owner: root
+    group: wheel
 
