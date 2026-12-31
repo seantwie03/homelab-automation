@@ -125,3 +125,13 @@
     tasks_from: install
   vars:
     mise_user: "{{ agent_user_name }}"
+
+- name: emacs agent-user configuration is symlinked
+  ansible.builtin.file:
+    src: "{{ playbook_path }}/dotfiles/emacs/agent-user.el"
+    dest: /home/{{ user }}/.config/emacs/agent-user.el
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"
+

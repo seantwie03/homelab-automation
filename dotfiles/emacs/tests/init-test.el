@@ -1353,88 +1353,62 @@
     (should (eq (key-binding (kbd "C-<i>")) #'evil-jump-forward))
     (should (eq (key-binding "G") #'evil-goto-line))))
 
-;; These four go through agent-shell's own functions, so that they fail if an
-;; update to it removes the protection.
-(defun my--agent-shell-test-request (identifier method params)
-  "Return the responses to a METHOD request with PARAMS from agent IDENTIFIER."
+(defun my--agent-shell-resolved-config (identifier)
+  "Return the resolved `agent-shell' config with IDENTIFIER."
+  (or (seq-find (lambda (config)
+                  (eq (map-elt config :identifier) identifier))
+                (agent-shell--resolved-agent-configs))
+      (ert-fail (format "No agent-shell config for %S" identifier))))
+
+(defun my--agent-shell-make-real-client (config)
+  "Return the ACP client produced by CONFIG's `:client-maker' in the current buffer."
+  (setq-local agent-shell--state (list (cons :agent-config config)))
+  (funcall (map-elt config :client-maker) (current-buffer)))
+
+(defun my--agent-shell-test-request (config method params)
+  "Return the responses to a METHOD request with PARAMS for agent CONFIG."
   (let (responses)
     (cl-letf (((symbol-function 'acp-send-response)
                (cl-function (lambda (&key _client response)
                               (push response responses))))
               ((symbol-function 'agent-shell--update-fragment) #'ignore))
       (agent-shell--on-request
-       :state (list (cons :agent-config (list (cons :identifier identifier)))
+       :state (list (cons :agent-config config)
                     (cons :client '((:process)))
                     (cons :active-requests nil)
                     (cons :last-entry-type nil))
        :acp-request `((id . 7) (method . ,method) (params . ,params))))
     responses))
 
-(ert-deftest my/agent-shell-refuses-requests-from-the-agent-user ()
-  (require 'agent-shell)
-  (let* ((dir (make-temp-file "agent-shell-access-" t))
-         (secret (expand-file-name "secret" dir))
-         (new (expand-file-name "new" dir)))
-    (unwind-protect
-        (progn
-          (write-region "secret" nil secret nil 'silent)
-          (dolist (agent '(claude-code antigravity))
-            (dolist (request `(("fs/read_text_file" (path . ,secret))
-                               ("fs/write_text_file" (path . ,new) (content . "x"))
-                               ("terminal/create" (command . "true"))))
-              (let ((responses (my--agent-shell-test-request
-                                agent (car request) (cdr request))))
-                (should (= (length responses) 1))
-                (should (equal (map-elt (car responses) :request-id) 7))
-                (should (map-elt (car responses) :error))
-                (should-not (map-elt (car responses) :result)))))
-          (should-not (file-exists-p new)))
-      (delete-directory dir t))))
-
-(ert-deftest my/agent-shell-reads-files-for-other-agents ()
+(ert-deftest my/agent-shell-default-agents-run-as-current-user ()
   (require 'agent-shell)
   (let ((file (make-temp-file "agent-shell-access-" nil nil "text")))
     (unwind-protect
-        (should (equal (map-nested-elt
-                        (car (my--agent-shell-test-request
-                              'kiro "fs/read_text_file" `((path . ,file))))
-                        '(:result content))
-                       "text"))
+        (dolist (case '((antigravity . "agy")
+                        (claude-code . "claude-agent-acp")))
+          (let ((config (my--agent-shell-resolved-config (car case))))
+            (with-temp-buffer
+              (let ((client (my--agent-shell-make-real-client config)))
+                (should (equal (map-elt client :command) (cdr case))))
+              (when-let* ((mode-fn (map-elt config :default-session-mode-id)))
+                (should-not (funcall mode-fn)))
+              (when-let* ((opts-fn (map-elt config :default-config-options)))
+                (should-not (funcall opts-fn)))
+              (let* ((request (acp-make-initialize-request
+                               :protocol-version 1
+                               :read-text-file-capability t
+                               :write-text-file-capability t))
+                     (sent (agent-shell--decorate-outgoing-request
+                            :shell-buffer (current-buffer) :acp-request request))
+                     (fs (map-nested-elt sent '(:params clientCapabilities fs))))
+                (should (eq (map-elt fs 'readTextFile) t))
+                (should (eq (map-elt fs 'writeTextFile) t))))
+            (should (equal (map-nested-elt
+                            (car (my--agent-shell-test-request
+                                  config "fs/read_text_file" `((path . ,file))))
+                            '(:result content))
+                           "text"))))
       (delete-file file))))
-
-(defun my--agent-shell-test-client (identifier)
-  "Return the client that `agent-shell' makes for agent IDENTIFIER."
-  (setq-local agent-shell--state
-              (list (cons :agent-config (list (cons :identifier identifier)))))
-  (agent-shell--make-acp-client :command "agent" :command-params '("acp")
-                                :context-buffer (current-buffer)))
-
-(ert-deftest my/agent-shell-runs-only-some-agents-as-the-agent-user ()
-  (require 'agent-shell)
-  (dolist (case '((claude-code . ("agent-run" "agent" "acp"))
-                  (antigravity . ("agent-run" "agent" "acp"))
-                  (kiro . ("agent" "acp"))))
-    (with-temp-buffer
-      (let ((client (my--agent-shell-test-client (car case))))
-        (should (equal (cons (map-elt client :command)
-                             (map-elt client :command-params))
-                       (cdr case)))))))
-
-(ert-deftest my/agent-shell-offers-file-access-only-to-other-agents ()
-  (require 'agent-shell)
-  (dolist (case '((claude-code . :false) (antigravity . :false) (kiro . t)))
-    (with-temp-buffer
-      (my--agent-shell-test-client (car case))
-      (let* ((request (acp-make-initialize-request
-                       :protocol-version 1
-                       :read-text-file-capability t
-                       :write-text-file-capability t))
-             (sent (agent-shell--decorate-outgoing-request
-                    :shell-buffer (current-buffer) :acp-request request))
-             (fs (map-nested-elt sent '(:params clientCapabilities fs))))
-        (should (eq (map-elt fs 'readTextFile) (cdr case)))
-        (should (eq (map-elt fs 'writeTextFile) (cdr case)))
-        (should (equal (map-nested-elt sent '(:params protocolVersion)) 1))))))
 
 (ert-deftest my/agent-shell-setup-display-hides-editing-indicators ()
   (with-temp-buffer

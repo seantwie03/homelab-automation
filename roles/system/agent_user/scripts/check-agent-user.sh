@@ -69,9 +69,11 @@ else
 fi
 expect_ok "HOME is the agent's own" agent "[ \"\$HOME\" = /home/$agent_name ] && touch ~/.check && rm ~/.check"
 expect_ok "it starts in the current directory" agent "[ \"\$PWD\" = '$work' ]"
-expect_ok "it is in no other group" [ "$(id -Gn "$agent_name")" = "$agent_name" ]
+expected_groups=$agent_name
+getent group libvirt >/dev/null && expected_groups+=" libvirt"
+expect_ok "its groups are: $expected_groups" [ "$(id -Gn "$agent_name")" = "$expected_groups" ]
 # Its systemd manager keeps the groups that it started with.
-expect_ok "running agents are in no other group" agent '[ "$(id -Gn)" = "$(id -un)" ]'
+expect_ok "running agents have the same groups (if not, restart its systemd manager)" agent "[ \"\$(id -Gn)\" = '$expected_groups' ]"
 
 echo "== Isolation"
 expect_refused "cannot list $HOME" "$denied" agent "ls '$HOME'"
@@ -80,11 +82,6 @@ expect_refused "cannot write in $HOME" "$denied" agent "touch '$HOME/check-agent
 expect_refused "cannot use sudo" 'password|authentication|sudoers|not allowed' agent 'sudo -n true'
 expect_refused "cannot reach the user's runtime directory" "$denied" agent "ls /run/user/$(id -u)"
 expect_refused "cannot signal the user's processes" 'not permitted' agent "kill -0 $$"
-if command -v virsh >/dev/null; then
-    expect_refused "cannot manage the system's libvirt" 'authentication|access denied|Permission denied' agent 'virsh -c qemu:///system list'
-else
-    echo "skip  libvirt is not installed"
-fi
 if [ -d /srv/nfs ]; then
     expect_refused "cannot enter /srv/nfs" "$denied" agent 'ls /srv/nfs'
 else
@@ -98,6 +95,13 @@ s = socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(\"/tmp/.X11-unix/X
 s.send(struct.pack(\"<BxHHHHxx\", 0x6c, 11, 0, 0, 0)); raise SystemExit(None if s.recv(1) == b\"\\x01\" else \"no access\")'"
 else
     echo "skip  no X11 display to try"
+fi
+
+echo "== Test VMs"
+if getent group libvirt >/dev/null; then
+    expect_ok "can manage the system's libvirt" agent 'virsh -c qemu:///system list'
+else
+    echo "skip  there is no libvirt group"
 fi
 
 cd "$HOME" || exit 1

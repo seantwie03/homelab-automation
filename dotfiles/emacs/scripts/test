@@ -2,11 +2,16 @@
 set -euo pipefail
 
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/emacs"
+test_args=(--load "$config_dir/tests/init-test.el")
+
+if [ -e "$config_dir/agent-user.el" ]; then
+    test_args+=(--load "$config_dir/tests/agent-user-test.el")
+fi
 
 exec emacs --batch \
     --init-directory "$config_dir" \
     --load "$config_dir/early-init.el" \
     --eval '(package-initialize)' \
     --load "$config_dir/init.el" \
-    --load "$config_dir/tests/init-test.el" \
+    "${test_args[@]}" \
     --funcall ert-run-tests-batch-and-exit

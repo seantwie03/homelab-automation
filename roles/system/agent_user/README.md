@@ -2,7 +2,15 @@
 
 This role creates a user that coding agents run as, `agent_user_name`, and gives it access to the directories that it shares with `user`, who starts the agents. An agent then cannot read `user`'s home directory, use `sudo`, or signal `user`'s processes. This guards against a confused agent, not a malicious one.
 
-The agent user gets no groups beyond its own, and the role removes any it finds. Groups such as `wheel`, `libvirt`, and `networkshare` would undo the isolation.
+On a host with the `libvirt` group, the agent user is in it, so that agents can run test VMs. The role removes it from any other group. Groups such as `wheel` and `networkshare` would undo the isolation.
+
+The `libvirt` group weakens the isolation too. It is close to root access, since whoever defines a VM can attach the host's disks or directories to it. Only the agent user's instructions forbid that. The `libvirt` role has to run before this one, or the agent user joins the group only at the next run.
+
+Agents get a new group only after the agent user's systemd manager restarts, by a reboot or by this command, which stops every running agent:
+
+```sh
+sudo systemctl restart "user@$(id -u AGENT_USER).service"
+```
 
 ## Running a Command as the Agent User
 
@@ -57,7 +65,7 @@ Antigravity's file tools create files with mode `640` and directories with `750`
 
 When you sign in, `agy` warns that it cannot unlock a keyring and falls back to a file. That is expected: the agent user has no desktop session.
 
-The role also installs `markdown-mode` for `align-tables` and mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user. This role depends on `emacs`, `nodejs`, and `python`.
+The role also installs `markdown-mode` for `align-tables` and mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user, and symlinks `~/.config/emacs/agent-user.el` to `dotfiles/emacs/agent-user.el` for `user`. That file adds `Antigravity (dev-bot)` and `Claude (dev-bot)` entries at the top of Emacs's `agent-shell` picker that run through `agent-run` in auto mode with Emacs file and terminal requests refused, while leaving the default `agent-shell` entries running as `user`. This role depends on `emacs`, `nodejs`, and `python`.
 
 You sign in to each harness once, by hand. The agent user has its own logins; do not copy yours.
 
@@ -105,4 +113,4 @@ sudo rm -r /etc/systemd/user/agent-run-.service.d
 sudo sed -i '/BEGIN ANSIBLE MANAGED BLOCK agent_user$/,/END ANSIBLE MANAGED BLOCK agent_user$/d' /etc/gitconfig
 ```
 
-As `user`, delete `~/.gemini/config/hooks.json`, which runs the removed script. Emacs starts Claude Code and Antigravity through `agent-run`, so also take them out of `my--agent-shell-agent-user-agents` in `init.el`.
+As `user`, delete `~/.gemini/config/hooks.json`, which runs the removed script, and `~/.config/emacs/agent-user.el`, which adds the `(dev-bot)` entries to Emacs's `agent-shell` picker.

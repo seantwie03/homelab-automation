@@ -12,6 +12,7 @@
   roles:
     - role: ansible_pull
     - role: dnf
+    - role: libvirt
     - role: btrfs
     - role: agent_user
     - role: rpm_fusion
@@ -26,7 +27,6 @@
     - role: nextdns
     - role: network_storage
     - role: syncthing
-    - role: libvirt
     - role: nodejs
     - role: python
     - role: rust

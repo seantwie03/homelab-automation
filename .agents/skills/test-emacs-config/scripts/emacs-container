@@ -8,23 +8,30 @@ fi
 
 usage() {
     cat <<'EOF'
-usage: emacs-container [--fresh] [--rebuild-image] [--help] [-- EMACS_ARGS...]
+usage: emacs-container [--agent-user] [--fresh] [--rebuild-image] [--help] [-- EMACS_ARGS...]
 
 Run this repository's Emacs config in an isolated Fedora container.
 
 Options:
-    --fresh          Use a disposable ELPA directory for this run. This tests
+    --agent-user    Mount dotfiles/emacs/agent-user.el into the Emacs config
+                    directory to test a host with the agent_user role.
+    --fresh         Use a disposable ELPA directory for this run. This tests
                     first-run package installation instead of the cached volume.
-    --rebuild-image  Rebuild the Fedora image even if the matching tag exists.
-    --help           Show this help text.
+    --rebuild-image Rebuild the Fedora image even if the matching tag exists.
+    --help          Show this help text.
 EOF
 }
 
+agent_user=false
 fresh=false
 rebuild_image=false
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --agent-user)
+            agent_user=true
+            shift
+            ;;
         --fresh)
             fresh=true
             shift
@@ -73,6 +80,12 @@ podman_mounts=(
     --mount type=bind,source="$repo_root/dotfiles/emacs/early-init.el",destination=/root/.config/emacs/early-init.el,readonly
     --mount type=bind,source="$repo_root/dotfiles/emacs/init.el",destination=/root/.config/emacs/init.el,readonly
 )
+
+if "$agent_user"; then
+    podman_mounts+=(
+        --mount type=bind,source="$repo_root/dotfiles/emacs/agent-user.el",destination=/root/.config/emacs/agent-user.el,readonly
+    )
+fi
 
 if ! "$fresh"; then
     podman_mounts+=(

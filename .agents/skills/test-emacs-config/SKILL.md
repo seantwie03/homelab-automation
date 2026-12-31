@@ -8,13 +8,7 @@ description: Test this repository's Emacs configuration in an isolated Podman co
 Use `.agents/skills/test-emacs-config/scripts/emacs-container` for Emacs
 validation in this repository.
 
-The wrapper builds a small Fedora image with `emacs-nox` using the same Fedora
-major version as the host from `/etc/os-release`. It mounts
-`dotfiles/emacs/early-init.el` and `dotfiles/emacs/init.el` into a disposable
-container home, mounts `dotfiles/emacs/tests` read-only at
-`/workspace/emacs-tests`, and keeps ELPA packages in the named Podman volume
-`homelab-emacs-elpa`. The container drops all Linux capabilities and enables
-`no-new-privileges`.
+The wrapper builds a small Fedora image with `emacs-nox` using the same Fedora major version as the host from `/etc/os-release`. It mounts `dotfiles/emacs/early-init.el` and `dotfiles/emacs/init.el` into a disposable container home, mounts `dotfiles/emacs/tests` read-only at `/workspace/emacs-tests`, and keeps ELPA packages in the named Podman volume `homelab-emacs-elpa`. Pass `--agent-user` to also mount `dotfiles/emacs/agent-user.el` into the container's Emacs config directory (matching hosts with the `agent_user` role). The container drops all Linux capabilities and enables `no-new-privileges`.
 
 Run commands through the wrapper instead of host `emacs`:
 
@@ -68,11 +62,20 @@ commands, variables, and bindings it provides are absent.
 
 ## Custom function tests
 
-Run the ERT tests for custom functions defined in `dotfiles/emacs/init.el`:
+Run the ERT tests for custom functions defined in `dotfiles/emacs/init.el` (simulating a host without `agent_user`):
 
 ```sh
 .agents/skills/test-emacs-config/scripts/emacs-container \
     --load /workspace/emacs-tests/init-test.el \
+    --funcall ert-run-tests-batch-and-exit
+```
+
+To also test `dotfiles/emacs/agent-user.el` (simulating a workstation with the `agent_user` role):
+
+```sh
+.agents/skills/test-emacs-config/scripts/emacs-container --agent-user \
+    --load /workspace/emacs-tests/init-test.el \
+    --load /workspace/emacs-tests/agent-user-test.el \
     --funcall ert-run-tests-batch-and-exit
 ```
 

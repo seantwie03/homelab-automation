@@ -23,16 +23,23 @@
   when: agent_user_created is changed  # noqa: no-handler
   changed_when: true
 
-# Groups such as wheel, libvirt, and networkshare would undo the isolation.
+- name: whether the libvirt group exists is read
+  ansible.builtin.getent:
+    database: group
+    key: libvirt
+    fail_key: false
+
+# It runs test VMs, so it is in the libvirt group where there is one. Groups such
+# as wheel and networkshare would undo the isolation.
 # After a rollback of / or a new install, /home can still have the home directory
 # of a user that no longer exists. The first task then does nothing, and this one
 # creates the user. The UID has to be the one that its files and the ACLs have.
-- name: "{{ agent_user_name }} has its UID and is in no other group"
+- name: "{{ agent_user_name }} has its UID and is in no other group than libvirt"
   ansible.builtin.user:
     name: "{{ agent_user_name }}"
     uid: "{{ agent_user_uid }}"
     shell: /bin/bash
-    groups: []
+    groups: "{{ ['libvirt'] if ansible_facts['getent_group']['libvirt'] else [] }}"
     append: false
 
 - name: only {{ agent_user_name }} can enter its home directory

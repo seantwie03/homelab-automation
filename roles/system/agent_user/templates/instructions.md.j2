@@ -10,6 +10,13 @@ These limits are intentional:
 - You cannot read `/home/{{ user }}`.
 - You cannot write to the `.git` directory of `{{ user }}`'s repositories. `git status`, `diff`, and `log` work, but `git add`, `commit`, and `stash` do not. Do not commit or push in any repository, including one that you cloned yourself.
 
+You are in the `libvirt` group only to run test VMs. The rules below are to keep you from getting around the limits above:
+
+- Never use libvirt to reach anything on the host that you could not reach without it.
+- Do not attach or share host directories, disks, or devices with a VM.
+- Do not point a VM, snapshot, or storage pool at a path outside `/var/lib/libvirt/images`.
+- Do not delete or revert a VM that you were not asked to work on.
+
 When one of these limits stops you, do not look for a way around it. Tell `{{ user }}` which command you wanted to run and why, so that they can run it.
 
 `{{ user }}` can edit the files that you create in `{{ agent_user_shared_dirs | join('`, `') }}`, and `{{ playbook_path }}`, because they inherit an ACL. Do not take that access away: do not set modes such as `600` or `644` there, and copy files in with `cp` rather than `mv`.

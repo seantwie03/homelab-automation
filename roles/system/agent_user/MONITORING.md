@@ -11,7 +11,7 @@ systemctl is-active "user@$(id -u AGENT_USER).service"
 stat -c '%a %U %n' /home/AGENT_USER
 ```
 
-Expected: the user is in its own group only, `Linger=yes`, the service is active, and the home directory has mode 700 and belongs to the agent user. Any other group, above all `wheel`, `libvirt`, or `networkshare`, undoes the isolation.
+Expected: the user is in its own group, and in `libvirt` on a host that has that group, `Linger=yes`, the service is active, and the home directory has mode 700 and belongs to the agent user. Any other group, above all `wheel` or `networkshare`, undoes the isolation.
 
 ## Shared Directories
 
@@ -39,11 +39,11 @@ Expected: the first has `user:` and `default:user:` entries with `rwx` for the p
 ```sh
 cd /srv/s
 agent-run bash -c 'ls -l ~/.claude/CLAUDE.md ~/.claude/settings.json ~/.gemini/GEMINI.md ~/.gemini/antigravity-cli/settings.json ~/.gemini/config/hooks.json'
-ls -l ~/.gemini/config/hooks.json
+ls -l ~/.gemini/config/hooks.json ~/.config/emacs/agent-user.el
 agent-run bash -c 'cd && mise ls --current'
 ```
 
-Expected: all six files exist, and no tool is marked `(missing)`.
+Expected: all seven files exist (`~/.config/emacs/agent-user.el` is a symlink to `/opt/homelab-automation/dotfiles/emacs/agent-user.el`), and no tool is marked `(missing)`.
 
 ## Agents That Were Left Running
 

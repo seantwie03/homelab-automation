@@ -7,7 +7,7 @@ Claude Code and Antigravity are used in this repository, and sometimes Codex. `A
 
 Workspace skills are stored in `.agents/skills/`. Antigravity and Codex discover them natively, and `.claude/skills/` symlinks to `.agents/skills/`.
 
-Do not add permission rules for a harness to this repository. Agents run as a separate user without privileges, which the `agent_user` role sets up along with that user's harness settings.
+Do not add permission rules for a harness to this repository. The `dev-bot` agents run as a separate user without privileges, which the `agent_user` role sets up along with that user's harness settings.
 
 ## Ground Rules for Agents
 

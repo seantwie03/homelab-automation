@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 6 is next. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 1 is next: how to do it was decided 2026-12-31, and the group and the rule are written, but not applied yet. Until it is done, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -18,25 +18,40 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 - **`/opt/homelab-automation`** can be edited by `dev-bot3246`, as it can by `sean`. That is no worse than today, when agents run as `sean`. It does mean that the separate user does not protect against what is in this repository: dotfiles there are live for `sean`, and roles run as root once the user runs `h t` or commits them. Reviewing before `h t` and `h c` matters as much as it does now.
 - **NFS shares** are mounted below `/srv/nfs`, which only the `networkshare` group can enter. `dev-bot3246` is not in it.
 - **The wrapper** starts an agent in a systemd service of its user, so that closing the agent-shell buffer stops everything the agent started.
-- **Emacs** uses the wrapper only for the harnesses that run as `dev-bot3246`, Claude Code and Antigravity. That is in `init.el`, so Kiro on the work machine is not affected.
+- **Emacs** loads `~/.config/emacs/agent-user.el` if present, which the `agent_user` role symlinks from `dotfiles/emacs/agent-user.el`. That file adds `Antigravity (dev-bot)` and `Claude (dev-bot)` entries at the top of the `agent-shell` picker that run through `agent-run` in `auto` mode, while leaving the default `Antigravity`, `Claude`, and other agents (such as Kiro on the work machine) running as the current user with their default settings .
 - **VMs** are shared: `sean` and `dev-bot3246` can work on the same one. They are for teaching and testing, and nothing in them has to be protected from the agent.
 - **`agent-run`** is the wrapper's name. The `agent_user` role installs it, and its [README](roles/system/agent_user/README.md) describes it.
 - **Harness configuration** for `dev-bot3246` is in the role, as `copy` and `template` tasks, not in `dotfiles/`.
 
 ## Steps
 
-### 1. [ ] Find out how the agent can run test VMs
+### 1. [ ] Let the agent run test VMs
 
 Both users have to be able to work on the same VM, so the VMs stay in the system's libvirt, where `kslauncher` creates them now. The VMs' contents need no protection from the agent. The host does: whoever can define a VM in the system's libvirt can attach any file or disk of the host to it, `sean`'s home directory included, which gets around the agent user.
 
-Options, in the order to try them:
+Decided 2026-12-31: `dev-bot3246` joins the `libvirt` group, a written rule says what it may not use libvirt for, and a libvirt hook refuses to start a VM that reaches into the host. This guards against a confused agent, as the rest of the plan does. The group is close to root access, so an agent that sets out to get around the rule and the hook still can.
 
-- **Limited access through polkit.** libvirt can check each action separately. `dev-bot3246` may list, start, stop, snapshot, and revert existing VMs, but not define or change one. `sean` creates VMs. Check that `sean` and `kslauncher` are not affected, and that no allowed action—such as restoring a snapshot's definition, `domain.save`, `domain.core-dump`, or `domain.write` (anything that accepts XML or a host path)—is a way around the limit.
-- **The `libvirt` group,** as `sean` has. This is the simplest, and the agent can create VMs too. The cost is the one above: it takes deliberate steps, so a confused agent is unlikely to do it, but nothing prevents it.
+- [ ] **The group.** The `agent_user` role adds `dev-bot3246` to `libvirt` on hosts that have the group, and still removes it from every other one. Its systemd manager keeps its old groups until it restarts, so each host needs a reboot, or a restart of that manager, once. Written 2026-12-31, but not run on any host or VM. desktop22's playbook now runs the `libvirt` role before `agent_user`, as the others do, so that the group exists in time.
+- [ ] **The rule,** in the role's `templates/instructions.md.j2`, since the group applies in every project: use libvirt only to run test VMs, and never to reach anything on the host that the agent could not reach without it. Do not attach or share host directories, disks, or devices, and do not point a VM, snapshot, or storage pool at a path outside `/var/lib/libvirt/images`. Do not delete or revert a VM that the agent was not asked to work on. Written 2026-12-31, together with the group.
+- [ ] **The hook,** `/etc/libvirt/hooks/qemu`, a short script that root owns. libvirt gives it a VM's whole definition before the VM starts, whichever tool made the definition, and does not start the VM if the script fails. It applies to `sean`'s VMs too. It refuses:
+  - a disk that is not an image in `/var/lib/libvirt/images`, except the virtio-win ISO
+  - a shared host directory
+  - a host device that is passed through, such as USB or PCI
+- [ ] **`kslauncher`,** installed for `dev-bot3246`, so that `vm-test.py` works as that user.
+- [ ] **SSH.** `dev-bot3246` cannot use `kslauncher`'s keys, which are in `sean`'s home directory. It gets a key of its own, and installs it in a VM with the VM-only password from `vms/kslauncher.toml`. Real hosts have another password, in `vms/hardware/kslauncher.toml`. Reverting to a snapshot from before the key was installed removes it, so `vm-test.py` has to install it again when it is missing.
+- [ ] **The check script and the READMEs.** `check-agent-user.sh` and the `agent_user` role's README and `MONITORING.md` expect the group since 2026-12-31. Still to do: the hook, in the `libvirt` role's README and the check script.
 
-Either way, `dev-bot3246` cannot use `kslauncher`'s SSH keys, which are in `sean`'s home directory. The kickstart gives `sean` in the VM a weak password, such as `changeit`, and the agent uses it to install a key of its own. Set it only for the VMs: the same kickstart template also installs real hosts, from `vms/hardware/kslauncher.toml`.
+What the hook does not cover, as far as is known without a test: a disk attached to a VM that is already running, and storage pools, which can read and write host files without a VM. Rules in the harnesses that deny `virsh attach-disk`, `attach-device`, `qemu-monitor-command`, and the commands that define or create pools would cover the obvious cases. They are left out for now, since Claude Code and Antigravity need separate versions and an agent has little reason to run these commands. Add them if an agent ever tries one.
 
-**Done when:** `sean` and `dev-bot3246` can both reach the same VM over SSH, start, snapshot, and revert it, and `vm-test.py apply` works as `dev-bot3246`. With polkit, also: `dev-bot3246` cannot define a VM or attach a disk.
+Rejected:
+
+- **Limited access through polkit.** Creating, reverting, and deleting snapshots all need one permission, `domain.snapshot`. Creating one can also redefine it, with a whole VM definition in its XML, and reverting to it then makes that the VM's definition. Polkit does not see the XML. Found in the source of libvirt 12.0.0, not tried.
+- **A restricted `kslauncher`,** which the agent runs as a third user through `sudo`. It would protect more, but is too complicated for the goal.
+- **Denying commands only.** Too many commands can define a VM, and the command does not show what is in the XML or in a script.
+
+The agent cannot test the first version, since it has no access to a VM until then. `sean`, or an agent running as `sean`, tests it in `x1carbon18-kde-vm`.
+
+**Done when:** `sean` and `dev-bot3246` can both reach the same VM over SSH, start, snapshot, and revert it, and `vm-test.py apply` works as `dev-bot3246`. The hook lets the VMs in `vms/kslauncher.toml` start, and refuses one with a host disk, a shared directory, or a host device, also when that definition comes from a reverted snapshot.
 
 ### 2. [x] Lock the NFS shares away
 
@@ -120,10 +135,10 @@ Part 2, the harnesses:
 
 ### 5. [x] Emacs
 
-- [x] Written 2026-12-30. `init.el` runs `claude-code` and `antigravity` through `agent-run`, and other agents, such as Kiro, as before. `machine-specific.el` is not needed.
-- [x] On a machine without `agent-run`, agent-shell reports that it is missing and starts nothing.
-- [x] Emacs refuses `fs/` and `terminal/` requests from those two, at the function that receives every request, and does not offer them file access. `agent-shell-text-file-capabilities` stays on, for the others.
-- [x] ERT tests go through agent-shell's own functions, and fail when the protection is removed. Run them after an agent-shell update.
+- [x] Written 2026-12-30, updated 2026-12-31. `init.el` keeps the default `agent-shell` entries running as the current user with their default settings, and loads `~/.config/emacs/agent-user.el` (before `machine-specific.el`) when present. The `agent_user` role symlinks `dotfiles/emacs/agent-user.el` there on workstations, adding `Antigravity (dev-bot)` and `Claude (dev-bot)` at the top of the `agent-shell` picker in `auto` mode through `agent-run`. Hosts without `agent_user` (such as `odroidh3plus` and the work machine) need no `machine-specific.el` override.
+- [x] On a machine with `agent-user.el` but without `agent-run`, starting a `(dev-bot)` entry reports that `agent-run` is missing and starts nothing.
+- [x] Emacs refuses `fs/` and `terminal/` requests from the `(dev-bot)` entries at the function that receives every request, and does not offer them file access. `agent-shell-text-file-capabilities` stays on, for the default entries and other agents.
+- [x] ERT tests in `dotfiles/emacs/tests/init-test.el` and `dotfiles/emacs/tests/agent-user-test.el` go through `agent-shell`'s own functions and resolved configs, and fail when the protection is removed. Run them after an `agent-shell` update.
 - [x] Both real harnesses tested as `dev-bot3246` in a separate Emacs on desktop25, instead of in the VM's graphical one.
 - [x] Found: Antigravity's file tools create files that `sean` cannot edit. The `agent_user` role adds a hook that corrects that.
 - [x] Restart Emacs and use both harnesses in the graphical Emacs. Done on all three workstations 2026-12-30.

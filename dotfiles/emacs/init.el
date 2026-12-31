@@ -1436,56 +1436,7 @@ in the margin keeps indicators compact and visible at every window width."
   (defun my/agent-shell-setup-yank-media ()
     "Register a `yank-media' handler for clipboard images in `agent-shell'."
     (yank-media-handler "image/.*" #'my/agent-shell-yank-media-image))
-
-  ;; Coding agents run as a user of their own, which cannot read this user's
-  ;; files.  See roles/system/agent_user/README.md.
-  (defvar my--agent-shell-agent-user-agents '(claude-code antigravity)
-    "Identifiers of the agents that `agent-run' runs as the agent user.")
-
-  (defun my--agent-shell-agent-user-p (config)
-    "Return non-nil if the agent with CONFIG runs as the agent user."
-    (memq (map-elt config :identifier) my--agent-shell-agent-user-agents))
-
-  (defun my/agent-shell-command-prefix (buffer)
-    "Return the command that runs the agent of BUFFER as the agent user.
-Return nil for an agent that runs as the current user.  On a machine without
-`agent-run', starting an agent that needs it is an error."
-    (when (my--agent-shell-agent-user-p (agent-shell-get-config buffer))
-      (list "agent-run")))
-
-  (defun my/agent-shell-hide-file-access (args)
-    "Return the request in ARGS, without an offer to access files.
-An agent that runs as the agent user then uses its own tools, instead of
-asking Emacs to read and write files."
-    (let ((request (copy-tree (map-elt args :acp-request))))
-      (when (and (equal (map-elt request :method) "initialize")
-                 (my--agent-shell-agent-user-p
-                  (map-nested-elt args '(:state :agent-config))))
-        (setf (alist-get 'fs (alist-get 'clientCapabilities
-                                        (alist-get :params request)))
-              '((readTextFile . :false) (writeTextFile . :false))))
-      request))
-
-  (cl-defun my/agent-shell-refuse-access (&key state acp-request)
-    "Refuse ACP-REQUEST if it would give the agent user this user's access.
-STATE is that of the agent's shell.  Return non-nil if the request is refused.
-Emacs would read and write files, and run commands, as the current user.
-`agent-shell' does so even for an agent that it did not offer it to."
-    (when (and (my--agent-shell-agent-user-p (map-elt state :agent-config))
-               (string-match-p "\\`\\(?:fs\\|terminal\\)/"
-                               (map-elt acp-request 'method)))
-      (acp-send-response
-       :client (map-elt state :client)
-       :response `((:request-id . ,(map-elt acp-request 'id))
-                   (:error . ,(acp-make-error
-                               :code -32601
-                               :message "Emacs does not access files or terminals for this agent"))))
-      t))
   :config
-  (add-hook 'agent-shell-outgoing-request-decorator-functions
-            #'my/agent-shell-hide-file-access)
-  (advice-add 'agent-shell--on-request
-              :before-until #'my/agent-shell-refuse-access)
   ;; Keep point in place while a response arrives, so it can be read from the
   ;; top, rather than scrolling to the newest output.
   (setq shell-maker-inhibit-auto-scroll t)
@@ -1504,27 +1455,12 @@ Emacs would read and write files, and run commands, as the current user.
     (evil-add-command-properties #'agent-shell-quote-region :jump t))
   :custom
   (agent-shell-activity-group-expand-by-default t)
-  (agent-shell-command-prefix #'my/agent-shell-command-prefix)
   :hook
   ((agent-shell-mode agent-shell-viewport-edit-mode
                      agent-shell-viewport-view-mode)
    . my/agent-shell-setup-display)
   ((agent-shell-mode agent-shell-viewport-edit-mode)
    . my/agent-shell-setup-yank-media))
-
-;; Agent-shell has no session mode setting shared by every agent, so each
-;; agent's own file, which `agent-shell' loads, starts it in auto mode.
-(use-package agent-shell-anthropic
-  :ensure nil
-  :defer t
-  :custom
-  (agent-shell-anthropic-default-session-mode-id "auto"))
-
-(use-package agent-shell-antigravity
-  :ensure nil
-  :defer t
-  :custom
-  (agent-shell-antigravity-default-config-options '(("mode" . "auto"))))
 
 (use-package agent-shell-attention
   :ensure t
@@ -2391,6 +2327,14 @@ unsupported because the exported text must be available immediately."
   (with-eval-after-load 'evil
     (evil-define-key '(normal visual) git-rebase-mode-map
       (kbd "SPC") my/leader-map)))
+
+;;; Agent-user configuration
+;; Symlinked into `user-emacs-directory' only on hosts with the `agent_user'
+;; role.  Loaded before `machine-specific.el' so machine-specific overrides
+;; keep the final word.
+(let ((agent-user-file (expand-file-name "agent-user.el" user-emacs-directory)))
+  (when (file-exists-p agent-user-file)
+    (load agent-user-file nil t)))
 
 ;;; Machine-specific configuration
 ;; Loaded last so it can override anything above. This file is intentionally
