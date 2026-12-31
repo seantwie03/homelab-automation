@@ -1,0 +1,38 @@
+#!/bin/bash
+# Managed by Ansible.
+#
+# Antigravity runs this after its file tools, with the tool call as JSON on
+# standard input. Those tools create files with mode 640 and directories with
+# 750, which limits the shared directories' ACLs to reading. This gives both
+# users write access again, to the file and the directories created for it.
+
+shared_dirs=(
+{% for dir in agent_user_shared_dirs + [playbook_path] %}
+    {{ dir | quote }}
+{% endfor %}
+)
+
+in_shared_dir() {
+    local target="$1" dir
+    for dir in "${shared_dirs[@]}"; do
+        if [[ "$target" == "$dir"/* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+raw_path=$(jq -r 'if (.error // "") != "" then empty else .toolCall.args.Path // empty end' 2>/dev/null)
+
+# Only in the shared directories, never through a symlink, and only what the
+# caller itself created.
+if [ -n "$raw_path" ] && [ ! -L "$raw_path" ]; then
+    path=$(realpath -e -- "$raw_path" 2>/dev/null)
+    while [ -n "$path" ] && in_shared_dir "$path" && [ -O "$path" ]; do
+        chmod g+rwX "$path"
+        path=$(dirname "$path")
+    done
+fi
+
+# Antigravity expects an answer. This one leaves the tool's result as it is.
+echo '{}'

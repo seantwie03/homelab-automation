@@ -24,9 +24,14 @@
   changed_when: true
 
 # Groups such as wheel, libvirt, and networkshare would undo the isolation.
-- name: "{{ agent_user_name }} is in no other group"
+# After a rollback of / or a new install, /home can still have the home directory
+# of a user that no longer exists. The first task then does nothing, and this one
+# creates the user. The UID has to be the one that its files and the ACLs have.
+- name: "{{ agent_user_name }} has its UID and is in no other group"
   ansible.builtin.user:
     name: "{{ agent_user_name }}"
+    uid: "{{ agent_user_uid }}"
+    shell: /bin/bash
     groups: []
     append: false
 

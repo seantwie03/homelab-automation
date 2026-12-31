@@ -26,21 +26,26 @@ fi
 # someone else is left alone.
 git_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 if [ -O "$git_dir" ] && ! getfacl -cp "$git_dir" | grep -qx "default:user:$agent_user:r-x"; then
-    setfacl -R -m "u:$agent_user:rX,d:u:$agent_user:rX" "$git_dir"
+    setfacl -R -P -m "u:$agent_user:rX,d:u:$agent_user:rX" "$git_dir"
 fi
 
-"${as_agent[@]}" systemd-run --user --quiet --collect --pipe --wait --unit="$unit" \
-    --working-directory="$PWD" --property=TimeoutStopSec=3 \
-    bash -lc 'exec "$@"' bash "$@" <&0 &
-run_pid=$!
-
-# Called by the trap.
+# Called by the trap. Until systemd-run has created the service, there is nothing
+# to stop, so this tries again until systemd-run has ended. kill -0 cannot tell,
+# since sudo runs as root.
 # shellcheck disable=SC2329
 stop() {
     trap '' TERM INT HUP
-    "${as_agent[@]}" systemctl --user stop "$unit" 2>/dev/null
+    for _ in {1..50}; do
+        "${as_agent[@]}" systemctl --user stop "$unit" 2>/dev/null
+        [ -z "$(jobs -pr)" ] && exit 143
+        sleep 0.1
+    done
+    echo "agent-run: could not stop $unit, which may still be running" >&2
     exit 143
 }
 trap stop TERM INT HUP
 
-wait "$run_pid"
+"${as_agent[@]}" systemd-run --user --quiet --collect --pipe --wait --unit="$unit" \
+    --working-directory="$PWD" --property=TimeoutStopSec=3 \
+    bash -lc 'exec "$@"' bash "$@" <&0 &
+wait "$!"

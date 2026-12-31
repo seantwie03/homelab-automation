@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Next is step 4, which is done on desktop25 and has to be run on the other two. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Step 4 is done on desktop25, but the role has changed since, so run the playbook and the check script there again. Step 5 is written, and only has to be tried in the graphical Emacs. desktop22 and x1carbon18 get steps 4 and 5 once `sean` has committed and pushed them. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -31,7 +31,7 @@ Both users have to be able to work on the same VM, so the VMs stay in the system
 
 Options, in the order to try them:
 
-- **Limited access through polkit.** libvirt can check each action separately. `dev-bot3246` may list, start, stop, snapshot, and revert existing VMs, but not define or change one. `sean` creates VMs. Check that `sean` and `kslauncher` are not affected, and that no allowed action, such as restoring a snapshot's definition, is a way around the limit.
+- **Limited access through polkit.** libvirt can check each action separately. `dev-bot3246` may list, start, stop, snapshot, and revert existing VMs, but not define or change one. `sean` creates VMs. Check that `sean` and `kslauncher` are not affected, and that no allowed action—such as restoring a snapshot's definition, `domain.save`, `domain.core-dump`, or `domain.write` (anything that accepts XML or a host path)—is a way around the limit.
 - **The `libvirt` group,** as `sean` has. This is the simplest, and the agent can create VMs too. The cost is the one above: it takes deliberate steps, so a confused agent is unlikely to do it, but nothing prevents it.
 
 Either way, `dev-bot3246` cannot use `kslauncher`'s SSH keys, which are in `sean`'s home directory. The kickstart gives `sean` in the VM a weak password, such as `changeit`, and the agent uses it to install a key of its own. Set it only for the VMs: the same kickstart template also installs real hosts, from `vms/hardware/kslauncher.toml`.
@@ -75,7 +75,7 @@ Part 1, access to `/opt/homelab-automation` and Git:
 - [x] Written and tested in `x1carbon18-kde-vm` 2026-12-30. `dev-bot3246` can edit everything in `/opt/homelab-automation` except `.git`, through an ACL. It still works after root's `git` adds files there and after the `ansible_pull` role's task "wheel group can edit".
 - [x] Decided 2026-12-30: `dev-bot3246` never commits, so `.git` is read-only for it, here and in `/srv/s`. In a project, `agent-run` sees to that when it starts there, since a nightly run would be too late for a new repository. This also keeps an agent from adding a Git hook that root would run. The agent user can still rename a `.git` directory and put another in its place, so this guards only against confusion.
 - [x] `/etc/gitconfig` marks `/opt/homelab-automation` as safe for every user, by the `ansible_pull` role.
-- [ ] Run it on the three workstations, with the check script.
+- [ ] Run it on the three workstations, with the check script. Done on desktop25. The others get it together with part 2, below.
 
 Part 2, the harnesses:
 
@@ -84,26 +84,56 @@ Part 2, the harnesses:
 - [x] No Git identity, since the agent does not commit.
 - [x] Antigravity tested as `dev-bot3246` on desktop25 2026-12-30, instead of in the VM: the login is stored in a file, since the bot has no unlocked keyring, and lasts. Its `auto` mode works, reads the bot's `GEMINI.md`, and can run a command outside its sandbox when it needs the network.
 - [x] Tested on desktop25 2026-12-30: Claude Code works in `auto` mode as `dev-bot3246` and reads its instructions. In Antigravity's sandbox, `uv`, `node`, and `align-tables` work. mise warns there that it cannot write to `~/.local/state/mise`, which is harmless. Podman does not work in that sandbox, and trying causes an SELinux denial (`nnp_transition`), also harmless; `agy` has to run it outside the sandbox.
-- [ ] Run it on the three workstations, with the check script. Done on desktop25.
-- [ ] Sign in to each harness by hand, once per host. Done on desktop25.
+- [ ] Run it on the three workstations, with the check script, and sign in to each harness by hand. Done on desktop25. On x1carbon18 and desktop22, after steps 4 and 5 are committed and pushed:
+
+  1. Apply the playbook. The second run should make 0 changes, which `h logs` shows.
+
+     ```sh
+     h run
+     h run
+     h logs
+     ```
+
+  2. Check the result, as `sean`. It should end with `All checks passed.`
+
+     ```sh
+     /opt/homelab-automation/roles/system/agent_user/scripts/check-agent-user.sh
+     ```
+
+  3. Sign in as the bot. Each command prints a link to open in a browser. `agy` warns that it cannot unlock the keyring and falls back to a file, which is expected.
+
+     ```sh
+     sudo -iu dev-bot3246 agy login --no-browser
+     sudo -iu dev-bot3246 claude auth login
+     ```
+
+  4. Check both logins.
+
+     ```sh
+     sudo -iu dev-bot3246 agy login --status
+     sudo -iu dev-bot3246 claude auth status
+     ```
+
+  5. Restart Emacs, and start both harnesses in `/opt/homelab-automation`. `agy` may ask `sean` to sign in again too, since the role replaces `~/.config/antigravity`.
 
 **Done when:** the playbook makes 0 changes on its second run in a VM, and the check script and the spike's Podman and mise checks pass there. Both users can edit in `/opt/homelab-automation`, only `sean` can commit, and ansible-pull still runs afterward.
 
 ### 5. [ ] Emacs
 
-- `agent-shell-command-prefix` in `init.el` is a function that returns the wrapper for the harnesses `claude-code` and `antigravity`, and nothing for others, such as Kiro. `machine-specific.el` is not needed.
-- On a machine without the wrapper, starting one of those two is an error, not a reason to run it as `sean` without saying so.
-- Emacs refuses file requests from sessions that use the wrapper. Other harnesses keep the feature. `agent-shell-text-file-capabilities` applies to every harness, so check whether it can be set for one buffer before the agent starts.
-- ERT tests: a file request from a Claude Code or Antigravity session is refused, one from Kiro is not, and only the first two use the wrapper. The first matters most, since an update to agent-shell could remove the protection without a warning.
-
-**Done when:** the tests pass in the Emacs container, and the manual checks from the spike pass in the VM's graphical Emacs.
+- [x] Written 2026-12-30. `init.el` runs `claude-code` and `antigravity` through `agent-run`, and other agents, such as Kiro, as before. `machine-specific.el` is not needed.
+- [x] On a machine without `agent-run`, agent-shell reports that it is missing and starts nothing.
+- [x] Emacs refuses `fs/` and `terminal/` requests from those two, at the function that receives every request, and does not offer them file access. `agent-shell-text-file-capabilities` stays on, for the others.
+- [x] ERT tests go through agent-shell's own functions, and fail when the protection is removed. Run them after an agent-shell update.
+- [x] Both real harnesses tested as `dev-bot3246` in a separate Emacs on desktop25, instead of in the VM's graphical one.
+- [x] Found: Antigravity's file tools create files that `sean` cannot edit. The `agent_user` role adds a hook that corrects that.
+- [ ] Restart Emacs and use both harnesses in the graphical Emacs.
 
 ### 6. [ ] `claude` and `agy` in a terminal
 
 - Aliases for `sean` in `dotfiles/bash/.bash_aliases` run both through the wrapper. `\claude` and `\agy` run the real command as `sean`. They have to be aliases: a backslash does not skip a function, checked 2026-12-30.
 - In a directory that `dev-bot3246` cannot enter, the wrapper prints an error and does not start the harness. It already has that check.
-- The wrapper needs a terminal mode. It passes plain pipes now, which suits agent-shell, but a harness in a terminal needs a real one. `systemd-run` has `--pty` for that. It also has to pass on `TERM` and `COLORTERM`.
-- **Question:** what do the aliases do on a host without the agent user, such as odroidh3plus or the work machine? Defining them only where the wrapper exists keeps the commands working there.
+- The wrapper needs a terminal mode. It passes plain pipes now, which suits agent-shell, but a harness in a terminal needs a real one. `systemd-run` has `--pty` for that. It also has to pass on `TERM` and `COLORTERM`. In terminal mode, `systemd-run --pty` must run in the foreground (not backgrounded with `&`, or TTY ownership, raw mode, `Ctrl-C`, and `SIGWINCH` break), and `SIGINT` must reach the interactive harness inside the PTY rather than triggering `stop()` to kill the whole service, while `HUP`/`TERM` (closing the terminal) still stop the transient service.
+- Decided 2026-12-30: the aliases are defined only where `agent-run` exists. On a host without the agent user, such as odroidh3plus or the work machine, `claude` and `agy` keep running the real commands.
 
 **Done when:** in a VM, both start as `dev-bot3246` in a project, and print the error in `/home/sean`. `\claude` runs as `sean`. Ctrl-C, resizing the window, and colors work, and closing the terminal leaves nothing running.
 

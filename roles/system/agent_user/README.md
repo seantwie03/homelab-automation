@@ -12,7 +12,7 @@ agent-run COMMAND [ARGUMENT...]
 
 `agent-run` runs the command in the current directory, with the agent user's login environment, and passes standard input and output through as pipes. It does not provide a terminal, and does not pass on the caller's environment variables. In a directory that the agent user cannot enter, it prints an error and does not run the command.
 
-The command runs in a service of the agent user's systemd manager. Stopping `agent-run` stops that service, with everything the command started. Plain `sudo` would leave those processes running, since `user` may not signal another user's processes. Lingering, which the role enables, keeps the systemd manager running although the agent user never logs in.
+The command runs in a service of the agent user's systemd manager. Stopping `agent-run` stops that service, with everything the command started, also while the service is still starting. Plain `sudo` would leave those processes running, since `user` may not signal another user's processes. Lingering, which the role enables, keeps the systemd manager running although the agent user never logs in.
 
 A command that ignores the request to stop is killed after 3 seconds. Fedora's default is to abort it, which would write its memory, logins included, to a core dump, so the role changes that for these services.
 
@@ -49,13 +49,15 @@ The role sets up both harnesses in the agent user's home directory:
 
 - **Instructions for every project:** `~/.claude/CLAUDE.md` and `~/.gemini/GEMINI.md` have the same content, from `templates/instructions.md.j2`. It starts with `dotfiles/agents/AGENTS.md`, which `user`'s own harnesses read too. The rest is only for the agent user: what it cannot do, and to give `user` the command instead of looking for a way around it. A change to either source takes effect at the next playbook run.
 - **Claude Code's settings:** `~/.claude/settings.json` makes auto mode the default. Claude Code only accepts that from a user's settings, not from a project's. The role overwrites changes to this file.
-- **Antigravity's settings:** `~/.gemini/antigravity-cli/settings.json` allows a few commands and trusts `/opt/homelab-automation`. `agy` saves its own changes there, so the role writes the file only if it is missing. To get a change to the template, delete the file and run the playbook.
+- **Antigravity's settings:** `~/.gemini/antigravity-cli/settings.json` sets `agentMode` to `auto`, allows a few commands, grants sandbox access to mise and Emacs packages, and trusts `/opt/homelab-automation` and `/srv/u`. `agy` saves its own changes there, so the role writes the file only if it is missing. To get a change to the template, delete the file and run the playbook.
 
-In auto mode, `agy` runs commands in a sandbox of its own, which has no network and shows only system directories and the project. The `read_file` rules in its settings add mise's tools, and the Emacs package that `align-tables` needs. For the network, or for Podman, `agy` has to ask to run a command outside the sandbox, which auto mode decides on. The command then still runs as the agent user.
+In auto mode, `agy` runs commands in a sandbox of its own, which has no network and shows only system directories and the project. The `read_file` and `write_file` rules in its settings expose mise's tools and state directory, and the Emacs package that `align-tables` needs (which the role pre-installs, since it cannot be downloaded inside the networkless sandbox). For the network, or for Podman, `agy` has to ask to run a command outside the sandbox, which auto mode decides on. The command then still runs as the agent user.
+
+Antigravity's file tools create files with mode `640` and directories with `750`, which the other user could then only read. So the role gives `agy` a hook, in `~/.gemini/config/hooks.json` for both the agent user and `user`, that runs `/usr/local/libexec/antigravity-share-file` after each edit. It gives write access back to what `agy` created in the shared directories and `/opt/homelab-automation`. The role overwrites `~/.gemini/config/hooks.json` on each run. If the hook fails, `agy` carries on without a warning.
 
 When you sign in, `agy` warns that it cannot unlock a keyring and falls back to a file. That is expected: the agent user has no desktop session.
 
-The role also installs mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user. This role depends on both.
+The role also installs `markdown-mode` for `align-tables` and mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user. This role depends on `emacs`, `nodejs`, and `python`.
 
 You sign in to each harness once, by hand. The agent user has its own logins; do not copy yours.
 
@@ -69,7 +71,7 @@ The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/
 roles/system/agent_user/scripts/check-agent-user.sh
 ```
 
-Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, and stopping. It works in temporary directories, which it removes, and exits with an error if a check fails.
+Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
 
 ## Role Variables
 
@@ -83,11 +85,24 @@ The root file system must be btrfs. The `ansible.posix` and `community.general` 
 
 ## Removing the Agent User
 
-Its home directory is a subvolume, and may hold work and logins, so look through it first:
+Remove the role from the host's playbook first, or the next run creates the user again. The user's home directory is a subvolume, and may hold work and logins, so look through it too.
+
+Stop the user's processes. Then, while its name still exists, give its files in the shared directories to `user`, and remove its ACL entries. Both record only the UID, so a later user with the same one would get the access. `DIRECTORY...` is each of `agent_user_shared_dirs`, and `/opt/homelab-automation`:
 
 ```sh
 sudo loginctl disable-linger AGENT_USER
 sudo loginctl terminate-user AGENT_USER
-sudo userdel --remove AGENT_USER
-sudo rm /etc/sudoers.d/agent-user
+sudo find DIRECTORY... -user AGENT_USER -exec chown -h USER: {} +
+sudo setfacl -R -P -n -x u:AGENT_USER,d:u:AGENT_USER DIRECTORY...
 ```
+
+Remove the user, and what the role installed for it:
+
+```sh
+sudo userdel --remove AGENT_USER
+sudo rm /etc/sudoers.d/agent-user /usr/local/bin/agent-run /usr/local/libexec/antigravity-share-file
+sudo rm -r /etc/systemd/user/agent-run-.service.d
+sudo sed -i '/BEGIN ANSIBLE MANAGED BLOCK agent_user$/,/END ANSIBLE MANAGED BLOCK agent_user$/d' /etc/gitconfig
+```
+
+As `user`, delete `~/.gemini/config/hooks.json`, which runs the removed script. Emacs starts Claude Code and Antigravity through `agent-run`, so also take them out of `my--agent-shell-agent-user-agents` in `init.el`.

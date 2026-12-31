@@ -38,11 +38,12 @@ Expected: the first has `user:` and `default:user:` entries with `rwx` for the p
 
 ```sh
 cd /srv/s
-agent-run bash -c 'ls -l ~/.claude/CLAUDE.md ~/.claude/settings.json ~/.gemini/GEMINI.md ~/.gemini/antigravity-cli/settings.json'
+agent-run bash -c 'ls -l ~/.claude/CLAUDE.md ~/.claude/settings.json ~/.gemini/GEMINI.md ~/.gemini/antigravity-cli/settings.json ~/.gemini/config/hooks.json'
+ls -l ~/.gemini/config/hooks.json
 agent-run bash -c 'cd && mise ls --current'
 ```
 
-Expected: all four files exist, and no tool is marked `(missing)`.
+Expected: all six files exist, and no tool is marked `(missing)`.
 
 ## Agents That Were Left Running
 

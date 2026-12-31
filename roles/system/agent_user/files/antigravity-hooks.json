@@ -1,0 +1,16 @@
+{
+    "share-files": {
+        "PostToolUse": [
+            {
+                "matcher": "write_file|edit_file",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "/usr/local/libexec/antigravity-share-file",
+                        "timeout": 5
+                    }
+                ]
+            }
+        ]
+    }
+}

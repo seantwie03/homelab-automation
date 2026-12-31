@@ -57,7 +57,14 @@ nvim-treesitter parsers and evaluate =treesit-install-language-grammar= with
 
 * Coding agents
 
-=agent-shell= runs coding agents in Emacs buffers through the Agent Client Protocol. Starting a new shell prompts for which agent to use unless =agent-shell-preferred-agent-config= is set (for example in =~/.config/emacs/machine-specific.el=). When using Antigravity, =agent-shell= starts =agy acp=; if it is not signed in, run =agy acp --login= once.
+=agent-shell= runs coding agents in Emacs buffers through the Agent Client Protocol. Starting a new shell prompts for which agent to use unless =agent-shell-preferred-agent-config= is set (for example in =~/.config/emacs/machine-specific.el=). When using Antigravity, =agent-shell= starts =agy acp=; if it is not signed in, run =agy login --no-browser= as the separate user once.
+
+Claude Code and Antigravity run as a separate user, through =agent-run=, which the =agent_user= role installs (see =roles/system/agent_user/README.md=). Other agents, such as Kiro, run as the current user. =my--agent-shell-agent-user-agents= in =init.el= lists the ones that use the separate user.
+
+- They start only in directories that the separate user can enter, such as =/srv/s= and =/opt/homelab-automation=. Elsewhere, the shell shows =cannot enter DIRECTORY=.
+- On a machine without =agent-run=, starting one of them is an error.
+- Emacs refuses their requests to read or write files, or to run commands, since it would do that as the current user. They use their own tools instead. Mentioning a file with =@= still works, and sends the contents of a small file to the agent, also one that the separate user cannot read.
+- They have logins, settings, and sessions of their own. Sessions from before this change can only be resumed as the current user, in a terminal.
 
 Transcripts and screenshots are stored in =.agent-shell/= in the project root (=.agent-shell/transcripts/= and =.agent-shell/screenshots/=). In a Git repository, =agent-shell= automatically adds =/.agent-shell/= to =.git/info/exclude= when it creates the directory.
 

@@ -10,6 +10,10 @@
     - .claude
     - .gemini
     - .gemini/antigravity-cli
+    - .gemini/config
+    - .local
+    - .local/state
+    - .local/state/mise
 
 # {{ user }}'s own instructions, followed by what {{ agent_user_name }} cannot do.
 - name: "{{ agent_user_name }} has instructions for every project"
@@ -18,7 +22,7 @@
     dest: /home/{{ agent_user_name }}/{{ item }}
     owner: "{{ agent_user_name }}"
     group: "{{ agent_user_name }}"
-    mode: 0644
+    mode: 0600
   loop:
     - .claude/CLAUDE.md
     - .gemini/GEMINI.md
@@ -40,6 +44,79 @@
     group: "{{ agent_user_name }}"
     mode: 0600
     force: false
+
+# Its file tools create files that only their creator could edit.
+- name: jq is installed for antigravity's hook
+  ansible.builtin.package:
+    name: jq
+    state: present
+
+- name: script that shares the files antigravity creates is installed
+  ansible.builtin.template:
+    src: antigravity-share-file.sh.j2
+    dest: /usr/local/libexec/antigravity-share-file
+    owner: root
+    group: root
+    mode: 0755
+
+- name: "{{ user }}'s antigravity hook directory exists"
+  ansible.builtin.file:
+    path: /home/{{ user }}/{{ item }}
+    state: directory
+    owner: "{{ user }}"
+    group: "{{ user }}"
+    mode: 0700
+  loop:
+    - .gemini
+    - .gemini/config
+
+- name: antigravity shares the files it creates with both users
+  ansible.builtin.copy:
+    src: antigravity-hooks.json
+    dest: /home/{{ item }}/.gemini/config/hooks.json
+    owner: "{{ item }}"
+    group: "{{ item }}"
+    mode: 0600
+  loop:
+    - "{{ agent_user_name }}"
+    - "{{ user }}"
+
+# align-tables installs markdown-mode from ELPA on first use, which fails inside
+# Antigravity's networkless sandbox where ~/.emacs.d is read-only.
+- name: whether align-tables has markdown-mode for {{ agent_user_name }} is checked
+  ansible.builtin.command:
+    argv:
+      - emacs
+      - --no-site-file
+      - --batch
+      - --eval
+      - (progn (package-initialize) (kill-emacs (if (require 'markdown-mode nil t) 0 1)))
+  become: true
+  become_user: "{{ agent_user_name }}"
+  environment:
+    HOME: /home/{{ agent_user_name }}
+  register: agent_user_markdown_mode
+  changed_when: false
+  failed_when: agent_user_markdown_mode.rc not in [0, 1]
+
+- name: markdown-mode is installed for {{ agent_user_name }}
+  ansible.builtin.command:
+    argv:
+      - emacs
+      - --no-site-file
+      - --batch
+      - --eval
+      - (progn (package-initialize) (package-refresh-contents) (package-install 'markdown-mode))
+  become: true
+  become_user: "{{ agent_user_name }}"
+  environment:
+    HOME: /home/{{ agent_user_name }}
+  when: agent_user_markdown_mode.rc == 1
+  changed_when: true
+  register: agent_user_markdown_mode_install
+  retries: 3
+  delay: 10
+  until: agent_user_markdown_mode_install is succeeded
 
 # The nodejs and python roles pin the versions for every user.
 - name: mise's tools are installed for {{ agent_user_name }}

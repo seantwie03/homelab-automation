@@ -1,4 +1,5 @@
 {
+    "agentMode": "auto",
     "permissions": {
         "allow": [
             "command(ansible-lint)",
@@ -8,10 +9,12 @@
             "command(git show)",
             "command(git status)",
             "read_file(/home/{{ agent_user_name }}/.emacs.d)",
-            "read_file(/home/{{ agent_user_name }}/.local/share/mise)"
+            "read_file(/home/{{ agent_user_name }}/.local/share/mise)",
+            "write_file(/home/{{ agent_user_name }}/.local/state/mise)"
         ]
     },
     "trustedWorkspaces": [
-        "{{ playbook_path }}"
+        "{{ playbook_path }}",
+        "/srv/u"
     ]
 }

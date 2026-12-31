@@ -19,17 +19,28 @@ failures=0
 pass() { echo "ok    $1"; }
 fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
 
-# expect_ok NAME COMMAND...    expect_refused NAME COMMAND...
+# expect_ok NAME COMMAND...    expect_refused NAME REASON COMMAND...
+# REASON is a regular expression for the expected error, so that a command that
+# fails for another reason, such as a missing program, does not pass.
 expect_ok() {
     local name="$1" output
     shift
     if output=$("$@" 2>&1); then pass "$name"; else fail "$name: ${output:0:200}"; fi
 }
 expect_refused() {
-    local name="$1"
-    shift
-    if "$@" >/dev/null 2>&1; then fail "$name"; else pass "$name"; fi
+    local name="$1" reason="$2" output
+    shift 2
+    if output=$("$@" 2>&1); then
+        fail "$name"
+    elif [[ "$output" =~ $reason ]]; then
+        pass "$name"
+    else
+        fail "$name: failed for another reason: ${output:0:200}"
+    fi
 }
+denied='Permission denied'
+# pgrep exits with 1 if it finds nothing, and with more after an error.
+none_running() { pgrep -u "$agent_name" -f "$1"; [ "$?" -eq 1 ]; }
 
 agent() { (cd "$work" && agent-run bash -c "$1"); }
 agent_in_repo() { (cd "$work/repo" && agent-run bash -c "$1"); }
@@ -63,20 +74,28 @@ expect_ok "it is in no other group" [ "$(id -Gn "$agent_name")" = "$agent_name" 
 expect_ok "running agents are in no other group" agent '[ "$(id -Gn)" = "$(id -un)" ]'
 
 echo "== Isolation"
-expect_refused "cannot list $HOME" agent "ls '$HOME'"
-expect_refused "cannot read a file in $HOME" agent "cat '$secret'"
-expect_refused "cannot write in $HOME" agent "touch '$HOME/check-agent-user'"
-expect_refused "cannot use sudo" agent 'sudo -n true'
-expect_refused "cannot reach the user's runtime directory" agent "ls /run/user/$(id -u)"
-expect_refused "cannot signal the user's processes" agent "kill -0 $$"
-expect_refused "cannot manage the system's libvirt" agent 'virsh -c qemu:///system list'
-expect_refused "cannot enter /srv/nfs" agent 'ls /srv/nfs'
+expect_refused "cannot list $HOME" "$denied" agent "ls '$HOME'"
+expect_refused "cannot read a file in $HOME" "$denied" agent "cat '$secret'"
+expect_refused "cannot write in $HOME" "$denied" agent "touch '$HOME/check-agent-user'"
+expect_refused "cannot use sudo" 'password|authentication|sudoers|not allowed' agent 'sudo -n true'
+expect_refused "cannot reach the user's runtime directory" "$denied" agent "ls /run/user/$(id -u)"
+expect_refused "cannot signal the user's processes" 'not permitted' agent "kill -0 $$"
+if command -v virsh >/dev/null; then
+    expect_refused "cannot manage the system's libvirt" 'authentication|access denied|Permission denied' agent 'virsh -c qemu:///system list'
+else
+    echo "skip  libvirt is not installed"
+fi
+if [ -d /srv/nfs ]; then
+    expect_refused "cannot enter /srv/nfs" "$denied" agent 'ls /srv/nfs'
+else
+    echo "skip  /srv/nfs does not exist"
+fi
 if [ -S /tmp/.X11-unix/X0 ]; then
     # The server's first byte is 1 if it accepts a client that has no key.
-    expect_refused "cannot use the user's X11 display" agent "python3 -c '
+    expect_refused "cannot use the user's X11 display" 'no access|Permission denied' agent "python3 -c '
 import socket, struct
 s = socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(\"/tmp/.X11-unix/X0\")
-s.send(struct.pack(\"<BxHHHHxx\", 0x6c, 11, 0, 0, 0)); raise SystemExit(s.recv(1) != b\"\\x01\")'"
+s.send(struct.pack(\"<BxHHHHxx\", 0x6c, 11, 0, 0, 0)); raise SystemExit(None if s.recv(1) == b\"\\x01\" else \"no access\")'"
 else
     echo "skip  no X11 display to try"
 fi
@@ -96,7 +115,7 @@ expect_ok "agent edits, adds, and deletes the user's files" agent 'echo two >>mi
 expect_ok "agent replaces a file" agent 'echo new >.tmp.$$ && mv .tmp.$$ mine.txt'
 expect_ok "agent creates a file and a directory" agent 'echo one >its.txt; mkdir itsdir; echo one >itsdir/f'
 expect_ok "user edits, adds, and deletes the agent's files" me 'echo two >>mine.txt && echo two >>its.txt && echo two >itsdir/new && rm itsdir/f'
-expect_refused "other users are kept out" me '[ "$(stat -c %a its.txt | tail -c 2)" != 0 ]'
+expect_ok "other users are kept out" me '[ "$(stat -c %a its.txt | tail -c 2)" = 0 ]'
 both_edit_org() {
     cd "$org_work" && echo one >inbox.org &&
         agent-run bash -c 'echo two >>inbox.org && echo one >note.org' &&
@@ -108,14 +127,14 @@ echo "== Git"
 git_id='git config user.name check; git config user.email check@example.invalid'
 expect_ok "user creates a repository" me "git init -q repo && cd repo && $git_id && echo a >a && git add . && git commit -qm 1"
 expect_ok "agent reads its history" agent_in_repo 'git log --oneline && git diff'
-expect_refused "agent cannot commit" agent_in_repo 'echo b >>a && git commit -qam 2'
-expect_refused "agent cannot stage" agent_in_repo 'git add a'
-expect_refused "agent cannot write to .git" agent_in_repo 'touch .git/hooks/check || touch .git/check || echo >>.git/config'
+expect_refused "agent cannot commit" "$denied" agent_in_repo 'echo b >>a && git commit -qam 2'
+expect_refused "agent cannot stage" "$denied" agent_in_repo 'git add a'
+expect_refused "agent cannot write to .git" "$denied" agent_in_repo 'touch .git/hooks/check || touch .git/check || echo >>.git/config'
 expect_ok "agent's edit shows as a change" agent_in_repo '[ "$(git status --porcelain)" = " M a" ]'
 expect_ok "user commits the agent's edit" me 'cd repo && git commit -qam 2 && git switch -qc topic && git gc -q'
-expect_refused "agent still cannot commit" agent_in_repo 'echo c >>a && git commit -qam 3'
+expect_refused "agent still cannot commit" "$denied" agent_in_repo 'echo c >>a && git commit -qam 3'
 expect_ok "user creates another repository" me 'git init -q repo2 && mkdir repo2/sub'
-expect_refused "agent started in a subdirectory cannot write to .git" agent_in_sub 'touch ../.git/check'
+expect_refused "agent started in a subdirectory cannot write to .git" "$denied" agent_in_sub 'touch ../.git/check'
 expect_ok "agent clones it" agent 'git clone -q repo clone'
 expect_ok "user commits in the agent's clone" me "cd clone && $git_id && echo g >>a && git commit -qam 4"
 
@@ -123,8 +142,8 @@ echo "== $homelab_repo"
 repo_file=$homelab_repo/check-agent-user.$$
 expect_ok "agent reads its history" agent "git -C '$homelab_repo' log -1 && git -C '$homelab_repo' status"
 expect_ok "user and agent both edit a file that the agent creates" both_edit_repo
-expect_refused "agent cannot write to .git" agent "touch '$homelab_repo/.git/check-agent-user'"
-expect_refused "agent cannot stage" agent "git -C '$homelab_repo' add '$repo_file'"
+expect_refused "agent cannot write to .git" "$denied" agent "touch '$homelab_repo/.git/check-agent-user'"
+expect_refused "agent cannot stage" "$denied" agent "git -C '$homelab_repo' add '$repo_file'"
 rm -f "$repo_file" "$homelab_repo/.git/check-agent-user"
 
 echo "== Tools and harnesses"
@@ -132,6 +151,12 @@ expect_ok "mise's tools are installed" agent 'cd && mise install --dry-run-code 
 expect_ok "align-tables works" agent 'printf "| a | b |\n|-|-|\n| long | c |\n" >t.md && align-tables t.md && grep -qx "| a    | b |" t.md'
 expect_ok "both harnesses have their instructions" agent 'cd && grep -q "You Run as a Separate User" .claude/CLAUDE.md && cmp .claude/CLAUDE.md .gemini/GEMINI.md'
 expect_ok "claude code starts in auto mode" agent 'grep "\"defaultMode\": \"auto\"" ~/.claude/settings.json'
+
+# What Antigravity's file tools do, followed by its hook.
+expect_ok "antigravity's hook shares the files it creates" agent 'mkdir -m 750 agy && (umask 027 && echo one >agy/f && chmod 640 agy/f) &&
+    printf "{\"toolCall\":{\"args\":{\"Path\":\"%s\"}}}" "$PWD/agy/f" | /usr/local/libexec/antigravity-share-file &&
+    grep -q antigravity-share-file ~/.gemini/config/hooks.json'
+expect_ok "user edits them" me 'echo two >>agy/f && echo two >agy/new'
 
 echo "== Stopping"
 # One child stays in the agent's process group, one leaves it, and the agent
@@ -150,15 +175,31 @@ if [ "$(pgrep -u "$agent_name" -fc "^sleep $marker")" -eq 3 ]; then
         pgrep -u "$agent_name" -f "sleep $marker" >/dev/null || break
         sleep 0.1
     done
-    expect_refused "stopping agent-run stops everything it started" pgrep -u "$agent_name" -f "sleep $marker"
+    expect_ok "stopping agent-run stops everything it started" none_running "sleep $marker"
     sleep 1
     dumps_after=$(find /var/lib/systemd/coredump -name "core.*.$agent_uid.*" 2>/dev/null | wc -l)
     expect_ok "stopping it writes no core dump" [ "$dumps_after" -le "$dumps_before" ]
 else
     fail "the processes to stop did not start"
 fi
+# Stop agent-run before its service exists. That moment is too short to hit, so a
+# stand-in for sudo makes it longer.
+early="97$$"
+mkdir "$work/bin"
+cat >"$work/bin/sudo" <<'EOF'
+#!/bin/bash
+[[ "$*" == *systemd-run* ]] && sleep 1
+exec /usr/bin/sudo "$@"
+EOF
+chmod +x "$work/bin/sudo"
+(cd "$work" && PATH="$work/bin:$PATH" exec agent-run sleep "$early") >/dev/null 2>&1 &
+sleep 0.5
+kill -TERM "$!"
+wait "$!"
+sleep 1.5
+expect_ok "stopping agent-run early leaves nothing running" none_running "^sleep $early"
 # After a failure, do not leave them behind.
-agent "pkill -KILL -f '^sleep $marker'" >/dev/null 2>&1
+agent "pkill -KILL -f '^sleep ($marker|$early)'" >/dev/null 2>&1
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures checks failed."; fi
