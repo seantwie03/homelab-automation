@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Step 4 is done on desktop25, but the role has changed since, so run the playbook and the check script there again. Step 5 is written, and only has to be tried in the graphical Emacs. desktop22 and x1carbon18 get steps 4 and 5 once `sean` has committed and pushed them. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 6 is next. Step 1 does not block the others, and can wait until the agent user exists: until then, homelab work that needs a VM uses an agent running as `sean`.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -68,14 +68,14 @@ The first part includes the wrapper, the `sudo` rule, and lingering, so that a s
 
 **Done when:** the check script passes on each workstation, a file that arrives through Syncthing is writable by both users, a change syncs both ways, and btrbk keeps the few snapshots intended.
 
-### 4. [ ] The rest of the agent user's setup
+### 4. [x] The rest of the agent user's setup
 
 Part 1, access to `/opt/homelab-automation` and Git:
 
 - [x] Written and tested in `x1carbon18-kde-vm` 2026-12-30. `dev-bot3246` can edit everything in `/opt/homelab-automation` except `.git`, through an ACL. It still works after root's `git` adds files there and after the `ansible_pull` role's task "wheel group can edit".
 - [x] Decided 2026-12-30: `dev-bot3246` never commits, so `.git` is read-only for it, here and in `/srv/s`. In a project, `agent-run` sees to that when it starts there, since a nightly run would be too late for a new repository. This also keeps an agent from adding a Git hook that root would run. The agent user can still rename a `.git` directory and put another in its place, so this guards only against confusion.
 - [x] `/etc/gitconfig` marks `/opt/homelab-automation` as safe for every user, by the `ansible_pull` role.
-- [ ] Run it on the three workstations, with the check script. Done on desktop25. The others get it together with part 2, below.
+- [x] Run it on the three workstations, with the check script. Done 2026-12-30, together with part 2, below.
 
 Part 2, the harnesses:
 
@@ -84,7 +84,7 @@ Part 2, the harnesses:
 - [x] No Git identity, since the agent does not commit.
 - [x] Antigravity tested as `dev-bot3246` on desktop25 2026-12-30, instead of in the VM: the login is stored in a file, since the bot has no unlocked keyring, and lasts. Its `auto` mode works, reads the bot's `GEMINI.md`, and can run a command outside its sandbox when it needs the network.
 - [x] Tested on desktop25 2026-12-30: Claude Code works in `auto` mode as `dev-bot3246` and reads its instructions. In Antigravity's sandbox, `uv`, `node`, and `align-tables` work. mise warns there that it cannot write to `~/.local/state/mise`, which is harmless. Podman does not work in that sandbox, and trying causes an SELinux denial (`nnp_transition`), also harmless; `agy` has to run it outside the sandbox.
-- [ ] Run it on the three workstations, with the check script, and sign in to each harness by hand. Done on desktop25. On x1carbon18 and desktop22, after steps 4 and 5 are committed and pushed:
+- [x] Run it on the three workstations, with the check script, and sign in to each harness by hand. Done 2026-12-30, with these steps on each host:
 
   1. Apply the playbook. The second run should make 0 changes, which `h logs` shows.
 
@@ -118,7 +118,7 @@ Part 2, the harnesses:
 
 **Done when:** the playbook makes 0 changes on its second run in a VM, and the check script and the spike's Podman and mise checks pass there. Both users can edit in `/opt/homelab-automation`, only `sean` can commit, and ansible-pull still runs afterward.
 
-### 5. [ ] Emacs
+### 5. [x] Emacs
 
 - [x] Written 2026-12-30. `init.el` runs `claude-code` and `antigravity` through `agent-run`, and other agents, such as Kiro, as before. `machine-specific.el` is not needed.
 - [x] On a machine without `agent-run`, agent-shell reports that it is missing and starts nothing.
@@ -126,7 +126,7 @@ Part 2, the harnesses:
 - [x] ERT tests go through agent-shell's own functions, and fail when the protection is removed. Run them after an agent-shell update.
 - [x] Both real harnesses tested as `dev-bot3246` in a separate Emacs on desktop25, instead of in the VM's graphical one.
 - [x] Found: Antigravity's file tools create files that `sean` cannot edit. The `agent_user` role adds a hook that corrects that.
-- [ ] Restart Emacs and use both harnesses in the graphical Emacs.
+- [x] Restart Emacs and use both harnesses in the graphical Emacs. Done on all three workstations 2026-12-30.
 
 ### 6. [ ] `claude` and `agy` in a terminal
 
