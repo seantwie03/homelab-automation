@@ -184,10 +184,12 @@ Part 2, the harnesses:
 
 ### 6. [ ] `claude` and `agy` in a terminal
 
-- Aliases for `sean` in `dotfiles/bash/.bash_aliases` run both through the wrapper. `\claude` and `\agy` run the real command as `sean`. They have to be aliases: a backslash does not skip a function, checked 2026-12-30.
-- In a directory that `dev-bot3246` cannot enter, the wrapper prints an error and does not start the harness. It already has that check.
-- The wrapper needs a terminal mode. It passes plain pipes now, which suits agent-shell, but a harness in a terminal needs a real one. `systemd-run` has `--pty` for that. It also has to pass on `TERM` and `COLORTERM`. In terminal mode, `systemd-run --pty` must run in the foreground (not backgrounded with `&`, or TTY ownership, raw mode, `Ctrl-C`, and `SIGWINCH` break), and `SIGINT` must reach the interactive harness inside the PTY rather than triggering `stop()` to kill the whole service, while `HUP`/`TERM` (closing the terminal) still stop the transient service.
-- Decided 2026-12-30: the aliases are defined only where `agent-run` exists. On a host without the agent user, such as odroidh3plus or the work machine, `claude` and `agy` keep running the real commands.
+- [x] Aliases for `sean` in `dotfiles/bash/.bash_aliases` run both through the wrapper. `\claude` and `\agy` run the real command as `sean`. They have to be aliases: a backslash does not skip a function, checked 2026-12-30.
+- [x] In a directory that `dev-bot3246` cannot enter, the wrapper prints an error and does not start the harness.
+- [x] The wrapper has a terminal mode, which it uses when standard input and output are a terminal. It uses `systemd-run --pty`, and passes on `TERM` and `COLORTERM`. Found 2026-12-31: `systemd-run --pty` also works in the background of a script, since it stays in the terminal's foreground process group. So both modes share the same code for stopping, and a `TERM` to the wrapper takes effect at once.
+- [x] Decided 2026-12-30: the aliases are defined only where `agent-run` exists. On a host without the agent user, such as odroidh3plus or the work machine, `claude` and `agy` keep running the real commands.
+- [x] Tested in `desktop25-kde-vm` 2026-12-31, with everything under "Done when", and the check script has new checks for the terminal. Both harnesses were tested up to their first screen, since nobody is signed in there.
+- [ ] Apply it on the three workstations, and use both harnesses in Kitty.
 
 **Done when:** in a VM, both start as `dev-bot3246` in a project, and print the error in `/home/sean`. `\claude` runs as `sean`. Ctrl-C, resizing the window, and colors work, and closing the terminal leaves nothing running.
 

@@ -194,6 +194,38 @@ expect_ok "antigravity's hook shares the files it creates" agent 'mkdir -m 750 a
     grep -q antigravity-share-file ~/.gemini/config/hooks.json'
 expect_ok "user edits them" me 'echo two >>agy/f && echo two >agy/new'
 
+echo "== Terminal"
+# Runs a command in a new terminal. Without input, it closes the terminal when
+# the command prints "ready".
+in_terminal() {
+    (cd "$work" && TERM=xterm-256color COLORTERM=truecolor python3 -c '
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[1], sys.argv[1:])
+output = b""
+while b"ready" not in output:
+    try:
+        output += os.read(fd, 1024)
+    except OSError:
+        break
+os.close(fd)
+sys.stdout.buffer.write(output)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) % 256)' "$@")
+}
+# Only a command that controls its terminal can open /dev/tty, and gets Ctrl-C.
+expect_ok "a command in a terminal gets one that it controls" in_terminal agent-run bash -c ': </dev/tty && [ -t 0 ] && [ -t 1 ] && [ "$TERM $COLORTERM" = "xterm-256color truecolor" ]'
+expect_ok "a command in a pipe does not" agent '[ ! -t 0 ] || [ ! -t 1 ]'
+in_terminal agent-run false >/dev/null 2>&1
+expect_ok "its exit status is passed on" [ "$?" -eq 1 ]
+closed="96$$"
+output=$(in_terminal agent-run bash -c "trap '' HUP TERM; setsid sleep $closed.1 & printf 'rea%s' dy; sleep $closed.2; sleep $closed.3")
+if [[ "$output" == *ready* ]]; then
+    expect_ok "closing the terminal stops everything it started" none_running "sleep $closed"
+else
+    fail "the command to close the terminal of did not start: ${output:0:200}"
+fi
+
 echo "== Stopping"
 # One child stays in the agent's process group, one leaves it, and the agent
 # itself ignores SIGTERM.
@@ -235,7 +267,7 @@ wait "$!"
 sleep 1.5
 expect_ok "stopping agent-run early leaves nothing running" none_running "^sleep $early"
 # After a failure, do not leave them behind.
-agent "pkill -KILL -f '^sleep ($marker|$early)'" >/dev/null 2>&1
+agent "pkill -KILL -f '^sleep ($marker|$early|$closed)'" >/dev/null 2>&1
 
 echo
 if [ "$failures" -eq 0 ]; then echo "All checks passed."; else echo "$failures checks failed."; fi

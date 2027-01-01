@@ -45,7 +45,22 @@ stop() {
 }
 trap stop TERM INT HUP
 
-"${as_agent[@]}" systemd-run --user --quiet --collect --pipe --wait --unit="$unit" \
+# In a terminal, the command gets a terminal of its own, which systemd-run connects
+# to this one. Otherwise it gets the caller's input and output as they are.
+# systemd-run ends when the user disconnects from the terminal with ^]^]^], but
+# with --wait, it would hang.
+if [ -t 0 ] && [ -t 1 ]; then
+    as_agent+=(SYSTEMD_ADJUST_TERMINAL_TITLE=0)
+    io=(--pty --background= --setenv=TERM="$TERM" ${COLORTERM:+--setenv=COLORTERM="$COLORTERM"})
+else
+    io=(--pipe --wait)
+fi
+
+"${as_agent[@]}" systemd-run --user --quiet --collect "${io[@]}" --unit="$unit" \
     --working-directory="$PWD" --property=TimeoutStopSec=3 \
     bash -lc 'exec "$@"' bash "$@" <&0 &
 wait "$!"
+status=$?
+# Does nothing unless the user disconnected.
+"${as_agent[@]}" systemctl --user stop "$unit" 2>/dev/null
+exit "$status"

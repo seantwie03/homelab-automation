@@ -18,7 +18,9 @@ sudo systemctl restart "user@$(id -u AGENT_USER).service"
 agent-run COMMAND [ARGUMENT...]
 ```
 
-`agent-run` runs the command in the current directory, with the agent user's login environment, and passes standard input and output through as pipes. It does not provide a terminal, and does not pass on the caller's environment variables. In a directory that the agent user cannot enter, it prints an error and does not run the command.
+`agent-run` runs the command in the current directory, with the agent user's login environment. It does not pass on the caller's environment variables, except `TERM` and `COLORTERM` in a terminal. In a directory that the agent user cannot enter, it prints an error and does not run the command.
+
+If standard input and output are both a terminal, the command gets a terminal of its own, connected to the caller's, so Ctrl-C and resizing the window reach it. Otherwise, as in agent-shell or a pipeline, it gets the caller's input and output as they are. Pressing `^]` three times within a second disconnects from the terminal, which stops the command.
 
 The command runs in a service of the agent user's systemd manager. Stopping `agent-run` stops that service, with everything the command started, also while the service is still starting. Plain `sudo` would leave those processes running, since `user` may not signal another user's processes. Lingering, which the role enables, keeps the systemd manager running although the agent user never logs in.
 
@@ -69,6 +71,8 @@ When you sign in, `agy` warns that it cannot unlock a keyring and falls back to 
 
 The role also installs `markdown-mode` for `align-tables` and mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user, and symlinks `~/.config/emacs/agent-user.el` to `dotfiles/emacs/agent-user.el` for `user`. That file adds `Antigravity (dev-bot)` and `Claude (dev-bot)` entries at the top of Emacs's `agent-shell` picker that run through `agent-run` in auto mode with Emacs file and terminal requests refused, while leaving the default `agent-shell` entries running as `user`. This role depends on `emacs`, `nodejs`, and `python`.
 
+In a terminal, aliases in `dotfiles/bash/.bash_aliases` run `claude` and `agy` through `agent-run`, on hosts that have it. `\claude` and `\agy` run them as `user`. An agent that runs as the agent user cannot read `user`'s clipboard, so text can be pasted, but images cannot.
+
 You sign in to each harness once, by hand. The agent user has its own logins; do not copy yours.
 
 ## Test VMs
@@ -96,7 +100,7 @@ The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/
 roles/system/agent_user/scripts/check-agent-user.sh
 ```
 
-Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It also checks that libvirt's hook refuses a VM, and that the harnesses' hook refuses a `virsh` command, and that only `user` can define a storage pool. Without `kslauncher`, it prints a warning with the command that installs it. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
+Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, running in a terminal, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It also checks that libvirt's hook refuses a VM, and that the harnesses' hook refuses a `virsh` command, and that only `user` can define a storage pool. Without `kslauncher`, it prints a warning with the command that installs it. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
 
 ## Role Variables
 
