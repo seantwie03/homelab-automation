@@ -1,0 +1,71 @@
+# Development settings for vm-test.py, the same as kslauncher's. vm-test.py itself
+# runs with the system's Python and its PyYAML, which Ansible needs too.
+[project]
+name = "homelab-vms"
+version = "0"
+requires-python = ">=3.14"
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[dependency-groups]
+dev = [
+    "ansible-core>=2.22",
+    "pytest>=9.0.0",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.15.0",
+    "ty>=1.0.0",
+    "types-pyyaml>=6.0",
+]
+
+[tool.uv]
+package = false
+# Test with the Python that runs vm-test.py.
+python-preference = "only-system"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+# Defaults plus import sorting (I), modern syntax (UP), likely bugs (B),
+# simplifications (SIM), and required annotations (ANN), which also bans
+# explicit Any (ANN401). ty checks the annotations themselves.
+extend-select = ["I", "UP", "B", "SIM", "ANN"]
+
+[tool.ty.environment]
+python-version = "3.14"
+extra-paths = [".", "callback_plugins", "tests"]
+
+[tool.ty.terminal]
+error-on-warning = true
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+missing-override-decorator = "error"
+missing-type-argument = "error"
+non-exhaustive-match = "error"
+possibly-missing-attribute = "error"
+possibly-missing-import = "error"
+possibly-unresolved-reference = "error"
+unused-ignore-comment = "error"
+unused-type-ignore-comment = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "callback_plugins", "tests"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--cov=vm_runner",
+    "--cov=vm_report",
+    "--cov-report=term-missing",
+]
+xfail_strict = true
+markers = ["real_commands: the test may run real commands, on local files only"]
+
+[tool.coverage.run]
+data_file = ".pytest_cache/.coverage"
+
+[tool.coverage.report]
+fail_under = 85

@@ -9,7 +9,9 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 - `kickstarts/workstation-kde.ks.j2` — Shared Fedora KDE workstation template (11-subvolume btrfs layout and nested home subvolumes from [`docs/fedora-install-snapper-support.md`](../docs/fedora-install-snapper-support.md)).
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).
 - `stand-ins/HOST.sh` — Creates empty stand-ins for data that a host has and its playbook expects, such as `/srv/tier1` and `/srv/tier2` on `odroidh3plus`. `vm-test.py bootstrap` runs it in the VM.
-- `vm-test.py` — Thin Python runner (`bootstrap`, `sync`, `apply`) built on `kslauncher`, `ssh`, and `rsync`. It runs `kslauncher setup-ssh`, so your SSH key is added when it is missing.
+- `vm-test.py` — The command that prepares VMs and runs playbooks in them. Its code is in `vm_runner.py`, built on `kslauncher`, `ssh`, and `rsync`. It runs `kslauncher setup-ssh`, so your SSH key is added when it is missing.
+- `callback_plugins/vm_report.py` — An Ansible plugin with which `vm-test.py` learns which tasks changed something or failed.
+- `pyproject.toml`, `uv.lock`, `mise.toml`, and `tests/` — Format, lint, type, and unit checks of that code. They need no VM.
 
 ## Prerequisites
 
@@ -41,7 +43,13 @@ h k snap create desktop25-kde-vm --snap fresh-install --offline
 h k snap create desktop25-kde-vm --snap playbook-applied --offline
 ```
 
-Iterate on role changes from the `playbook-applied` snapshot:
+While you work on a role, run only that role, in the VM as it is:
+
+```sh
+./vms/vm-test.py apply desktop25-kde-vm --role agent_user
+```
+
+Before you finish, run the whole playbook twice, from the `playbook-applied` snapshot:
 
 ```sh
 ./vms/vm-test.py apply desktop25-kde-vm --revert playbook-applied --check-idempotence
@@ -54,6 +62,28 @@ ssh desktop25-kde-vm        # as sean (VM-only console password: spike)
 ssh desktop25-kde-vm-root   # as root (key-only; root password is locked)
 h k console desktop25-kde-vm
 ```
+
+## Running Playbooks
+
+`vm-test.py apply` copies the working tree to `/opt/homelab-automation` in the VM, and runs the host's playbook there. `vm-test.py apply --help` lists all options.
+
+- **What is copied:** the files that a pull would bring, and new files that Git does not ignore. Files that you deleted are deleted in the VM too. The VM keeps its own ignored files, such as Kitty's `machine-specific.conf`.
+- **What is printed:** each task that changed something or failed, with the error. A second run also shows what changed in the files. `rescued` marks a failure that the playbook handled. `--verbose` shows each command and all output instead.
+- **Logs:** each run's full output is in `~/.local/state/homelab-vms/VM/`, and nothing deletes old ones.
+- **`--role NAME`** runs one role, and can be repeated. The role gets the playbook's variables and its own, and its dependencies run too, as does `core`, which sets facts that other roles use. It also works for a role that the host's playbook lacks. Other roles do not run, so a role that silently relies on one can pass alone and fail on a new host, or the reverse. Only the whole playbook shows that.
+- **`--pre-tasks`** runs only the playbook's `pre_tasks`, such as temporary cleanup tasks.
+- **Exit status:** 0 for success, 1 for bad input, 2 for wrong arguments or a missing program, and 3 if a command or playbook failed or a second run changed something.
+
+## Changing vm-test.py
+
+Run the checks after each change, as in `kslauncher`. `vm-test.py` itself needs no environment:
+
+```sh
+cd vms
+mise run check
+```
+
+The code follows `kslauncher`'s conventions: complete type annotations without `Any`, typed errors with fixed exit codes, and external commands only through the `Runner` that each function gets, so that tests can replace it. Only tests marked `real_commands` run real programs, on temporary files. A new behavior needs a test.
 
 ## Working on a VM as Two Users
 

@@ -9,8 +9,11 @@ collections/*
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Python bytecode caches
+# Python bytecode, environments, and tool caches
 __pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
 
 # Ansible
 .ansible/

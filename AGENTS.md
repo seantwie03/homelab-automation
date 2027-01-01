@@ -41,6 +41,9 @@ ansible-lint
 # Check changed files against .editorconfig
 ec FILE [FILE...]
 
+# While working on a role, run only that role in a VM
+vms/vm-test.py apply --role ROLE VM
+
 # Apply a playbook in a VM, twice; the second run must make 0 changes
 vms/vm-test.py apply --check-idempotence VM
 
@@ -64,7 +67,7 @@ h run
 h commit
 ```
 
-No build or test framework exists; this is declarative Ansible configuration.
+No build or test framework exists for the declarative Ansible configuration. `mise run check`, in `vms/`, checks the Python code of `vms/vm-test.py`; run it after changing that code.
 After making a change, run `ansible-lint` and run `ec` only on files changed by
 the current task. Avoid repository-wide `ec` during routine validation because
 unrelated generated or external-format files can add noise.
