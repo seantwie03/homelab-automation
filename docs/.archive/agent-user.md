@@ -10,7 +10,7 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 
 **The workflow does not change.** The user and the agent work in `/opt/homelab-automation`, as today, and `h` works as it does now. The only difference is that agent-shell, and the commands `claude` and `agy`, run the agent as another user.
 
-[`vm-centric-workflow.md`](../../vm-centric-workflow.md) is a separate plan, and is paused. Nothing here depends on it.
+[`vm-centric-workflow.md`](vm-centric-workflow.md) is a separate plan, and is paused. Nothing here depends on it.
 
 ## The design
 

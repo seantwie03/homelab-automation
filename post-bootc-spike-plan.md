@@ -7,7 +7,7 @@
 - **Step 11 is done:** coding agents run as their own user, `dev-bot3246`, on the three workstations. Its plan is archived: [`agent-user.md`](docs/.archive/agent-user.md).
 - **Next:** the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
-- **How changes are written, tested in VMs, and applied** has its own plan, [`vm-centric-workflow.md`](vm-centric-workflow.md). It builds on step 8, and its implementation is on the branch `vm-centric-workflow`. It is paused since 2026-12-30. The agent user, which came first, is finished, so whether to continue, trim, or drop that plan is open.
+- **The VM-centric workflow plan is archived,** decided 2027-01-01: [`vm-centric-workflow.md`](docs/.archive/vm-centric-workflow.md). Changes are still written in `/opt/homelab-automation`. What was worth keeping moved to steps 8e and 8f.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
 ## Decision
@@ -358,7 +358,27 @@ Also decide or check:
 - [ ] **`apply` races the VM's metadata refresh.** On 2026-12-29, `dnf-makecache.service` ran shortly after the VM booted and replaced RPM Fusion's metadata while a package task was reading it, so the run failed with `cannot open file`. `ansible-pull.service` starts after `dnf-makecache.service` on the hosts. Have `apply` wait for it too.
 - [ ] A full `apply --check-idempotence` is slow. Measure where the time goes before deciding what to shorten, such as reusing a package cache.
 - [x] Add tests for the runner's own logic: which files `sync` sends, how results are parsed, and its exit codes. Done 2027-01-01.
+- [ ] `verify`: one command that returns a VM to `playbook-applied`, applies the whole playbook twice, and checks the result.
+- [ ] `refresh`, from the archived workflow plan: returns a VM to `playbook-applied`, installs its updates, reboots, applies `main` as on GitHub, requires 0 changes on a second run, and then replaces the snapshot. If a step fails, the old snapshot stays.
+- [ ] Several VMs at once, each with its own log and list of changes.
 - [ ] Update `vms/README.md` with what changes.
+
+### 8f. Isolate the VMs' network
+
+VMs run tasks that nobody has reviewed, so they should reach the internet, but not the home network, the tailnet, or the VM host's SSH. This guards against a mistaken or prompt-injected task in a VM, not against an agent that sets out to get around it: the `libvirt` group can also define networks.
+
+Design, 2027-01-01, in the `libvirt` role:
+
+- Two firewalld policies, as XML files in `/etc/firewalld/policies/`, since `ansible.posix.firewalld` does not manage policies. Both apply to what comes from the `libvirt` zone, where libvirt puts each network's bridge.
+  - To any other zone: reject `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `100.64.0.0/10` (Tailscale), `fc00::/7`, and `fe80::/10`.
+  - To the host: reject the `ssh` service. The zone already rejects everything else except ping, DHCP, DNS, and TFTP.
+- A handler checks the configuration, reloads firewalld, and then runs a `virsh` network command. A reload forgets which zone a bridge is in. libvirt puts it back, but only while `virtnetworkd` runs, which the `virsh` command sees to.
+
+Tried in `desktop25-kde-vm` 2027-01-01, over TCP and IPv4, with network namespaces in place of a VM, the home network, the tailnet, and the internet: the internet, DNS on the host, and connections from the host to the VM still worked, and the rest was rejected.
+
+- [ ] Decide whether the policy covers every libvirt network, which is simplest, or only `homelab-vms`, if another VM needs the home network.
+- [ ] Write the tasks, test the role in a VM, and update its README and MONITORING.
+- [ ] On each VM host, after `h test`: from a VM, `dnf` works, while odroidh3plus, the router, and the host's SSH do not answer, and `vm-test.py apply` still works. Check again after a reboot.
 
 ## 9. Workflow, part 2
 

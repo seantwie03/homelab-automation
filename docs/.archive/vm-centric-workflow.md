@@ -1,10 +1,12 @@
 # VM-centric workflow plan
 
-**Paused, 2026-12-30.** The user finds that this plan adds a lot of complication for limited protection, and that [`agent-user.md`](docs/.archive/agent-user.md) gives more for less, so that plan came first. It is finished since 2027-01-01: agents run as `dev-bot3246`, which has no `sudo`, no GitHub login, and no write access to `.git`. It kept today's workflow, with everyone editing in `/opt/homelab-automation`, and used nothing from this plan. Whether to continue, trim, or drop this plan is not decided. Everything below is as it stood on 2026-12-30, before the agent user existed.
+**Archived 2027-01-01, not finished.** Isolating the VMs' network (step 2), and `verify`, `refresh`, and several VMs at once (step 3), moved to step 8 of [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md). The ground rules are in `AGENTS.md` on `main`. The separate shared directory, `h s`, `h undo`, and the changed nightly run (steps 4 to 6) are dropped: the user reviews changes in `/opt/homelab-automation` before `h test`. Nothing on the branch `vm-centric-workflow` is still needed.
+
+**Paused, 2026-12-30.** The user finds that this plan adds a lot of complication for limited protection, and that [`agent-user.md`](agent-user.md) gives more for less, so that plan came first. It is finished since 2027-01-01: agents run as `dev-bot3246`, which has no `sudo`, no GitHub login, and no write access to `.git`. It kept today's workflow, with everyone editing in `/opt/homelab-automation`, and used nothing from this plan. Everything below is as it stood on 2026-12-30, before the agent user existed.
 
 Status, 2026-12-30: the implementation is on the feature branch `vm-centric-workflow`, not on `main`. It has step 1 of "Building it" and the runner improvements in `vms/vm-test.py`, tested in a VM but not on a real host. Steps 2 to 7 are not started. The decisions below were agreed on 2026-12-29, but the user wants to do more research before going on, so some may change. To continue on another host or in a new agent session, start with "Building it".
 
-Simplified 2026-12-30: there are two copies of the repository, the directory that the user and agents share, and `/opt/homelab-automation`. `h s` copies changes from the first to the second. The user wants to try this before settling on it. [`agent-user.md`](docs/.archive/agent-user.md) is a separate plan, now finished, for running agents as their own user.
+Simplified 2026-12-30: there are two copies of the repository, the directory that the user and agents share, and `/opt/homelab-automation`. `h s` copies changes from the first to the second. The user wants to try this before settling on it. [`agent-user.md`](agent-user.md) is a separate plan, now finished, for running agents as their own user.
 
 ## Requirements
 
@@ -42,7 +44,7 @@ Two more came out of the discussion:
 
 Writing changes and running them happen in different places. There are two copies of the repository on a host where changes are written, and only `/opt` on the others:
 
-- **Shared directory:** a normal clone, where the user and agents both edit. It is at `~/s/homelab-automation`, or `/srv/s/homelab-automation`, in the directory for shared projects that [`agent-user.md`](docs/.archive/agent-user.md) added. Nobody has to commit here.
+- **Shared directory:** a normal clone, where the user and agents both edit. It is at `~/s/homelab-automation`, or `/srv/s/homelab-automation`, in the directory for shared projects that [`agent-user.md`](agent-user.md) added. Nobody has to commit here.
 - **`/opt/homelab-automation`:** what the host runs, what dotfile symlinks point to, and where the user reviews and commits. Only root and `wheel` can write to it, as today. Agents never edit it, and once they run as their own user, which is not in `wheel`, they cannot.
 - **VM:** the only place an agent runs a playbook. `vms/vm-test.py` copies the shared directory into it.
 - **GitHub:** the only route from one host to another.
@@ -171,7 +173,7 @@ No longer needed: staging as approval, saving stray edits in `/opt` as patches, 
 
 ## Limits
 
-Blocked commands protect against a confused agent, not a determined one. An agent running as `sean` can read `~/.ssh`, write to `/opt`, or use the GitHub login, whatever this workflow says. Preventing that means running agents as their own user, or in their own VM, without the user's keys. [`agent-user.md`](docs/.archive/agent-user.md) did that, finished 2027-01-01: agents run as `dev-bot3246`, which can still change files in `/opt`, but not read `~/.ssh` or use the GitHub login.
+Blocked commands protect against a confused agent, not a determined one. An agent running as `sean` can read `~/.ssh`, write to `/opt`, or use the GitHub login, whatever this workflow says. Preventing that means running agents as their own user, or in their own VM, without the user's keys. [`agent-user.md`](agent-user.md) did that, finished 2027-01-01: agents run as `dev-bot3246`, which can still change files in `/opt`, but not read `~/.ssh` or use the GitHub login.
 
 ## Building it
 
@@ -207,7 +209,7 @@ That is enough for research and for changing the plan. Testing in a VM also need
 4. The Ansible collections, which the `ansible_pull` role installs for every user, and which `vm-test.py bootstrap` copies to the VM.
 5. A VM, created as `vms/README.md` describes. Run `kslauncher` in the clone's `vms/` directory instead of using `h k`, which uses `/opt`.
 
-An agent that picks this up reads this whole file, `AGENTS.md` and `vms/README.md` on the branch, and step 11 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md). It then asks the user which decisions have changed before it builds anything: on 2026-12-30 the user had new thoughts and wanted more research first.
+An agent that picks this up reads this whole file, `AGENTS.md` and `vms/README.md` on the branch, and step 11 of [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md). It then asks the user which decisions have changed before it builds anything: on 2026-12-30 the user had new thoughts and wanted more research first.
 
 ### What the branch contains
 
