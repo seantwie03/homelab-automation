@@ -1,10 +1,10 @@
 # VM-centric workflow plan
 
-**Paused, 2026-12-30.** The user finds that this plan adds a lot of complication for limited protection, and that [`agent-user.md`](agent-user.md) gives more for less, so that plan comes first. That plan keeps today's workflow, with everyone editing in `/opt/homelab-automation`, and uses nothing from this one. This plan is kept as it stood, in case it is wanted later.
+**Paused, 2026-12-30.** The user finds that this plan adds a lot of complication for limited protection, and that [`agent-user.md`](docs/.archive/agent-user.md) gives more for less, so that plan came first. It is finished since 2027-01-01: agents run as `dev-bot3246`, which has no `sudo`, no GitHub login, and no write access to `.git`. It kept today's workflow, with everyone editing in `/opt/homelab-automation`, and used nothing from this plan. Whether to continue, trim, or drop this plan is not decided. Everything below is as it stood on 2026-12-30, before the agent user existed.
 
 Status, 2026-12-30: the implementation is on the feature branch `vm-centric-workflow`, not on `main`. It has step 1 of "Building it" and the runner improvements in `vms/vm-test.py`, tested in a VM but not on a real host. Steps 2 to 7 are not started. The decisions below were agreed on 2026-12-29, but the user wants to do more research before going on, so some may change. To continue on another host or in a new agent session, start with "Building it".
 
-Simplified 2026-12-30: there are two copies of the repository, the directory that the user and agents share, and `/opt/homelab-automation`. `h s` copies changes from the first to the second. The user wants to try this before settling on it. [`agent-user.md`](agent-user.md) is a separate plan, for running agents as their own user.
+Simplified 2026-12-30: there are two copies of the repository, the directory that the user and agents share, and `/opt/homelab-automation`. `h s` copies changes from the first to the second. The user wants to try this before settling on it. [`agent-user.md`](docs/.archive/agent-user.md) is a separate plan, now finished, for running agents as their own user.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Two more came out of the discussion:
 
 Writing changes and running them happen in different places. There are two copies of the repository on a host where changes are written, and only `/opt` on the others:
 
-- **Shared directory:** a normal clone, where the user and agents both edit. It is at `~/s/homelab-automation`, or `/srv/s/homelab-automation` once [`agent-user.md`](agent-user.md) has moved shared projects there. Nobody has to commit here.
+- **Shared directory:** a normal clone, where the user and agents both edit. It is at `~/s/homelab-automation`, or `/srv/s/homelab-automation`, in the directory for shared projects that [`agent-user.md`](docs/.archive/agent-user.md) added. Nobody has to commit here.
 - **`/opt/homelab-automation`:** what the host runs, what dotfile symlinks point to, and where the user reviews and commits. Only root and `wheel` can write to it, as today. Agents never edit it, and once they run as their own user, which is not in `wheel`, they cannot.
 - **VM:** the only place an agent runs a playbook. `vms/vm-test.py` copies the shared directory into it.
 - **GitHub:** the only route from one host to another.
@@ -171,7 +171,7 @@ No longer needed: staging as approval, saving stray edits in `/opt` as patches, 
 
 ## Limits
 
-Blocked commands protect against a confused agent, not a determined one. An agent running as `sean` can read `~/.ssh`, write to `/opt`, or use the GitHub login, whatever this workflow says. Preventing that means running agents as their own user, or in their own VM, without the user's keys. [`agent-user.md`](agent-user.md) is the plan for that. Until then, `h s` only prevents accidents.
+Blocked commands protect against a confused agent, not a determined one. An agent running as `sean` can read `~/.ssh`, write to `/opt`, or use the GitHub login, whatever this workflow says. Preventing that means running agents as their own user, or in their own VM, without the user's keys. [`agent-user.md`](docs/.archive/agent-user.md) did that, finished 2027-01-01: agents run as `dev-bot3246`, which can still change files in `/opt`, but not read `~/.ssh` or use the GitHub login.
 
 ## Building it
 

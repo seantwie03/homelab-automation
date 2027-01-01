@@ -1,12 +1,13 @@
 # Post-bootc-spike plan
 
-## Current state (2026-12-30)
+## Current state (2027-01-01)
 
 - **Every host has run the temporary cleanup tasks,** and they are deleted from the playbooks.
-- **Steps 1 to 6 and 7a are done,** except for one open question in step 3, about what stages updates on a desktop other than Plasma. Step 7a replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. [`agent-user.md`](agent-user.md) moves those two to `/srv/nfs`.
-- **Next:** running agents as their own user, by [`agent-user.md`](agent-user.md). Then the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
+- **Steps 1 to 6 and 7a are done,** except for one open question in step 3, about what stages updates on a desktop other than Plasma. Step 7a replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. They are now under `/srv/nfs`.
+- **Step 11 is done:** coding agents run as their own user, `dev-bot3246`, on the three workstations. Its plan is archived: [`agent-user.md`](docs/.archive/agent-user.md).
+- **Next:** the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
-- **How changes are written, tested in VMs, and applied** has its own plan, [`vm-centric-workflow.md`](vm-centric-workflow.md). It builds on step 8, and its implementation is on the branch `vm-centric-workflow`. It is paused since 2026-12-30, while [`agent-user.md`](agent-user.md) comes first.
+- **How changes are written, tested in VMs, and applied** has its own plan, [`vm-centric-workflow.md`](vm-centric-workflow.md). It builds on step 8, and its implementation is on the branch `vm-centric-workflow`. It is paused since 2026-12-30. The agent user, which came first, is finished, so whether to continue, trim, or drop that plan is open.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
 
 ## Decision
@@ -375,9 +376,9 @@ The `gui` role installs Wayscriber, but it does not yet work the way presentatio
 
 ## 11. Coding agents
 
-Agents that work on development run as a user of their own, `dev-bot3246`, in agent-shell and in a terminal. [`agent-user.md`](agent-user.md) is the plan, and has what is still open. This step was first deferred to the very end, on 2026-12-29, because running agent-shell's agents as another user looked complicated.
+Agents that work on development run as a user of their own, `dev-bot3246`, in agent-shell and in a terminal. Finished 2027-01-01. [`agent-user.md`](docs/.archive/agent-user.md) is its plan, now archived. This step was first deferred to the very end, on 2026-12-29, because running agent-shell's agents as another user looked complicated.
 
-- [x] Check that agent-shell can run an agent as another user. It can, tested in a VM 2026-12-30: [`agent-user-spike.md`](agent-user-spike.md).
-- [x] Decided 2026-12-30: agents get a user of their own, `dev-bot3246`. [`agent-user.md`](agent-user.md) is the plan, and replaces the rest of this step. The spike's design, never built, is [Phase 18](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md#phase-18-coding-agent-user): no `sudo`, no access to `sean`'s home, no GitHub credentials, and checkouts shared in `/srv/s`. Its GID for the shared group, 5568, is now the `ai-health-monitor` group's on x1carbon18.
+- [x] Check that agent-shell can run an agent as another user. It can, tested in a VM 2026-12-30: [`agent-user-spike.md`](docs/.archive/agent-user-spike.md).
+- [x] Decided 2026-12-30: agents get a user of their own, `dev-bot3246`. [`agent-user.md`](docs/.archive/agent-user.md) is the plan, and replaces the rest of this step. The spike's design, never built, is [Phase 18](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md#phase-18-coding-agent-user): no `sudo`, no access to `sean`'s home, no GitHub credentials, and checkouts shared in `/srv/s`. Its GID for the shared group, 5568, is now the `ai-health-monitor` group's on x1carbon18.
 - [x] Decide what the agents' user needs beside `sean`. Done 2026-12-31: the `agent_user` role installs mise's tools, `align-tables`, and the harness settings for it. Anything else is added when an agent needs it.
 - [x] A VM of odroidh3plus for agent tasks on the server. Done 2026-12-31: `odroidh3plus-retroarch-vm`, which [`vms/README.md`](vms/README.md) describes. Standing up GitLab there, from its Omnibus container image, would be a task of its own.

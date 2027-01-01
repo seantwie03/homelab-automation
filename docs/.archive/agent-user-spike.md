@@ -134,7 +134,7 @@ Agreed with the user, 2026-12-30:
 
 Open:
 
-- [ ] How agents run the test VMs. Access to the system's libvirt is close to root access, so the agent user should not simply join the `libvirt` group.
+- [x] How agents run the test VMs. Access to the system's libvirt is close to root access. Decided in [`agent-user.md`](agent-user.md): the agent user is in the `libvirt` group, with a written rule, a libvirt hook, and polkit against reaching the host. That guards against a confused agent, not a malicious one.
 
 ## Considerations
 

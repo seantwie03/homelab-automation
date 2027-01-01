@@ -83,6 +83,8 @@ agent-kwin is no sandbox: programs run with the agent user's access. That is wha
 
 Fedora's SELinux policy does not let the virtual desktop start the accessibility service, so the role sets `AGENT_KWIN_ATSPI_DIRECT_START` for everything that `agent-run` starts. Without it, screenshots work, but finding things by name does not.
 
+The instructions have agents start Chrome with `--password-store=basic`. On a host with GNOME Keyring, Chrome otherwise asks for a password for a new keyring, and pages stay at "Loading…" behind that prompt. Chrome then protects the cookies and passwords in its profile only with file permissions, which is enough while agents do not sign in to accounts.
+
 To update it, take the new version's checksum from `SHA256SUMS` of the [release](https://github.com/isac322/agent-kwin/releases), and change both in `vars/main.yml`.
 
 ## Test VMs

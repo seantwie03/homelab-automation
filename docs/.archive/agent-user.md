@@ -1,6 +1,8 @@
 # Agent user plan
 
-Status, 2027-01-01: steps 1 to 7 are finished, and the agent user is on all three workstations. Of the later ideas, graphical programs are written and tested in a VM, and SSH between workstations is rejected. `vm-centric-workflow.md`, which was paused for this plan, can go on.
+Archived 2027-01-01, because everything in it is finished. The `agent_user` role's [README](../../roles/system/agent_user/README.md) describes what is in place now.
+
+Status, 2027-01-01: steps 1 to 7 are finished, and the agent user is on all three workstations. Of the later ideas, graphical programs work, and SSH between workstations is rejected. `vm-centric-workflow.md`, which was paused for this plan, can go on.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -8,7 +10,7 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 
 **The workflow does not change.** The user and the agent work in `/opt/homelab-automation`, as today, and `h` works as it does now. The only difference is that agent-shell, and the commands `claude` and `agy`, run the agent as another user.
 
-[`vm-centric-workflow.md`](vm-centric-workflow.md) is a separate plan, and is paused. Nothing here depends on it.
+[`vm-centric-workflow.md`](../../vm-centric-workflow.md) is a separate plan, and is paused. Nothing here depends on it.
 
 ## The design
 
@@ -20,7 +22,7 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 - **The wrapper** starts an agent in a systemd service of its user, so that closing the agent-shell buffer stops everything the agent started.
 - **Emacs** loads `~/.config/emacs/agent-user.el` if present, which the `agent_user` role symlinks from `dotfiles/emacs/agent-user.el`. That file adds `Antigravity (dev-bot)` and `Claude (dev-bot)` entries at the top of the `agent-shell` picker that run through `agent-run` in `auto` mode, while leaving the default `Antigravity`, `Claude`, and other agents (such as Kiro on the work machine) running as the current user with their default settings .
 - **VMs** are shared: `sean` and `dev-bot3246` can work on the same one. They are for teaching and testing, and nothing in them has to be protected from the agent.
-- **`agent-run`** is the wrapper's name. The `agent_user` role installs it, and its [README](roles/system/agent_user/README.md) describes it.
+- **`agent-run`** is the wrapper's name. The `agent_user` role installs it, and its [README](../../roles/system/agent_user/README.md) describes it.
 - **Harness configuration** for `dev-bot3246` is in the role, as `copy` and `template` tasks, not in `dotfiles/`.
 
 ## Steps
@@ -105,7 +107,7 @@ The first part includes the wrapper, the `sudo` rule, and lingering, so that a s
 - [x] btrbk can keep a different number of snapshots for each subvolume: 4 hourly and 1 daily of `/srv/s` and `/srv/u`. odroidh3plus has snapshots of the org files, and GitHub has the source code, so these cover only work that has not been synced or pushed.
 - [x] Run it on desktop25: the playbook twice, then `roles/system/agent_user/scripts/check-agent-user.sh` as `sean`. Done 2026-12-30: the second run made 0 changes, and all checks passed, including the X11 one, which the VM could not run.
 - [x] Emacs finds the org files, done 2026-12-30: `my/org-find-directory` in `init.el` uses the first of `/srv/u`, `~/u/org`, on the work machine, and `~/u` that contains `inbox.org`. The directory alone is not enough, since `/srv/u` exists before its files have synced, and Emacs would then start a second inbox there. The work machine's setting in `machine-specific.el` still works, and is no longer needed. Emacs looks only when it starts, so restart it after a host's files move.
-- [x] Move the org files on the workstations, one host at a time, by "Moving a folder" in the [`syncthing` role's README](roles/services/syncthing/README.md), with Ignore Permissions on. Without it, Syncthing sets each file's mode, which takes the agent's write access away. Rehearsed in `x1carbon18-kde-vm` 2026-12-30, against a second Syncthing in place of the server: removing the folder deleted nothing, both users could edit what arrived, and changes synced both ways. odroidh3plus keeps its copy in `/srv/tier1/docs/org`.
+- [x] Move the org files on the workstations, one host at a time, by "Moving a folder" in the [`syncthing` role's README](../../roles/services/syncthing/README.md), with Ignore Permissions on. Without it, Syncthing sets each file's mode, which takes the agent's write access away. Rehearsed in `x1carbon18-kde-vm` 2026-12-30, against a second Syncthing in place of the server: removing the folder deleted nothing, both users could edit what arrived, and changes synced both ways. odroidh3plus keeps its copy in `/srv/tier1/docs/org`.
   - [x] desktop25, done 2026-12-30. An edit reached the phone, and one from the phone came back.
   - [x] desktop22, done 2026-12-30.
   - [x] x1carbon18, done 2026-12-30.
@@ -192,14 +194,15 @@ Part 2, the harnesses:
 
 - [x] One workstation first was the plan, but the agent user is on all three since 2026-12-30.
 - [x] Decided 2026-12-31: `sean`'s agent memory is not copied. The agent user starts with none.
-- [x] `AGENTS.md`, the skills that assume `sean`, and step 11 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md) are updated. Done 2026-12-31.
+- [x] `AGENTS.md`, the skills that assume `sean`, and step 11 of [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md) are updated. Done 2026-12-31.
 
 ### Later, if wanted
 
-- [ ] agent-kwin, so that the agent can use a browser and other graphical programs without `sean`'s logins.
+- [x] agent-kwin, so that the agent can use a browser and other graphical programs without `sean`'s logins.
   - [x] It works for a user without a graphical login, tested in `desktop25-kde-vm` 2026-12-31 with SELinux enforcing: an agent opened Chrome, pressed a button on a page by its name, and took a screenshot.
   - [x] Found: finding things by name needs agent-kwin's workaround for Fedora's SELinux policy, which the `agent_user` role sets.
   - [x] The role installs a pinned version. Agents use its command, not its MCP server, whose 29 tools would take up context in every session.
-  - [ ] Apply it on the three workstations.
+  - [x] Applied on desktop22 2026-12-31, where an agent then opened a page in Chrome by following its instructions. desktop25 and x1carbon18 get it from ansible-pull, decided 2027-01-01 without a separate check.
+  - [x] Found by that agent: on desktop22, a prompt for a keyring password kept pages from loading. The instructions now start Chrome with `--password-store=basic`, which fixed it there.
 
 Rejected 2027-01-01: SSH between the workstations as `dev-bot3246`, so that an agent on one can check the others. It would need an SSH server on each workstation, and odroidh3plus, the host most worth checking, does not have the user. `sean` starts an agent on the host to check instead.
