@@ -185,7 +185,7 @@
 
 # Not a handler, for the same reason: the caller reads it right after the
 # include.
-- name: "{{ tool.name }} is listed as changed"
+- name: "{{ tool.name }} is listed as updated"
   ansible.builtin.set_fact:
     pinned_install_changed_tools: "{{ pinned_install_changed_tools + [tool.name] }}"
   when: pinned_install_current is changed  # noqa: no-handler

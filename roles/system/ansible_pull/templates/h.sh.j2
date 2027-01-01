@@ -4,6 +4,7 @@
 
 AUTOMATION_DIR="{{ playbook_path }}"
 AUTOMATION_SERVICE_NAME="ansible-pull"
+AUTOMATION_LOG_DIR="/var/log/ansible-pull"
 AUTOMATION_GIT_REMOTE="{{ homelab_ansible_repo_git_ssh }}"
 
 show_usage() {
@@ -20,10 +21,13 @@ show_usage() {
     echo "                            Any arguments after g[it] will be passed directly to git."
     echo "                            If no arguments are provided, defaults to showing git status"
     echo "  l, logs [n]             - Opens a summary and the last n log files for ${AUTOMATION_SERVICE_NAME} (default: 1)"
-    echo "                            The first less buffer shows the play recap and changed tasks."
+    echo "                            The first less buffer shows each run's totals, and its changed and failed tasks."
     echo "  r, run                  - Runs ${AUTOMATION_SERVICE_NAME}.service (requires sudo)"
-    echo "  t, test [playbook]      - Runs ansible-pull on a playbook with --force to ignore dirty working directory"
-    echo "                            If no playbook specified, defaults to {hostname --short}.yml'"
+    echo "  t, test [n] [playbook]  - Runs ansible-pull on a playbook with --force to ignore dirty working directory"
+    echo "                            If no playbook specified, defaults to $(hostname --short).yml"
+    echo "                            Runs it n times (default: 1), and stops at the first run that fails."
+    echo "                            With an n of 2 or more, it also fails if the last run changed something."
+    echo "                            Each run has a log and a report in ${AUTOMATION_LOG_DIR}."
     echo "  j, job [action]         - Enables or disables ${AUTOMATION_SERVICE_NAME}.timer (requires sudo)"
     echo "                            Action should be either 'enable' or 'disable'"
     echo "                            If no action is specified, defaults to showing systemctl status"
@@ -37,56 +41,107 @@ show_usage() {
     echo "  h logs"
     echo "  h run"
     echo "  h test my_new_role.yml"
+    echo "  h test 2 && h commit"
     echo "  h git diff"
     echo "  h k ps"
     echo "  h k create --replace"
     echo "  h k snap revert"
 }
 
-write_ansible_log_summary() {
-    local _log_file
+# Prints the totals of a run's log, and the names of its changed and failed
+# tasks, from the report beside it, which the run_report callback plugin wrote.
+write_run_summary() {
+    local _report="${1%.log}.jsonl"
 
-    for _log_file in "$@"; do
-        printf 'Log: %s\n\n' "${_log_file}"
+    printf 'Log: %s\n' "$1"
+    if [ ! -f "$_report" ]; then
+        echo "No report. The run failed before its first task, or is older than the reports."
+        return
+    fi
+    # A run that was killed may have left half a line, which fromjson? skips.
+    jq --raw-output --null-input --raw-input '
+        def suffix: if .item == null then "" else " => " + (.item | tostring | .[:100]) end;
+        def names(title): if length == 0 then empty else "", title, (.[] | "    " + .task + suffix) end;
 
-        awk '
-            /^TASK \[/ {
-                task = $0
-            }
+        [inputs | fromjson?] as $entries
+        | ($entries | map(select(.status == "totals")) | last) as $totals
+        # A run that succeeds has handled its failures in a rescue section.
+        | ($totals != null and $totals.failed + $totals.unreachable == 0) as $succeeded
+        | if $totals == null then "The run stopped before it finished."
+            else $totals | del(.status) | to_entries | map("\(.key)=\(.value)") | join(" ") end,
+            ($entries | map(select(.status == "changed")) | names("Changed:")),
+            ($entries | map(select(.status == "failed")) | names(if $succeeded then "Rescued:" else "Failed:" end))
+    ' "$_report"
+}
 
-            /"changed": true/ {
-                changed = changed task "\n" $0 "\n\n"
-                changed_found = 1
-            }
+# Prints how many tasks a run changed, or nothing if its report is incomplete.
+count_changed_tasks() {
+    tail -n 1 "$1" 2>/dev/null | jq --raw-input 'fromjson? | select(.status == "totals").changed'
+}
 
-            /^PLAY RECAP / {
-                recap_started = 1
-            }
+# Runs a playbook COUNT times, and stops at the first run that fails.
+test_playbook() {
+    local _count="$1" _playbook="$2" _number _run _status _changed _comparison="" _interrupted=""
+    local _settings=(
+        PYTHONUNBUFFERED=True
+        ANSIBLE_CALLBACK_PLUGINS="${AUTOMATION_DIR}/callback_plugins"
+        ANSIBLE_CALLBACKS_ENABLED=run_report
+    )
+    # Ansible does not color what goes through a pipe, unless it is told to.
+    if [ -t 1 ]; then
+        _settings+=(ANSIBLE_FORCE_COLOR=True)
+    fi
 
-            recap_started {
-                recap = recap $0 "\n"
-                recap_found = 1
-            }
+    # Every user can read the logs.
+    umask 022
+    trap '_interrupted=true' INT
+    for ((_number = 1; _number <= _count; _number++)); do
+        _run="${AUTOMATION_LOG_DIR}/test-$(date --iso-8601=seconds)"
+        echo "Running Ansible playbook '${_playbook}' (${_number} of ${_count})..."
+        # awk prints each line, and adds it to the log without its colors. It
+        # ignores Ctrl-C, to log what Ansible still prints after that.
+        sudo "${_settings[@]}" RUN_REPORT_FILE="${_run}.jsonl" \
+            systemd-inhibit --what=sleep --mode=block --who="h test" \
+            --why="Testing homelab configuration" \
+            "{{ ansible_pull_path }}" --limit localhost \
+            --accept-host-key \
+            --directory "$AUTOMATION_DIR" \
+            --url "{{ homelab_ansible_repo_git }}" \
+            --diff \
+            --force \
+            "$_playbook" 2>&1 \
+            | (trap '' INT; exec awk -v file="${_run}.log" \
+                '{ print; fflush(); gsub(/\033\[[0-9;]*m/, ""); print > file; fflush(file) }')
+        _status="${PIPESTATUS[0]}"
+        if [ -n "$_interrupted" ]; then
+            _status=130
+        fi
 
-            END {
-                if (recap_found) {
-                    printf "%s", recap
-                } else {
-                    print "No play recap found."
-                }
-                print ""
-
-                print "CHANGED TASKS ******************************************************************"
-                if (!changed_found) {
-                    print "No changed tasks found."
-                } else {
-                    printf "%s", changed
-                }
-            }
-        ' "${_log_file}"
-
-        printf '\n'
+        echo
+        write_run_summary "${_run}.log"
+        echo
+        _changed="$(count_changed_tasks "${_run}.jsonl")"
+        if [ "$_status" -eq 0 ] && [ -z "$_changed" ]; then
+            _status=1
+        fi
+        if [ "$_status" -ne 0 ]; then
+            echo "Run ${_number} failed with exit status ${_status}." >&2
+            return "$_status"
+        fi
+        _comparison+="Run ${_number}: ${_changed} change$([ "$_changed" -eq 1 ] || echo s). "
     done
+
+    if [ "$_count" -gt 1 ]; then
+        echo "${_comparison% }"
+        if [ "$_changed" -ne 0 ]; then
+            echo "The last run should have changed nothing." >&2
+            return 1
+        fi
+    fi
+}
+
+is_positive_number() {
+    [[ "$1" =~ ^[1-9][0-9]*$ ]]
 }
 
 if [ "$#" -eq 0 ]; then
@@ -116,14 +171,21 @@ case "$1" in
         ;;
     l|logs)
         _count="${2:-1}"
-        mapfile -t _files < <(ls -t /var/log/${AUTOMATION_SERVICE_NAME}/*.log 2>/dev/null | head -n "$_count")
+        if ! is_positive_number "$_count"; then
+            echo "Error: '$_count' is not a positive number of logs." >&2
+            exit 1
+        fi
+        mapfile -t _files < <(ls -t "${AUTOMATION_LOG_DIR}"/*.log 2>/dev/null | head -n "$_count")
         if [ -z "${_files[0]}" ]; then
-            echo "No logs found in /var/log/${AUTOMATION_SERVICE_NAME}/" >&2
+            echo "No logs found in ${AUTOMATION_LOG_DIR}/" >&2
             exit 1
         fi
         _summary_file="$(mktemp --tmpdir "${AUTOMATION_SERVICE_NAME}-summary.XXXXXXXXXX")"
         trap 'rm -f "$_summary_file"' EXIT
-        write_ansible_log_summary "${_files[@]}" > "$_summary_file"
+        for _file in "${_files[@]}"; do
+            write_run_summary "$_file"
+            echo
+        done > "$_summary_file"
         less "$_summary_file" "${_files[@]}"
         ;;
     r|run)
@@ -132,15 +194,24 @@ case "$1" in
         echo "Run completed. Check logs with: h logs"
         ;;
     t|test)
-        PLAYBOOK_NAME="${2:-$(hostname --short).yml}"
-        echo "Running Ansible playbook '${PLAYBOOK_NAME}'..."
-        sudo PYTHONUNBUFFERED=True "{{ ansible_pull_path }}" --limit localhost \
-            --accept-host-key \
-            --directory "$AUTOMATION_DIR" \
-            --url "{{ homelab_ansible_repo_git }}" \
-            --diff \
-            --force \
-            "$PLAYBOOK_NAME"
+        shift
+        _count=1
+        if is_positive_number "$1"; then
+            _count="$1"
+            shift
+        fi
+        _playbook="${1:-$(hostname --short).yml}"
+        if [ "$#" -gt 1 ]; then
+            echo "Error: Too many arguments to test subcommand." >&2
+            show_usage
+            exit 1
+        fi
+        if [ ! -f "${AUTOMATION_DIR}/${_playbook}" ]; then
+            echo "Error: '${_playbook}' is not a positive number, or a playbook in ${AUTOMATION_DIR}." >&2
+            exit 1
+        fi
+        test_playbook "$_count" "$_playbook"
+        exit
         ;;
     j|job)
         if [ -z "$2" ]; then

@@ -40,7 +40,7 @@ journalctl -b -u ansible-pull.service -u systemd-suspend.service --no-pager
 Find the newest Ansible Pull log:
 
 ```sh
-ls -t /var/log/ansible-pull | head -1
+ls -t /var/log/ansible-pull/ansible-pull-*.log | head -1
 ```
 
 Open the newest log summary:
@@ -49,8 +49,7 @@ Open the newest log summary:
 h logs
 ```
 
-The first `less` buffer shows the final play recap and changed tasks.
-Press `:n` in `less` to move to the full log. The play recap should look like:
+The first `less` buffer shows the totals, and the names of the changed and failed tasks. It includes runs of `h test`, whose logs start with `test-`. Press `:n` in `less` to move to the full log. The play recap should look like:
 
 ```text
 localhost : ok=NNN changed=N unreachable=0 failed=0 skipped=NN ...
@@ -61,8 +60,21 @@ Expected:
 - `failed=0` and `unreachable=0`.
 - A nonzero `changed` count is normal after configuration changes.
 - A second run with no intervening changes should normally report `changed=0`.
-- A missing recap means the run ended before Ansible completed. Read the entire
-  log and inspect the service journal.
+- A missing recap means the run ended before Ansible completed. Read the entire log and inspect the service journal.
+
+The `.jsonl` report beside each log has the details of each task. To list what failed, with the errors:
+
+```sh
+report=$(ls -t /var/log/ansible-pull/ansible-pull-*.jsonl | head -1)
+jq 'select(.status == "failed") | {task, item, msg: .result.msg, stderr: .result.stderr}' "$report"
+tail -n 1 "$report"
+```
+
+Expected:
+
+- The last line has `"status": "totals"`. A report without it is from a run that stopped before it finished.
+- Nothing is listed, or only failures that a `rescue` section handled, if `failed` is 0 in the totals.
+- Each log of the service has a report. One without it failed before its first task, such as when the download failed.
 
 ```sh
 systemctl show ansible-pull.service \
@@ -89,13 +101,15 @@ failed post-snapshot command.
 
 ```sh
 ls -lh /var/log/ansible-pull
-cat /etc/logrotate.d/ansible-pull
+cat /etc/tmpfiles.d/ansible-pull.conf
+systemctl list-timers systemd-tmpfiles-clean.timer
+find /var/log/ansible-pull -type f -mtime +32
 ```
 
 Expected:
 
 - `/var/log/ansible-pull` is owned by `root:wheel` with mode `0775` so
   unprivileged health checks can list available logs.
-- The role retains up to 30 rotations or 30 days of logs.
+- `find` lists nothing: `systemd-tmpfiles-clean.timer` runs daily, and deletes logs and reports 30 days after they were last written.
 
 Missing logs after a successful timer activation are unexpected.

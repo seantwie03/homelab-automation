@@ -10,7 +10,7 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).
 - `stand-ins/HOST.sh` — Creates empty stand-ins for data that a host has and its playbook expects, such as `/srv/tier1` and `/srv/tier2` on `odroidh3plus`. `vm-test.py bootstrap` runs it in the VM. On `odroidh3plus`, it also turns off the login on tty1, which would start ES-DE.
 - `vm-test.py` — The command that prepares VMs and runs playbooks in them. Its code is in `vm_runner.py`, built on `kslauncher`, `ssh`, and `rsync`. It runs `kslauncher setup-ssh`, so your SSH key is added when it is missing.
-- `callback_plugins/vm_report.py` — An Ansible plugin with which `vm-test.py` learns which tasks changed something or failed.
+- `../callback_plugins/run_report.py` — An Ansible plugin with which `vm-test.py` learns which tasks changed something or failed. It writes the whole result of each task to `/root/run-report.jsonl` in the VM, as JSON Lines.
 - `tests/` — Unit tests of that code. They need no VM. Their settings, and those of the format, lint, and type checks, are in `pyproject.toml`, `uv.lock`, and `mise.toml` at the top of the repository, and cover all of its Python code.
 
 ## Prerequisites

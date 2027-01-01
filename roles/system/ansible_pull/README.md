@@ -10,6 +10,27 @@ The Systemd Service name is `ansible-pull`. It is hardcoded in several places.
 
 While a run is in progress, the service holds a `systemd-inhibit` sleep lock in block mode. Suspend requests from the menu, the suspend key, or an idle timeout are refused, or prompt for an administrator password, until the run finishes. Without the lock, a run frozen by suspend continues on resume before the network is back, and its next download fails. Closing a laptop lid still suspends, because logind's default `LidSwitchIgnoreInhibited=yes` ignores the lock.
 
+## Logs and Reports
+
+Each run has two files in `/var/log/ansible-pull`, with the same name. Every user can read them.
+
+- **`.log`** is everything that `ansible-pull` printed, for reading.
+- **`.jsonl`** is a report for programs, one JSON object per line, written by the callback plugin `callback_plugins/run_report.py`. It has the whole result of each task that ran, the name of each skipped one, and the totals in its last line. A run that stopped before it finished has no totals. One that failed in the `git` step, before the playbook started, has no report.
+
+Runs of the service are named `ansible-pull-DATE`, and those of `h test` are named `test-DATE`. `systemd-tmpfiles` deletes both files 30 days after they were last written.
+
+A task that handles a secret needs `no_log: true`, or the secret is in the report.
+
+## Testing with h
+
+`h test [n] [playbook]` runs a playbook from the working directory, `n` times, and prints a summary after each run. It stops at the first run that fails, and exits with that run's status. With an `n` of 2 or more, it also exits with an error if the last run still changed something, so `h test 2 && h commit` commits only what a second run leaves alone. Suspend is blocked during a run, as it is for the service.
+
+`h logs [n]` opens the same summary for the newest `n` runs, and then their logs.
+
+## Notification
+
+After each run of the service, `ansible-pull-notify.sh` tells the desktop user how it ended, from the report. It names the task that failed.
+
 ## Role Variables
 
 `ansible_pull_path`: The path to the `ansible-pull` executable. Will be different depending on installation method.

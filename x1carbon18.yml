@@ -9,6 +9,13 @@
     uid: 1000
     gid: 1000
 
+  # Temporary: delete these when they have run on every host.
+  pre_tasks:
+    - name: former logrotate rule for ansible-pull is absent
+      ansible.builtin.file:
+        path: /etc/logrotate.d/ansible-pull
+        state: absent
+
   roles:
     - role: ansible_pull
     - role: dnf

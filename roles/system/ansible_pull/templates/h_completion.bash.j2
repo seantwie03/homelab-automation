@@ -49,11 +49,18 @@ _h() {
         return 0
     fi
 
+    # h test 2 takes a playbook after the number, where h test takes it directly.
+    if [ "${COMP_CWORD}" -eq 3 ] && [[ "${COMP_WORDS[1]}" =~ ^(t|test)$ && "${prev}" =~ ^[0-9]+$ ]]; then
+        prev="${COMP_WORDS[1]}"
+    elif [ "${COMP_CWORD}" -gt 2 ]; then
+        return 0
+    fi
+
     case ${COMP_CWORD} in
         1)
             mapfile -t COMPREPLY < <(compgen -W "${subcommands}" -- "${cur}")
             ;;
-        2)
+        2|3)
             case "${prev}" in
                 t|test)
                     if [ -d "${AUTOMATION_DIR}" ]; then

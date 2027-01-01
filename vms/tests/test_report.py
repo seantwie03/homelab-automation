@@ -1,5 +1,6 @@
 """Tests for the results of a playbook run, and for the plugin that records them."""
 
+import json
 from pathlib import Path
 from unittest.mock import create_autospec
 
@@ -7,8 +8,8 @@ import pytest
 from ansible.executor.stats import AggregateStats
 from ansible.executor.task_result import CallbackTaskResult
 from fakes import report_line, totals
-from vm_report import CallbackModule
 
+from run_report import CallbackModule
 from vm_runner import MAX_DIFF_LINES, ExecutionError, Status, format_report, parse_report
 
 
@@ -18,6 +19,11 @@ def test_tasks_and_totals_are_parsed() -> None:
     assert report.changed == 1
     (task,) = report.tasks
     assert (task.status, task.item, task.message) == (Status.CHANGED, "0", None)
+
+
+def test_tasks_that_did_nothing_are_left_out() -> None:
+    lines = [report_line("ok"), '{"status": "skipped", "task": "a task", "item": null}', totals(0)]
+    assert parse_report("\n".join(lines), 0).tasks == ()
 
 
 def test_a_successful_run_without_totals_is_an_error() -> None:
@@ -57,13 +63,16 @@ def test_long_diffs_are_shortened() -> None:
     assert text.endswith("... 5 more lines in the log")
 
 
-def result(data: dict[str, object], *, ignore_errors: bool = False) -> CallbackTaskResult:
+def result(
+    data: dict[str, object], *, ignore_errors: bool = False, loop: bool = False
+) -> CallbackTaskResult:
     """Return a stand-in, since building a real one needs Ansible's internals."""
     stand_in = create_autospec(CallbackTaskResult, instance=True)
     stand_in.result = data
     stand_in.is_changed.return_value = bool(data.get("changed"))
     stand_in.task_name = "a task"
     stand_in.task.ignore_errors = ignore_errors
+    stand_in.task.loop = ["x"] if loop else None
     return stand_in
 
 
@@ -71,12 +80,12 @@ def test_the_plugin_writes_what_the_runner_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "report.jsonl"
-    monkeypatch.setenv("VM_REPORT_FILE", str(path))
+    monkeypatch.setenv("RUN_REPORT_FILE", str(path))
     plugin = CallbackModule()
     plugin.v2_runner_on_ok(result({"changed": False}))
     plugin.v2_runner_on_ok(result({"changed": True, "diff": {"before": "a\n", "after": "b\n"}}))
     # A loop is reported by its items.
-    plugin.v2_runner_on_ok(result({"changed": True, "results": []}))
+    plugin.v2_runner_on_ok(result({"changed": True, "results": [{}]}, loop=True))
     item: dict[str, object] = {"changed": True, "ansible_loop_var": "item", "item": "x"}
     plugin.v2_runner_item_on_ok(result(item))
     plugin.v2_runner_on_failed(result({"failed": True, "msg": "broken"}), ignore_errors=True)
@@ -101,6 +110,82 @@ def test_the_plugin_writes_what_the_runner_reads(
     assert report.changed == 1
 
 
+@pytest.fixture
+def report_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "report.jsonl"
+    monkeypatch.setenv("RUN_REPORT_FILE", str(path))
+    return path
+
+
+def entries(path: Path) -> list[dict[str, object]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_the_plugin_writes_whole_results_but_only_the_names_of_skipped_tasks(
+    report_file: Path,
+) -> None:
+    plugin = CallbackModule()
+    plugin.v2_runner_on_ok(
+        result({"changed": False, "stdout": "text", "_ansible_no_log": False, "diff": []})
+    )
+    plugin.v2_runner_on_skipped(result({"skip_reason": "Conditional result was False"}))
+    ok, skipped = entries(report_file)
+    assert ok == {
+        "status": "ok",
+        "task": "a task",
+        "item": None,
+        "diff": None,
+        "result": {"changed": False, "stdout": "text"},
+    }
+    assert skipped == {"status": "skipped", "task": "a task", "item": None}
+
+
+def test_diffs_have_no_color_codes(report_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ansible.utils.color.ANSIBLE_COLOR", True)
+    diff = {"before": "a\n", "after": "b\n"}
+    plugin = CallbackModule()
+    assert "\x1b" in plugin._get_diff(diff)
+    plugin.v2_runner_on_ok(result({"changed": True, "diff": diff}))
+    (entry,) = entries(report_file)
+    assert "\x1b" not in str(entry["diff"])
+    assert "-a\n+b\n" in str(entry["diff"])
+
+
+def test_a_module_with_its_own_results_is_not_taken_for_a_loop(report_file: Path) -> None:
+    plugin = CallbackModule()
+    plugin.v2_runner_on_ok(result({"changed": True, "results": ["Installed: jq"]}))
+    (entry,) = entries(report_file)
+    assert entry["status"] == "changed"
+
+
+def test_a_loop_without_items_is_reported_once(report_file: Path) -> None:
+    plugin = CallbackModule()
+    plugin.v2_runner_on_skipped(result({"results": []}, loop=True))
+    plugin.v2_runner_item_on_skipped(result({"ansible_loop_var": "item", "item": "x"}, loop=True))
+    plugin.v2_runner_on_skipped(result({"results": [{}]}, loop=True))
+    assert [entry["item"] for entry in entries(report_file)] == [None, "x"]
+
+
+def test_the_totals_are_those_of_the_recap(report_file: Path) -> None:
+    stats = AggregateStats()
+    for name, count in {"ok": 5, "changed": 2, "dark": 1, "failures": 3, "skipped": 4}.items():
+        for _ in range(count):
+            stats.increment(name, "localhost")
+    CallbackModule().v2_playbook_on_stats(stats)
+    assert entries(report_file) == [
+        {
+            "status": "totals",
+            "ok": 5,
+            "changed": 2,
+            "unreachable": 1,
+            "failed": 3,
+            "skipped": 4,
+            "rescued": 0,
+            "ignored": 0,
+        }
+    ]
+
+
 def test_the_plugin_is_disabled_without_a_file(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("VM_REPORT_FILE", raising=False)
+    monkeypatch.delenv("RUN_REPORT_FILE", raising=False)
     assert CallbackModule().disabled

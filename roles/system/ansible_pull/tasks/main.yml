@@ -87,27 +87,22 @@
     owner: root
     group: wheel
 
-- name: logrotate is installed
-  ansible.builtin.package:
-    name: logrotate
-    state: present
-
-- name: configure log rotation for ansible-pull
+# Once a day, systemd-tmpfiles-clean.timer deletes what was last written more
+# than 30 days ago.
+- name: old ansible-pull logs and reports are deleted
   ansible.builtin.copy:
     content: |
-      /var/log/ansible-pull/*.log {
-          su root wheel
-          rotate 30
-          maxage 30
-          missingok
-          notifempty
-          nocompress
-          nocreate
-      }
-    dest: /etc/logrotate.d/ansible-pull
-    mode: 0640
+      # Managed by the ansible_pull role.
+      d /var/log/ansible-pull 0775 root wheel m:30d
+    dest: /etc/tmpfiles.d/ansible-pull.conf
+    mode: 0644
     owner: root
-    group: wheel
+    group: root
+
+- name: jq is installed for h and the notification
+  ansible.builtin.package:
+    name: jq
+    state: present
 
 - name: systemd daemon is reloaded
   ansible.builtin.systemd:

@@ -28,7 +28,7 @@ python-preference = "only-system"
 line-length = 100
 target-version = "py314"
 # Where the imports of this repository's own modules are.
-src = ["checks", "vms"]
+src = ["callback_plugins", "checks", "vms"]
 
 [tool.ruff.lint]
 # Defaults plus import sorting (I), modern syntax (UP), likely bugs (B),
@@ -38,7 +38,7 @@ extend-select = ["I", "UP", "B", "SIM", "ANN"]
 
 [tool.ty.environment]
 python-version = "3.14"
-extra-paths = ["checks", "vms", "vms/callback_plugins", "vms/tests"]
+extra-paths = ["callback_plugins", "checks", "vms", "vms/tests"]
 
 [tool.ty.terminal]
 error-on-warning = true
@@ -64,13 +64,13 @@ replace-imports-with-any = ["libvirt"]
 
 [tool.pytest.ini_options]
 testpaths = ["checks/tests", "vms/tests"]
-pythonpath = ["checks", "vms", "vms/callback_plugins", "vms/tests"]
+pythonpath = ["callback_plugins", "checks", "vms", "vms/tests"]
 addopts = [
     "--strict-markers",
     "--strict-config",
     "--cov=check_shell",
     "--cov=vm_runner",
-    "--cov=vm_report",
+    "--cov=run_report",
     "--cov-report=term-missing",
 ]
 xfail_strict = true

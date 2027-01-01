@@ -8,9 +8,13 @@ from pathlib import Path
 from vm_runner import REMOTE_REPORT, ExecutionError, Result
 
 
-def report_line(status: str, **values: object) -> str:
+def report_line(
+    status: str, *, item: object = None, diff: str | None = None, **result: object
+) -> str:
     """Return a line that the callback plugin would write for a task."""
-    return json.dumps({"status": status, "task": "a task", **values})
+    return json.dumps(
+        {"status": status, "task": "a task", "item": item, "diff": diff, "result": result}
+    )
 
 
 def totals(changed: int) -> str:

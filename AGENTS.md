@@ -24,7 +24,7 @@ The workflow for a change:
 
 1. The agent makes the change and tests it in a VM until the goal is met and a second playbook run makes 0 changes. An agent that cannot use the VMs says so, and what is untested.
 2. The agent tells the user what changed, how it was checked, and what the VM could not test. The user reviews it.
-3. The user runs `h test` twice. The second run should make 0 changes.
+3. The user runs `h test 2`, which runs the playbook twice. The second run should make 0 changes. The logs, and the reports that the agent reads, are in `/var/log/ansible-pull/test-*`.
 4. The agent inspects the host without changing it, and reports whether it is in the desired state.
 5. The user commits and pushes.
 
@@ -59,8 +59,10 @@ start-latest-snapshot DOMAIN [DOMAIN ...]
 Only the user runs these:
 
 ```sh
-# Apply this host's playbook, or another one, including uncommitted changes
+# Apply this host's playbook, or another one, including uncommitted changes.
+# With a number, run it that many times; the last run must make 0 changes
 h test
+h test 2
 h test desktop25.yml
 
 # Start ansible-pull now instead of waiting for its timer
@@ -110,6 +112,7 @@ and update any content made inaccurate by the change.
 - Task names are **entirely lowercase** and written as a state description, not an action. Omit leading "Ensure".
   - Good: `btrbk is installed`
   - Bad: `Ensure btrbk is installed` or `Install btrbk`
+- The name of a task or handler never contains the word `changed`, so that searching a log for it finds only changes.
 - File modes use **unquoted octal**: `0755` not `'0755'` or `755`.
 - **Do not quote strings** unless required. Quotes are required when the value starts with a Jinja2 variable (`"{{ var }}/path"`), starts with a YAML special character, or is a boolean/number that must be treated as a string.
   - Good: `state: present`, `dest: /home/{{ user }}/.config`

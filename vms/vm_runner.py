@@ -25,7 +25,7 @@ RoleName = NewType("RoleName", str)
 CollectionName = NewType("CollectionName", str)
 
 REMOTE_REPO = "/opt/homelab-automation"
-REMOTE_REPORT = "/root/vm-report.jsonl"
+REMOTE_REPORT = "/root/run-report.jsonl"
 # In the repository, since Ansible looks for some files next to the playbook. The
 # next sync deletes it.
 PARTIAL_PLAYBOOK = ".vm-test-partial.yml"
@@ -39,6 +39,8 @@ SKIP_IN_VM_UNITS = (
     "ai-health-monitor.service",
 )
 
+# What the report also lists, but format_report does not.
+UNREPORTED = ("ok", "skipped")
 ERROR_LINES = 20
 MAX_DIFF_LINES = 20
 
@@ -439,7 +441,7 @@ class RunReport:
 
 
 def parse_report(text: str, returncode: int) -> RunReport:
-    """Parse what the vm_report callback plugin wrote."""
+    """Parse what the run_report callback plugin wrote, except tasks that did nothing."""
 
     def optional(entry: Mapping[str, object], key: str) -> str | None:
         value = entry.get(key)
@@ -454,13 +456,16 @@ def parse_report(text: str, returncode: int) -> RunReport:
         if entry.get("status") == "totals":
             changed = int(str(entry.get("changed")))
             continue
+        if entry.get("status") in UNREPORTED:
+            continue
+        result = as_mapping(entry.get("result", {}), "a task's result")
         tasks.append(
             TaskReport(
                 status=Status(str(entry.get("status"))),
                 task=str(entry.get("task")),
                 item=optional(entry, "item"),
                 message="\n".join(
-                    part for key in ("msg", "stderr") if (part := optional(entry, key))
+                    part for key in ("msg", "stderr") if (part := optional(result, key))
                 )
                 or None,
                 diff=optional(entry, "diff"),
@@ -715,9 +720,9 @@ def playbook_command(playbook: str, tags: str | None) -> str:
     """Return the shell command that runs a playbook in the VM."""
     environment = {
         "ANSIBLE_CONFIG": f"{REMOTE_REPO}/ansible.cfg",
-        "ANSIBLE_CALLBACK_PLUGINS": f"{REMOTE_REPO}/vms/callback_plugins",
-        "ANSIBLE_CALLBACKS_ENABLED": "vm_report",
-        "VM_REPORT_FILE": REMOTE_REPORT,
+        "ANSIBLE_CALLBACK_PLUGINS": f"{REMOTE_REPO}/callback_plugins",
+        "ANSIBLE_CALLBACKS_ENABLED": "run_report",
+        "RUN_REPORT_FILE": REMOTE_REPORT,
         "PYTHONUNBUFFERED": "True",
     }
     settings = [f"{name}={value}" for name, value in environment.items()]

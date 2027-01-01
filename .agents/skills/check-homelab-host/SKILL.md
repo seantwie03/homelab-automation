@@ -96,7 +96,7 @@ For storage checks:
 
 For Ansible and DNF:
 
-- extract the latest complete Ansible recap
+- extract the totals of the latest run, and its failed tasks with their errors, from the newest `/var/log/ansible-pull/ansible-pull-*.jsonl`, as the `ansible_pull` role's `MONITORING.md` shows; if the log beside it has no report, or the report has no totals, the run failed
 - require `failed=0` and `unreachable=0`
 - distinguish expected configuration changes from recurring non-idempotence
 - confirm DNF metadata refresh and automatic-update transactions completed

@@ -44,7 +44,7 @@
 # The role's result for its caller: the names of the tools whose current
 # link moved during this include. Facts outlive an include, so each include
 # starts empty, and a caller reads only its own include's result.
-- name: changed pinned tools start empty
+- name: list of updated pinned tools is empty at first
   ansible.builtin.set_fact:
     pinned_install_changed_tools: []
 
