@@ -104,7 +104,7 @@ Bootstrap stops `ansible-pull`, `dnf5-automatic`, and `ai-health-monitor` from r
 
 ### Several VMs
 
-Every host can have a VM. Day to day, one workstation, `desktop25-kde-vm`, and one server, `odroidh3plus-vm`, are enough. The others are created when a change concerns them, such as desktop22's `wifi` role. `vm-test.py` accepts several VMs and runs their playbooks at the same time, each with its own log and list of changes. A host's memory and disk limit how many can run at once: each workstation VM has 8 GB of memory, and used about 13 GB of disk on desktop22.
+Every host can have a VM. Day to day, one workstation, `desktop25-kde-vm`, and one server, `odroidh3plus-retroarch-vm`, are enough. The others are created when a change concerns them, such as desktop22's `wifi` role. `vm-test.py` accepts several VMs and runs their playbooks at the same time, each with its own log and list of changes. A host's memory and disk limit how many can run at once: each workstation VM has 8 GB of memory, and used about 13 GB of disk on desktop22.
 
 ### Network isolation
 

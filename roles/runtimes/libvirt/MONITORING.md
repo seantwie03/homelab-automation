@@ -41,7 +41,7 @@ Expected: on btrfs, a `C`, since the role turns copy-on-write off for VM disks.
 sudo ls -lZ /etc/libvirt/hooks/qemu
 ```
 
-Expected: root owns it, it is executable, and its type is `virt_hook_t`. A VM that does not start with `refuses to start` in the error was stopped by it: see "The hook" in the README.
+Expected: root owns it, it is executable, and its type is `bin_t`. With Fedora's default type, `virt_hook_t`, SELinux logs a denial each time the hook runs, and the desktop shows an SELinux alert. A VM that does not start with `refuses to start` in the error was stopped by it: see "The hook" in the README.
 
 ## Failures
 

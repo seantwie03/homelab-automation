@@ -4,8 +4,8 @@
 #
 # Driven entirely by machine properties (no is_vm flag):
 #   host_name, fedora_version, system_disk, srv_disks (all relative to /dev),
-#   user_password_hash, plus optional vm.ip/netmask/fleet.gateway and
-#   vm.ssh_public_key/vm.ssh_users.
+#   user_password_hash, plus optional vm.ip/netmask/fleet.gateway.
+# For a VM, kslauncher appends sections that add the SSH keys.
 text
 lang en_US.UTF-8
 keyboard us
@@ -24,11 +24,6 @@ repo --name=fedora-updates --mirrorlist=https://mirrors.fedoraproject.org/mirror
 
 rootpw --lock
 user --name=sean --uid=1000 --gid=1000 --groups=wheel --iscrypted --password={{ user_password_hash }}
-{% if vm.ssh_public_key is defined and vm.ssh_public_key %}
-{% for ssh_user in vm.ssh_users %}
-sshkey --username={{ ssh_user }} "{{ vm.ssh_public_key }}"
-{% endfor %}
-{% endif %}
 
 %pre --erroronfail --log=/tmp/pre.log
 # clearpart wipes these disks, so stop before Anaconda touches any disk if any

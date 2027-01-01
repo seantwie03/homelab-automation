@@ -30,6 +30,8 @@ It guards against mistakes by whoever is in the `libvirt` group, such as a codin
 
 virtqemud looks for hook scripts only when it starts, so the role restarts it after a change. Running VMs keep running.
 
+The role gives the hook the SELinux type `bin_t`. Fedora's policy does not let virtqemud run a file with the default type, `virt_hook_t`, and its boolean `virt_hooks_unconfined` only covers virtnetworkd. The hook would still run, because `virtqemud_t` is permissive in Fedora 44 and 45, but each run logs denials. If Fedora ends that, no VM could start.
+
 ## Storage and polkit
 
 `access_drivers` in `/etc/libvirt/virtstoraged.conf` makes the storage daemon ask polkit about each call. `/etc/polkit-1/rules.d/60-libvirt-storage.rules` allows the user in the `user` variable everything, as without polkit. Others in the `libvirt` group can use the existing pools, and create and delete disks in them, but not define, change, or delete a pool: one can be any directory of the host, so it would give access to files there. The other daemons do not ask polkit, so VMs, snapshots, and networks are not affected.

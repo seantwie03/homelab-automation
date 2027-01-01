@@ -17,6 +17,12 @@ back to a shell:
 journalctl -b _UID=$(id -u retrogaming) --no-pager
 ```
 
+While no screen is connected, such as when the TV is off, `/opt/esde_start.sh` waits, and a missing ES-DE process is normal. If the screen stays black with ES-DE running, check the size that ES-DE found when it started. `0x0` means that it started without a screen:
+
+```sh
+sudo grep -i resolution /home/retrogaming/ES-DE/logs/es_log.txt
+```
+
 ## Required Files And Data
 
 Read the role variables for the configured ROM, BIOS, save, and media paths.

@@ -84,7 +84,7 @@ agent-run uv tool install --editable . --force
 
 A change in the clone then takes effect at once, for both users. So review what an agent changed there before you run `kslauncher`, since it runs as you. Repeat the last two commands if `kslauncher` stops working after an upgrade to a new Python version.
 
-The agent user has its own SSH key for the VMs, which [`vm-test.py`](../../../vms/README.md) installs in a VM when it is missing.
+The agent user has its own SSH key for the VMs, which [`vm-test.py`](../../../vms/README.md) adds to a VM, with `kslauncher setup-ssh`, when it is missing.
 
 ## Snapshots
 

@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 1 is in progress, and has four parts: part 1, the roles, is written and tested in `x1carbon18-kde-vm` 2026-12-31, but not applied yet, except for the group on desktop22.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 1 is in progress, and has four parts: part 1, the roles, is done on desktop22 2026-12-31, part 2, SSH keys in `kslauncher`, is done 2026-12-31, and so is part 3, the VMs. The other two workstations follow in part 4.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -45,7 +45,7 @@ Decided 2026-12-31:
 - [x] **Storage pools, through polkit,** from the `libvirt` role. A pool can read and write host files without a VM, so only the role's `user` can define, change, or delete one. Others in the `libvirt` group can use the existing pools. libvirt's storage daemon has its own settings, so this does not affect VMs and snapshots. The role also defines the `boot-scratch` pool, since `virt-install --location`, and so `kslauncher create`, defines it when it is missing.
 - [x] **The harnesses' hook,** `refuse-libvirt-commands`, from the `agent_user` role. Claude Code and Antigravity run it before each shell command. It refuses the `virsh` commands that change a running VM's devices, which libvirt's hook does not see.
 - [x] **The check script and the READMEs.** If `kslauncher` is missing, the script warns and prints the command that installs it. If not, it runs `kslauncher doctor`.
-- [ ] Apply it on desktop22: the playbook twice, then `check-agent-user.sh`.
+- [x] Apply it on desktop22: the playbook twice, then `check-agent-user.sh`. Done 2026-12-31.
 
 What these do not cover: a script, or libvirt's Python bindings, that attaches a device to a running VM.
 
@@ -53,23 +53,25 @@ What these do not cover: a script, or libvirt's Python bindings, that attaches a
 
 `dev-bot3246` cannot read `sean`'s keys, and a VM has only the key of the user who created it. For now, `vm-test.py` installs the caller's key with the VM-only password. `kslauncher` replaces that, through the guest agent: `virsh set-user-sshkeys` asks `qemu-guest-agent`, a service in the VM, to add a key to a user's `authorized_keys`, without a password or the network. Tried in `x1carbon18-kde-vm` 2026-12-31: SELinux in the VM refuses it until the boolean `virt_qemu_ga_manage_ssh` is on, and then it works for `sean` and `root`.
 
-- [ ] **First, test** that the boolean stays on when a Kickstart's `%post` sets it during an installation. If not, a service that runs once at the first boot can set it.
-- [ ] **`create`:** for a VM with `ssh_key` and `ssh_users`, `kslauncher` appends to the staged Kickstart the key for each of `ssh_users`, the `qemu-guest-agent` package, and the boolean. The user's Kickstart then needs nothing for SSH. Checked with pykickstart 2026-12-31: both Kickstarts here still parse with these sections appended. `kslauncher render` shows them. For a VM that exists, `create` does what it does now.
-- [ ] **`kslauncher setup-ssh [VM ...] [--fleet FLEET]`,** a new command that gives the caller access to existing VMs, and can be repeated:
+- [x] **First, test** that the boolean stays on when a Kickstart's `%post` sets it during an installation. It does, tested 2026-12-31 in throwaway VMs, so no first-boot service is needed. But the boolean is not enough in Fedora 45 as released: its `selinux-policy` 45.23 refuses the agent anyway, and 45.35 from the updates repository works. The Kickstarts here install from that repository.
+- [x] **`create`:** for a VM with `ssh_key` and `ssh_users`, `kslauncher` appends to the staged Kickstart the key for each of `ssh_users`, the `qemu-guest-agent` package, and the boolean. The user's Kickstart then needs nothing for the key. Checked with pykickstart 2026-12-31: both Kickstarts here still parse with these sections appended. `kslauncher render` shows them. For a VM that exists, `create` does what it does now. As written, the sections add the key in a `%post` that runs last, instead of with `sshkey` lines, so users that the Kickstart's own `%post` creates get it too. Decided 2026-12-31: they do not install or enable the SSH server, which stays visible in the Kickstart.
+- [x] **`kslauncher setup-ssh [VM ...] [--fleet FLEET]`,** a new command that gives the caller access to existing VMs, and can be repeated:
   1. It creates the caller's key and SSH configuration if they are missing.
-  2. It removes the VM's old host key from the caller's `known_hosts` if the VM was rebuilt.
-  3. It adds the key for each of `ssh_users`, through the guest agent.
-  4. It logs in as each of them, to check.
-- [ ] **When `setup-ssh` cannot do that:**
-  - The VM is shut off: it does steps 1 and 2, says to start the VM, and fails.
+  2. It tries to log in as each of `ssh_users`, and removes the VM's old host key from the caller's `known_hosts` if the login shows that the VM was rebuilt.
+  3. Where the login fails, it adds the key through the guest agent, and logs in again to check.
+- [x] **When `setup-ssh` cannot do that:**
+  - The VM is shut off: it does step 1, says to start the VM, and fails.
   - The agent is missing, or SELinux refuses: it names the cause and prints the command to run in the VM. Not checked yet: whether RHEL restricts what the agent accepts.
   - `ssh_key` or `ssh_users` is not set: it changes nothing and prints the lines to add. It does not write to the TOML file, which would need another dependency to keep comments, and a guess between `[defaults]` and one VM.
-- [ ] `start` stays as it is. After a revert to a snapshot from before a user's key was added, that user runs `setup-ssh` again. Running it as both users before the first snapshot avoids that.
+- [x] `start` stays as it is. After a revert to a snapshot from before a user's key was added, that user runs `setup-ssh` again. Running it as both users before the first snapshot avoids that.
+- [x] Tested 2026-12-31 with a new Fedora 45 VM, whose Kickstart had nothing for SSH: its creator can log in at once, and `setup-ssh` gives access to a caller with another key, also with an old host key and without `~/.ssh` in the VM. `sean` using it on a VM that `dev-bot3246` created is left for part 3, and so is an installation without the SSH server lines, which `kslauncher` still added in this test.
 
 #### Part 3: the VMs
 
-- [ ] `vm-test.py` runs `start --wait` and then `setup-ssh`, instead of installing the key itself. Remove its password code, and `user_password` from `vms/kslauncher.toml`. Remove the `sshkey` lines from the Kickstarts.
-- [ ] Recreate `x1carbon18-kde-vm` as `dev-bot3246`, which tests part 2, and check that `sean` gets access with `setup-ssh`. Its snapshots are deleted with it.
+- [x] `vm-test.py` runs `start --wait` and then `setup-ssh`, instead of installing the key itself. Remove its password code, and `user_password` from `vms/kslauncher.toml`. Remove the `sshkey` lines from the Kickstarts. `setup-ssh` does nothing for the VM's creator, who has access from the installation, but `vm-test.py` does not know who that is.
+- [x] Create `desktop25-kde-vm` as `dev-bot3246`, which tests part 2, and apply its playbook. It replaces `x1carbon18-kde-vm`, which `sean` removed 2026-12-31. The second run makes 0 changes, `sean` got access with `setup-ssh`, and the `playbook-applied` snapshot has both users' keys.
+- [x] The same for `odroidh3plus-retroarch-vm`, at the same time. Its playbook had never run on a new system, and the `retrogaming` role needed several fixes. Since 2026-12-31, it passes from the `bootstrapped` snapshot, the second run makes 0 changes, and ES-DE starts after a reboot. The VM needs empty stand-ins for the data in `/srv/tier1` and `/srv/tier2`, which were made by hand. `sean` has access, and the `playbook-applied` snapshot has both users' keys.
+- [x] Found while starting VMs: SELinux logged a denial each time libvirt ran part 1's hook, and the desktop flashed an alert. The `libvirt` role now gives the hook the type `bin_t`. Tested in `desktop25-kde-vm`, also with `virtqemud_t` enforcing, where the old type stops every VM from starting. Applied on desktop22 2026-12-31.
 
 #### Part 4: the other workstations
 

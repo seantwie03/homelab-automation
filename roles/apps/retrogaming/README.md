@@ -22,6 +22,10 @@ Required layout:
 
 The gaming user must be a member of the `games` group. The setgid bit on directories ensures new content inherits the `games` group automatically, making this a one-time operation.
 
+## Xbox controller driver
+
+`xone` is built for the running kernel during the first installation, and its package loads it at each boot, so reboot once after the role first runs. With Secure Boot on, the kernel refuses the driver until the key that `akmods` signs it with is enrolled.
+
 ## Variables
 
 | Variable | Default | Description |

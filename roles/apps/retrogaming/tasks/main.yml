@@ -5,7 +5,7 @@
     shell: /bin/bash
     create_home: true
     state: present
-    groups: games,video,input,pkg-build
+    groups: games,video,input
     append: true
 
 - name: cage, xwayland, and kanshi are installed
@@ -61,7 +61,7 @@
 
 - name: "es-de {{ emulationstation_version }} appimage is downloaded"
   ansible.builtin.get_url:
-    url: https://gitlab.com/api/v4/projects/es-de%2Femulationstation-de/packages/generic/ES-DE_Stable/{{ emulationstation_version }}/ES-DE_x64.AppImage
+    url: https://packages.es-de.org/release/{{ emulationstation_version }}/ES-DE_x64.AppImage
     dest: /opt/ES-DE_{{ emulationstation_version }}_x64.AppImage
     mode: 0755
     owner: root
@@ -229,5 +229,20 @@
       - xone
       - lpf-xone-firmware
     state: present
+  register: retrogaming_xone
   notify: xone firmware is approved
+
+# The package starts a build in the background, which locks dnf when it installs
+# the result. This one waits for it, and then finds nothing left to build.
+- name: xone driver is built
+  ansible.builtin.command: akmods --akmod xone
+  when: retrogaming_xone is changed  # noqa: no-handler
+  changed_when: true
+
+# The lpf package, which lpf-xone-firmware needs, creates the group.
+- name: "{{ user }} user can build packages with lpf"
+  ansible.builtin.user:
+    name: "{{ user }}"
+    groups: pkg-build
+    append: true
 

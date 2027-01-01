@@ -1,3 +1,12 @@
 #!/bin/bash
 kanshi &
+
+# ES-DE reads the screen's size once, when it starts. Without a screen, such as
+# when the host boots while the TV is off, it would stay black after that.
+until grep -qx connected /sys/class/drm/card*-*/status; do
+    sleep 2
+done
+# Gives cage and kanshi time to set the screen up.
+sleep 2
+
 exec /opt/ES-DE_{{ emulationstation_version }}_x64.AppImage

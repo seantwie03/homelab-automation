@@ -21,9 +21,7 @@ ssh_config = true
 fedora_version = 45
 netmask = "255.255.255.0"
 system_disk = "vda"
-# Throwaway VM-only password for interactive console/KDE login, and its hash.
-# vm-test.py uses it to install the SSH key of a user who cannot log in yet.
-user_password = "spike"
+# Hash of "spike", a throwaway VM-only password for console and KDE login.
 user_password_hash = "$6$a5535b1aded0afd3$KQ6teY/V4Mr2zMRpU/0RP.T3UB0SuhDrwC7kzMu6De8lKEmmoKEFMwS25svr8SZq2WAmqkMTk2weuCSfrHmsI0"
 
 [network]
@@ -46,7 +44,7 @@ vars = { host_name = "desktop22", playbook = "desktop22.yml" }
 ip = "192.168.124.13"
 vars = { host_name = "desktop25", playbook = "desktop25.yml" }
 
-[vms.odroidh3plus-vm]
+[vms.odroidh3plus-retroarch-vm]
 ip = "192.168.124.14"
 vcpus = 2
 ram = 4096

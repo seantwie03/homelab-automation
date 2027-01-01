@@ -53,6 +53,14 @@
     group: root
     mode: 0700
 
+# SELinux does not let virtqemud run its default type, virt_hook_t. That is only
+# logged as long as virtqemud_t is permissive in Fedora.
+- name: libvirt's qemu hook has the selinux type of a program
+  community.general.sefcontext:
+    target: /etc/libvirt/hooks/qemu
+    setype: bin_t
+    state: present
+
 - name: vms that reach into the host are refused
   ansible.builtin.copy:
     src: qemu-hook.py
@@ -60,6 +68,7 @@
     owner: root
     group: root
     mode: 0755
+    setype: bin_t
   notify: restart virtqemud
 
 # Before polkit is turned on, so that nobody loses access in between.
