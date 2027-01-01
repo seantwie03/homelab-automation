@@ -100,7 +100,7 @@ daemon reload just because a service exists.
 
 At minimum, verify:
 
-- `ansible-lint`
+- `mise run check`
 - the rendered timer and service names
 - `systemctl daemon-reload` is represented idempotently in the role
 - `systemctl list-timers <name>.timer --all`

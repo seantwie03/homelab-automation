@@ -9,12 +9,16 @@ function M.align()
         return
     end
     local before_cursor = vim.api.nvim_get_current_line():sub(1, cursor[2] + 1)
-    local before_parts = vim.fn['tablemode#align#Split'](before_cursor, vim.g.table_mode_escaped_separator_regex)
+    local before_parts =
+        vim.fn['tablemode#align#Split'](before_cursor, vim.g.table_mode_escaped_separator_regex)
     local column = math.max(1, math.floor(#before_parts / 2))
     while first > 1 and vim.fn['tablemode#table#IsTable'](first - 1) == 1 do
         first = first - 1
     end
-    while last < vim.api.nvim_buf_line_count(0) and vim.fn['tablemode#table#IsTable'](last + 1) == 1 do
+    while
+        last < vim.api.nvim_buf_line_count(0)
+        and vim.fn['tablemode#table#IsTable'](last + 1) == 1
+    do
         last = last + 1
     end
     local lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)

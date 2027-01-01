@@ -62,7 +62,7 @@ commands, variables, and bindings it provides are absent.
 
 ## Custom function tests
 
-`mise run test-emacs` runs both commands below.
+`mise run emacs:test` runs both commands below. `mise.toml` has the details, and the repository's other checks.
 
 Run the ERT tests for custom functions defined in `dotfiles/emacs/init.el` (simulating a host without `agent_user`):
 

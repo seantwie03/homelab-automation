@@ -42,10 +42,10 @@ return {
             RepeatedWords = true,
             Spaces = true,
             Matcher = true,
-            CorrectNumberSuffix = true
+            CorrectNumberSuffix = true,
         },
         markdown = {
-            IgnoreLinkTitle = false
+            IgnoreLinkTitle = false,
         },
-    }
+    },
 }

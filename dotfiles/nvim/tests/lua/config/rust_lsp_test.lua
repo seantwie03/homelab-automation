@@ -8,10 +8,7 @@ T['rust-analyzer is installed and configured for Rust projects'] = function()
     MiniTest.expect.equality(servers.rust_analyzer, 'rust-analyzer')
     MiniTest.expect.equality(config.cmd, { 'rust-analyzer' })
     MiniTest.expect.equality(config.filetypes, { 'rust' })
-    MiniTest.expect.equality(
-        config.root_markers,
-        { 'Cargo.toml', 'rust-project.json', '.git' }
-    )
+    MiniTest.expect.equality(config.root_markers, { 'Cargo.toml', 'rust-project.json', '.git' })
 end
 
 return T

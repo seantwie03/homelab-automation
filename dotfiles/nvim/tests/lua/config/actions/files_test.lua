@@ -34,7 +34,11 @@ local T = new_set({
         post_case = function()
             local mode = vim.fn.mode()
             if mode == 'v' or mode == 'V' or mode == '\22' then
-                vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes('<Esc>', true, false, true), 'nx', false)
+                vim.api.nvim_feedkeys(
+                    vim.api.nvim_replace_termcodes('<Esc>', true, false, true),
+                    'nx',
+                    false
+                )
             end
 
             vim.notify = original_notify

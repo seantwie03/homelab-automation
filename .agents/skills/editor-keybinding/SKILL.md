@@ -169,6 +169,7 @@ to implement the binding as approval without asking again.
 
 1. Reconcile the implemented behavior with `docs/editor-keybindings.org` so its
    provider and function cells describe reality.
-2. Run `mise run ec` and `git diff --check`.
+2. Run `mise run check`, and `mise run editors:test` if behavior changed. `mise.toml`
+   has the tasks for one editor or language.
 3. Report the final behavior by editor, the important implementation choices,
    and the tests run. State any validation that could not be completed.

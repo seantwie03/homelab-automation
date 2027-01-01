@@ -1,47 +1,86 @@
+# Tasks are named LANGUAGE:VERB. Only fmt changes files. check runs each
+# language's own check task, so a new language needs one to be included.
+[tools]
+lua-language-server = "3.19.4"
+stylua = "2.7.0"
+
+[tasks.check]
+description = "Run all quick checks, which change nothing"
+depends = ["ec", "*:check"]
+
 [tasks.fmt]
-description = "Format Python code with ruff"
-run = "uv run ruff format"
-
-[tasks.fmt-check]
-description = "Check Python formatting with ruff"
-run = "uv run ruff format --check"
-
-[tasks.lint]
-description = "Lint Python code with ruff"
-run = "uv run ruff check"
-
-[tasks.typecheck]
-description = "Type-check with ty"
-run = "uv run ty check"
-
-[tasks.test]
-description = "Run pytest with coverage"
-run = "uv run pytest"
+description = "Reformat all code that has a formatter"
+depends = ["*:fmt"]
 
 [tasks.ec]
 description = "Check EditorConfig rules in the whole repository"
 # The ansible_pull role installs ec on every host.
 run = "ec"
 
-[tasks.ansible-lint]
+[tasks."ansible:check"]
+description = "Run all Ansible checks"
+depends = ["ansible:lint", "ansible:syntax"]
+
+[tasks."ansible:lint"]
 description = "Lint the playbooks and roles"
 run = "ansible-lint"
 
-[tasks.syntax]
+[tasks."ansible:syntax"]
 description = "Check the syntax of every host's playbook"
 run = "ansible-playbook --syntax-check *.yml"
 
-[tasks.shellcheck]
+[tasks."lua:check"]
+description = "Run all Lua checks"
+depends = ["lua:fmt-check", "lua:lint"]
+
+[tasks."lua:fmt"]
+description = "Reformat Lua code with stylua"
+run = "stylua dotfiles/nvim"
+
+[tasks."lua:fmt-check"]
+description = "Check Lua formatting with stylua"
+run = "stylua --check dotfiles/nvim"
+
+[tasks."lua:lint"]
+description = "Find mistakes in Lua code with lua-language-server"
+# Its settings are in dotfiles/nvim/.luarc.jsonc.
+run = "lua-language-server --check=dotfiles/nvim --checklevel=Warning"
+
+[tasks."python:check"]
+description = "Run all Python checks"
+depends = ["python:fmt-check", "python:lint", "python:types", "python:test"]
+
+[tasks."python:fmt"]
+description = "Reformat Python code with ruff"
+run = "uv run ruff format"
+
+[tasks."python:fmt-check"]
+description = "Check Python formatting with ruff"
+run = "uv run ruff format --check"
+
+[tasks."python:lint"]
+description = "Lint Python code with ruff"
+run = "uv run ruff check"
+
+[tasks."python:types"]
+description = "Check Python types with ty"
+run = "uv run ty check"
+
+[tasks."python:test"]
+description = "Run the Python unit tests, with coverage"
+run = "uv run pytest"
+
+[tasks."shell:check"]
 description = "Check shell scripts, and templates of them, with shellcheck"
 run = "uv run python checks/check_shell.py"
 
-[tasks.check]
-description = "Run all validation checks"
-depends = ["fmt-check", "lint", "typecheck", "test", "ec", "ansible-lint", "syntax", "shellcheck"]
+# The editors' tests are not part of check, since they need Podman, and download
+# an image and packages the first time.
+[tasks."editors:test"]
+description = "Test the Emacs and Neovim configurations"
+depends = ["emacs:test", "nvim:test"]
 
-# Not part of check, since they need Podman, and download an image and packages
-# the first time.
-[tasks.test-emacs]
+[tasks."emacs:test"]
 description = "Test the Emacs configuration in a container, without and with agent_user"
 # One after the other, since both use the same volume of packages.
 run = [
@@ -49,10 +88,6 @@ run = [
     ".agents/skills/test-emacs-config/scripts/emacs-container --agent-user --load /workspace/emacs-tests/init-test.el --load /workspace/emacs-tests/agent-user-test.el --funcall ert-run-tests-batch-and-exit",
 ]
 
-[tasks.test-nvim]
+[tasks."nvim:test"]
 description = "Test the Neovim configuration in a container"
 run = ".agents/skills/test-neovim-config/scripts/neovim-container '+luafile /root/.config/nvim/scripts/minitest.lua'"
-
-[tasks.test-editors]
-description = "Test the Emacs and Neovim configurations"
-depends = ["test-emacs", "test-nvim"]

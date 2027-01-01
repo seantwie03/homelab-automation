@@ -2,8 +2,7 @@ local M = {}
 
 local function listed_loaded_buffers()
     return vim.tbl_filter(function(buffer)
-        return vim.api.nvim_buf_is_loaded(buffer)
-            and vim.bo[buffer].buflisted
+        return vim.api.nvim_buf_is_loaded(buffer) and vim.bo[buffer].buflisted
     end, vim.api.nvim_list_bufs())
 end
 
@@ -24,17 +23,19 @@ end
 local function open_picker(title, entries)
     local telescope_config = require('telescope.config').values
 
-    require('telescope.pickers').new({}, {
-        finder = require('telescope.finders').new_table({
-            entry_maker = function(entry)
-                return entry
-            end,
-            results = entries,
-        }),
-        previewer = telescope_config.grep_previewer({}),
-        prompt_title = title,
-        sorter = telescope_config.generic_sorter({}),
-    }):find()
+    require('telescope.pickers')
+        .new({}, {
+            finder = require('telescope.finders').new_table({
+                entry_maker = function(entry)
+                    return entry
+                end,
+                results = entries,
+            }),
+            previewer = telescope_config.grep_previewer({}),
+            prompt_title = title,
+            sorter = telescope_config.generic_sorter({}),
+        })
+        :find()
 end
 
 function M.collect_open_buffer_lines()

@@ -36,13 +36,15 @@
     group: root
     mode: 0755
 
-- name: claude code starts in auto mode for {{ agent_user_name }}, with that hook
+# Only the first time: Claude Code saves its own changes in this file.
+- name: claude code has initial settings for {{ agent_user_name }}, with auto mode and that hook
   ansible.builtin.copy:
     src: claude-settings.json
     dest: /home/{{ agent_user_name }}/.claude/settings.json
     owner: "{{ agent_user_name }}"
     group: "{{ agent_user_name }}"
     mode: 0600
+    force: false
 
 # Only the first time: agy saves its own changes in this file.
 - name: antigravity has initial settings for {{ agent_user_name }}

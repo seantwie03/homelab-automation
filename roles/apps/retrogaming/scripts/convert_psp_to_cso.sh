@@ -13,11 +13,11 @@ if [ ! -d "$roms_dir" ]; then
     exit 1
 fi
 
-image="maxcso:latest"
+image="localhost/maxcso:latest"
 
-if ! docker image inspect "$image" &>/dev/null; then
-    echo "error: docker image '${image}' not found — build it first:" >&2
-    echo "  docker build -t maxcso /tmp/maxcso" >&2
+if ! podman image exists "$image"; then
+    echo "error: podman image '${image}' not found — build it first:" >&2
+    echo "  podman build -t maxcso -f $(dirname "$0")/maxcso-Dockerfile" >&2
     exit 1
 fi
 
@@ -33,7 +33,9 @@ for iso_file in "$roms_dir"/*.iso; do
     fi
 
     echo "converting: $(basename "$iso_file")"
-    nice -n 19 docker run --rm \
+    # SELinux would keep the container from the ROMs, unless they were relabeled.
+    nice -n 19 podman run --rm \
+        --security-opt label=disable \
         -v "${roms_dir}:/roms" \
         "$image" \
         --block=2048 \

@@ -20,8 +20,8 @@ Never run a playbook on a real host, not even to validate a change. Apply it in 
 Use the narrowest useful command:
 
 - use `ansible-doc <module_or_plugin>` to verify module arguments and behavior
-- use `ansible-playbook --syntax-check <playbook>.yml` for syntax validation
-- use `ansible-lint` for repository linting
+- use `mise run ansible:check` to lint the repository and check every playbook's syntax; `mise.toml` has the separate tasks
+- use `ansible-playbook --syntax-check <playbook>.yml` for one playbook
 
 When an Ansible command fails, report whether it failed because of syntax,
 missing collections, inventory or host targeting, permissions, or sandboxing. If

@@ -126,7 +126,7 @@ For every failed or suspicious result:
    drift.
 4. State the technical cause and the narrowest repository fix.
 5. If the user requests remediation, edit the owning role, review its README or
-   `MONITORING.md`, run `ansible-lint`, apply the playbook when authorized, and
+   `MONITORING.md`, run `mise run check`, apply the playbook when authorized, and
    verify the affected service plus overall system state.
 
 Do not add handlers merely to clear a prior failed state. Add a handler only

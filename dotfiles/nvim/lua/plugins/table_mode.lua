@@ -21,7 +21,9 @@ return {
     keys = {
         {
             '<localleader>ba',
-            function() require('config.actions.markdown_tables').align() end,
+            function()
+                require('config.actions.markdown_tables').align()
+            end,
             ft = 'markdown',
             desc = 'Align table',
         },
@@ -45,7 +47,9 @@ return {
         },
         {
             '<localleader>bir',
-            function() require('config.actions.markdown_tables').insert_row() end,
+            function()
+                require('config.actions.markdown_tables').insert_row()
+            end,
             ft = 'markdown',
             desc = 'Insert row above',
         },

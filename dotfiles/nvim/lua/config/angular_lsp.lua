@@ -13,7 +13,9 @@ function M.node_modules(root_dir)
         table.insert(results, project_node)
     end
 
-    local mason_node = fs.normalize(fs.joinpath(vim.fn.stdpath('data'), 'mason/packages/angular-language-server/node_modules'))
+    local mason_node = fs.normalize(
+        fs.joinpath(vim.fn.stdpath('data'), 'mason/packages/angular-language-server/node_modules')
+    )
     if uv.fs_stat(mason_node) then
         table.insert(results, mason_node)
     end
@@ -43,9 +45,12 @@ end
 
 function M.command(root_dir)
     local node_paths = M.node_modules(root_dir)
-    local ng_paths = vim.iter(node_paths):map(function(path)
-        return fs.joinpath(path, '@angular/language-server/node_modules')
-    end):totable()
+    local ng_paths = vim.iter(node_paths)
+        :map(function(path)
+            ---@diagnostic disable-next-line: missing-return-value, param-type-mismatch
+            return fs.joinpath(path, '@angular/language-server/node_modules')
+        end)
+        :totable()
     return {
         'ngserver',
         '--stdio',

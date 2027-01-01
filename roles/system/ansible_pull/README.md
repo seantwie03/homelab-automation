@@ -39,7 +39,7 @@ This role manages the `ansible-core`, `ansible-lint`, and `editorconfig-checker`
 
 ## Ansible Collections
 
-The role installs the collections that `collections/requirements.yml` pins in `/usr/share/ansible/collections`, for root and every other user. `ansible.cfg` puts that directory first, so older copies in `~/.ansible/collections` are not used. Each run compares the installed versions with the pinned ones on the host itself, and contacts Ansible Galaxy only when a collection is missing or has another version. Pin the dependencies of a collection in that file too: otherwise Ansible Galaxy leaves out one that root already has in another directory.
+The role installs the collections that `collections/requirements.yml` pins in `/usr/share/ansible/collections`, for root and every other user. `ansible.cfg` uses only that directory, so copies in a user's `~/.ansible/collections` are ignored. Each run compares the installed versions with the pinned ones on the host itself, and contacts Ansible Galaxy only when a collection is missing or has another version. Pin the dependencies of a collection in that file too: otherwise Ansible Galaxy leaves out one that root already has in another directory.
 
 ## Dependencies
 

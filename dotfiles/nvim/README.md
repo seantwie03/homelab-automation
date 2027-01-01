@@ -1,5 +1,11 @@
 # Neovim
 
+## Checks
+
+`mise run lua:check`, which is part of `mise run check`, checks the formatting and looks for mistakes, and `mise run lua:fmt` reformats. `.luarc.jsonc` has the settings of `lua-language-server`, which the editor uses too, and `stylua.toml` at the top of the repository has the style. The checker does not notice a misspelled `vim` function, such as `vim.keymap.sett`.
+
+`mise run nvim:test` runs the tests in a container.
+
 ## LSP Configuration
 
 This config uses Neovim 0.11/0.12's native LSP support. It does not install

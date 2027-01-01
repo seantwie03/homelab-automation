@@ -55,7 +55,7 @@ expected command, callback, or description:
 
 ## Custom action unit tests
 
-`mise run test-nvim` runs the command below.
+`mise run nvim:test` runs the command below, and `mise run lua:check` checks the Lua code without a container. `mise.toml` has the details, and the repository's other checks.
 
 Run the MiniTest unit tests stored with the Neovim configuration through the
 container wrapper:

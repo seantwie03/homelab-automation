@@ -40,6 +40,8 @@ return {
                 arguments = { command, payload },
             }, { bufnr = context.bufnr }, function(_, response)
                 local response_data = { { id, response and response.body } }
+                -- Only Vue's server knows this method.
+                ---@diagnostic disable-next-line: param-type-mismatch
                 client:notify('tsserver/response', response_data)
             end)
         end

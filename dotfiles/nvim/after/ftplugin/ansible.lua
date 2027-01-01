@@ -6,9 +6,9 @@ local fname = api.nvim_buf_get_name(0)
 if fname:find('tasks/') then
     local paths = {
         vim.bo.path,
-        vim.fs.dirname(fname:gsub("tasks/", "files/")),
-        vim.fs.dirname(fname:gsub("tasks/", "templates/")),
-        vim.fs.dirname(fname)
+        vim.fs.dirname(fname:gsub('tasks/', 'files/')),
+        vim.fs.dirname(fname:gsub('tasks/', 'templates/')),
+        vim.fs.dirname(fname),
     }
-    vim.bo.path = table.concat(paths, ",")
+    vim.bo.path = table.concat(paths, ',')
 end

@@ -1,7 +1,6 @@
 return {
-    "folke/snacks.nvim",
+    'folke/snacks.nvim',
     opts = {
-        image = {
-        },
+        image = {},
     },
 }

@@ -49,12 +49,18 @@ end
 
 T['align accepts spaced separators and matches Emacs left and right columns'] = function()
     vim.api.nvim_buf_set_lines(0, 0, -1, false, {
-        '| Name | Qty |', '| :--- | ---: |', '| x | 12 |', '| longer | 3 |',
+        '| Name | Qty |',
+        '| :--- | ---: |',
+        '| x | 12 |',
+        '| longer | 3 |',
     })
     vim.api.nvim_win_set_cursor(0, { 3, 6 })
     actions.align()
     local expected = {
-        '| Name   | Qty |', '|:-------|----:|', '| x      |  12 |', '| longer |   3 |',
+        '| Name   | Qty |',
+        '|:-------|----:|',
+        '| x      |  12 |',
+        '| longer |   3 |',
     }
     eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), expected)
     eq(vim.api.nvim_win_get_cursor(0), { 3, 11 })
@@ -64,7 +70,11 @@ end
 
 T['align only changes the current table'] = function()
     vim.api.nvim_buf_set_lines(0, 0, -1, false, {
-        '| A | B |', '| --- | --- |', '| x | yy |', '', '| untouched|table |',
+        '| A | B |',
+        '| --- | --- |',
+        '| x | yy |',
+        '',
+        '| untouched|table |',
     })
     actions.align()
     eq(vim.api.nvim_buf_get_lines(0, 3, -1, false), { '', '| untouched|table |' })

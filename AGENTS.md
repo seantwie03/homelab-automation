@@ -35,14 +35,14 @@ This is an **ansible-pull** based homelab configuration management system. Rathe
 ## Common Commands
 
 ```sh
-# Run all checks: ansible-lint, playbook syntax, .editorconfig, shell, and Python
+# Run all quick checks, after every change
 mise run check
 
-# Run one of them; mise tasks lists them all
-mise run ansible-lint
+# Reformat all code that has a formatter
+mise run fmt
 
 # Test the Emacs and Neovim configurations in containers; not part of check
-mise run test-editors
+mise run editors:test
 
 # While working on a role, run only that role in a VM
 vms/vm-test.py apply --role ROLE VM
@@ -70,7 +70,7 @@ h run
 h commit
 ```
 
-No build or test framework exists for the declarative Ansible configuration. `mise run check` runs `ansible-lint`, checks the syntax of every host's playbook, checks every file against `.editorconfig`, runs `shellcheck`, and checks all Python code: formatting, lint, types, and unit tests. `checks/check_shell.py` runs `shellcheck` on scripts and on rendered `.j2` templates of them, and fails if a template uses an undefined variable. It reports a template's path without `.j2`, and its line numbers are those of the rendered script.
+`mise.toml` has the full list of checks, which changes often: read it before you run a single check or add one. Tasks are named `LANGUAGE:VERB`, such as `ansible:lint`, and `LANGUAGE:check` runs all quick checks for one language. Only `fmt` tasks change files. Nothing tests the declarative Ansible configuration itself, except a run in a VM.
 
 After making a change, run `mise run check`.
 
@@ -140,7 +140,7 @@ Scripts that systemd, root, or `sudo` run, and tools that every user shares, go 
 ## Shell Script Conventions
 
 - Indent with **4 spaces** in all `.sh` and `.sh.j2` files.
-- Name a template of a shell script `.sh.j2` or `.bash.j2`, or start it with a shebang, so that `mise run shellcheck` finds it.
+- Name a template of a shell script `.sh.j2` or `.bash.j2`, or start it with a shebang, so that `mise run shell:check` finds it. The check renders templates first, so it reports a path without `.j2`, and the rendered script's line numbers.
 - Scripts that must run as root should check at the top: `if [ "$(id -u)" -ne 0 ]; then echo "this script must be run as root" >&2; exit 1; fi`
 
 ## Shell Completion Conventions

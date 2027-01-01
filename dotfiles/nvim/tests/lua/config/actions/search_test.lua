@@ -45,7 +45,10 @@ T['collect_open_buffer_lines()']['collects current contents from listed buffers'
     end, search_actions.collect_open_buffer_lines())
 
     eq(#matching, 2)
-    eq(matching[1].filename, vim.fs.joinpath(assert(vim.uv.fs_realpath('/tmp')), 'search-lines.lua'))
+    eq(
+        matching[1].filename,
+        vim.fs.joinpath(assert(vim.uv.fs_realpath('/tmp')), 'search-lines.lua')
+    )
     eq(matching[1].lnum, 1)
     eq(matching[1].text, 'local alpha = 1')
     eq(matching[2].lnum, 2)

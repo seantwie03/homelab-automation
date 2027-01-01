@@ -1,4 +1,4 @@
-vim.opt.iskeyword:append("-")
+vim.opt.iskeyword:append('-')
 vim.opt.expandtab = true
 vim.opt.tabstop = 2
 vim.opt.softtabstop = 2

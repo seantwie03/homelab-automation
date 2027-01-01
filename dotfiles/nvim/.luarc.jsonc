@@ -1,0 +1,12 @@
+// Settings of lua-language-server, for the editor and for `mise run lua:lint`.
+{
+    "runtime.version": "LuaJIT",
+    "runtime.path": ["lua/?.lua", "lua/?/init.lua"],
+    "workspace.checkThirdParty": false,
+    // Neovim's own Lua modules, which describe the vim global.
+    "workspace.library": ["/usr/share/nvim/runtime/lua"],
+    // mini.test defines this one in the tests.
+    "diagnostics.globals": ["MiniTest"],
+    // The tests replace functions with their own.
+    "diagnostics.disable": ["duplicate-set-field"]
+}

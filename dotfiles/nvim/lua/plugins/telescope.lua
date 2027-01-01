@@ -10,46 +10,48 @@ local function find_project_files()
 end
 
 local function locate_with_telescope()
-    local config = require("telescope.config").values
-    local finders = require("telescope.finders")
-    local make_entry = require("telescope.make_entry")
+    local config = require('telescope.config').values
+    local finders = require('telescope.finders')
+    local make_entry = require('telescope.make_entry')
     local options = {
-        cwd = "/",
-        path_display = { "absolute" },
+        cwd = '/',
+        path_display = { 'absolute' },
     }
 
-    require("telescope.pickers").new(options, {
-        finder = finders.new_job(function(prompt)
-            if prompt == "" then
-                return nil
-            end
+    require('telescope.pickers')
+        .new(options, {
+            finder = finders.new_job(function(prompt)
+                if prompt == '' then
+                    return nil
+                end
 
-            return {
-                "locate",
-                "--existing",
-                "--ignore-case",
-                "--limit",
-                "1000",
-                prompt,
-            }
-        end, make_entry.gen_from_file(options), 1000, "/"),
-        previewer = config.file_previewer(options),
-        prompt_title = "Locate files (Telescope)",
-        sorter = config.file_sorter(options),
-    }):find()
+                return {
+                    'locate',
+                    '--existing',
+                    '--ignore-case',
+                    '--limit',
+                    '1000',
+                    prompt,
+                }
+            end, make_entry.gen_from_file(options), 1000, '/'),
+            previewer = config.file_previewer(options),
+            prompt_title = 'Locate files (Telescope)',
+            sorter = config.file_sorter(options),
+        })
+        :find()
 end
 
 return {
     'nvim-telescope/telescope.nvim',
     -- version = '*',
-    branch = "master",
+    branch = 'master',
     dependencies = {
-        "nvim-lua/plenary.nvim",
+        'nvim-lua/plenary.nvim',
         {
-            "nvim-telescope/telescope-fzf-native.nvim",
-            build = "make",
+            'nvim-telescope/telescope-fzf-native.nvim',
+            build = 'make',
             cond = function()
-                return vim.fn.executable("make") == 1
+                return vim.fn.executable('make') == 1
             end,
         },
     },
@@ -61,9 +63,9 @@ return {
         --     - For example '/' is regular vim buffer search, <Leader>/ is doing the same thing, but with Telescope
         --     - If these cause a conflict I could move these under <Leader>fv* ([F]ind [V]im)
         {
-            "<Leader>/",
-            "<Cmd>Telescope current_buffer_fuzzy_find<CR>",
-            desc = "Telescope current_buffer_fuzzy_find",
+            '<Leader>/',
+            '<Cmd>Telescope current_buffer_fuzzy_find<CR>',
+            desc = 'Telescope current_buffer_fuzzy_find',
         },
         {
             '<Leader>*',
@@ -75,29 +77,29 @@ return {
             desc = 'Search symbol in current buffer',
         },
         {
-            "<Leader>,",
+            '<Leader>,',
             function()
                 require('telescope.builtin').buffers({
                     cwd = project.current_root(),
                 })
             end,
-            desc = "Find project buffers",
+            desc = 'Find project buffers',
         },
         {
-            "<Leader>bb",
+            '<Leader>bb',
             function()
                 require('telescope.builtin').buffers({
                     show_all_buffers = true,
                 })
             end,
-            desc = "Find all buffers",
+            desc = 'Find all buffers',
         },
-        { "<Leader>.",  find_project_files,                        desc = "Find project files" },
-        { "<Leader>:",  "<Cmd>Telescope commands<CR>",            desc = "Telescope commands" },
-        { "<Leader>'",  "<Cmd>Telescope marks<CR>",               desc = "Search marks" },
-        { "<Leader>`",  "<C-^>",                                  desc = "Switch to last buffer" },
-        { "<Leader>j",  "<Cmd>Telescope jumplist<CR>",            desc = "Search jump list" },
-        { '<Leader>"',  "<Cmd>Telescope registers<CR>",           desc = "Telescope registers" },
+        { '<Leader>.', find_project_files, desc = 'Find project files' },
+        { '<Leader>:', '<Cmd>Telescope commands<CR>', desc = 'Telescope commands' },
+        { "<Leader>'", '<Cmd>Telescope marks<CR>', desc = 'Search marks' },
+        { '<Leader>`', '<C-^>', desc = 'Switch to last buffer' },
+        { '<Leader>j', '<Cmd>Telescope jumplist<CR>', desc = 'Search jump list' },
+        { '<Leader>"', '<Cmd>Telescope registers<CR>', desc = 'Telescope registers' },
         -- Search actions
         { '<Leader>sb', search_actions.search_open_buffers, desc = 'Search open buffers' },
         {
@@ -118,41 +120,47 @@ return {
             desc = 'Search project for symbol',
         },
         -- File actions
-        { "<Leader>ff", locate_with_telescope, desc = "Locate file with Telescope" },
-        { "<Leader>fr", "<Cmd>Telescope oldfiles<CR>", desc = "Find recent files" },
+        { '<Leader>ff', locate_with_telescope, desc = 'Locate file with Telescope' },
+        { '<Leader>fr', '<Cmd>Telescope oldfiles<CR>', desc = 'Find recent files' },
         -- Help actions
-        { "<Leader>ha", "<Cmd>Telescope commands<CR>", desc = "Search commands" },
-        { "<Leader>hb", "<Cmd>Telescope keymaps<CR>", desc = "Describe bindings" },
-        { "<Leader>hd", "<Cmd>Telescope help_tags<CR>", desc = "Search documentation" },
-        { "<Leader>hk", "<Cmd>Telescope keymaps<CR>", desc = "Describe key" },
-        { "<Leader>hu", "<Cmd>Telescope vim_options<CR>", desc = "Search options" },
-        { "<Leader>hw", "<Cmd>Telescope keymaps<CR>", desc = "Find command keymap" },
-        { "<Leader>hx", "<Cmd>Telescope commands<CR>", desc = "Describe command" },
+        { '<Leader>ha', '<Cmd>Telescope commands<CR>', desc = 'Search commands' },
+        { '<Leader>hb', '<Cmd>Telescope keymaps<CR>', desc = 'Describe bindings' },
+        { '<Leader>hd', '<Cmd>Telescope help_tags<CR>', desc = 'Search documentation' },
+        { '<Leader>hk', '<Cmd>Telescope keymaps<CR>', desc = 'Describe key' },
+        { '<Leader>hu', '<Cmd>Telescope vim_options<CR>', desc = 'Search options' },
+        { '<Leader>hw', '<Cmd>Telescope keymaps<CR>', desc = 'Find command keymap' },
+        { '<Leader>hx', '<Cmd>Telescope commands<CR>', desc = 'Describe command' },
     },
     opts = {
         defaults = {
-            layout_strategy = "flex",
+            layout_strategy = 'flex',
             layout_config = {
                 flex = {
                     flip_columns = 150,
                 },
             },
-            prompt_prefix = "🔎 ",
-            selection_caret = " ",
+            prompt_prefix = '🔎 ',
+            selection_caret = ' ',
             mappings = {
                 i = {
                     --   ['<Esc>'] = 'close',
-                    ["<C-Down>"] = function(...) require("telescope.actions").cycle_history_next(...) end,
-                    ["<C-Up>"] = function (...) require("telescope.actions").cycle_history_prev(...) end,
+                    ['<C-Down>'] = function(...)
+                        require('telescope.actions').cycle_history_next(...)
+                    end,
+                    ['<C-Up>'] = function(...)
+                        require('telescope.actions').cycle_history_prev(...)
+                    end,
                 },
                 n = {
-                    ["q"] = function(...) return require("telescope.actions").close(...) end,
+                    ['q'] = function(...)
+                        return require('telescope.actions').close(...)
+                    end,
                 },
             },
         },
     },
     config = function(_, opts)
-        require("telescope").setup(opts)
-        pcall(require("telescope").load_extension, "fzf")
+        require('telescope').setup(opts)
+        pcall(require('telescope').load_extension, 'fzf')
     end,
 }

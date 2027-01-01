@@ -390,7 +390,7 @@ Tried in `desktop25-kde-vm` 2027-01-01, over TCP and IPv4, with network namespac
 
 - [x] CI: a non-goal, decided 2026-12-11. GitHub hosted runners list nested virtualization as experimental/unsupported (and 14 GB disk / 10 GB cache would force rebuilds), self-hosted runners on public repos carry fork-PR risk, self-hosted GitLab pull mirroring is paid, and changes are already tested in VMs before commit.
 - [ ] Rehearsed updates: the VMs stage and apply each update first, from their baseline snapshots, and run the capability tests, before the hosts' schedules stage it.
-- [ ] More checks for `mise run`, after step 12. `ansible-lint`, the playbooks' syntax, and `shellcheck`, also for templates, were added 2027-01-01, as were `test-emacs`, `test-nvim`, and `test-editors`, which are not part of `check`. These were tried that day:
+- [ ] More checks for `mise run`, after step 12. `ansible-lint`, the playbooks' syntax, and `shellcheck`, also for templates, were added 2027-01-01, as were checks of the Lua code, and `emacs:test`, `nvim:test`, and `editors:test`, which are not part of `check`. Tasks are named `LANGUAGE:VERB`. These were tried that day:
   - `kslauncher validate` in `vms/`, in `mise run check`, skipped where `kslauncher` is not installed. It passes.
   - Perhaps a script for this repository's conventions: no task name contains `changed`, and links in Markdown files work. One link outside the archive is broken, in `docs/guides/windows/windows11-setup.md`. A check for lowercase task names needs exceptions, since 16 names contain capitals, such as `CLI` and `GUI`.
 
@@ -428,7 +428,7 @@ Designed 2027-01-01, and started the same day. The user runs `h t | tee /tmp/ht1
 
 ### The design
 
-- [x] **First, the same Python checks for the whole repository.** Done 2027-01-01, but not yet applied in a VM or on a host. Only `vms/` had them. Move `vms/pyproject.toml`, `vms/uv.lock`, and `vms/mise.toml` to the top of the repository, so that there is one configuration, one lock file, and one `mise run check` for everything. Do this before moving the plugin out of `vms/`.
+- [x] **First, the same Python checks for the whole repository.** Done 2027-01-01, and applied twice in the VMs of desktop25 and odroidh3plus; the second run made 0 changes. Only `vms/` had them. Move `vms/pyproject.toml`, `vms/uv.lock`, and `vms/mise.toml` to the top of the repository, so that there is one configuration, one lock file, and one `mise run check` for everything. Do this before moving the plugin out of `vms/`.
   - It adds four scripts: `hide_psx_discs.py` (`retrogaming`), `qemu-hook.py` and `start-latest-snapshot.py` (`libvirt`), and `refuse-libvirt-commands.py` (`agent_user`). Tried 2027-01-01 with the rules of `vms/`: one unsorted import, three files to reformat, and one error from `ty`, which cannot find the `libvirt` module. Fedora's `python3-libvirt` provides that one, so let `ty` accept the missing import in that file only. From the top of the repository, `ty` takes the `libvirt` role's directory for the module instead, so `pyproject.toml` has it treat the import as `Any` in that file.
   - Adjust the paths for `ty`, pytest, and coverage, and rename the project. The coverage limit stays on `vm_runner` and the plugin; the four scripts need no tests for this.
   - The `ec` task checks the whole repository, decided 2027-01-01, with the `ec` that the `ansible_pull` role installs. It takes under 0.1 seconds and finds no errors, so `AGENTS.md` no longer advises against it.
