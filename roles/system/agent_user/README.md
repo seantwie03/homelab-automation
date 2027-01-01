@@ -48,7 +48,7 @@ Git refuses to work in a repository that another user owns, so the role lists th
 
 The agent user edits files, and `user` reviews and commits them. So the agent user can read `.git` directories, but not write to them: `git status`, `diff`, and `log` work, and `git add`, `commit`, and `stash` do not.
 
-- **In a project:** when `agent-run` starts in a repository that belongs to `user`, or in a directory inside it, it makes that repository's `.git` read-only for the agent user. It stays so from then on. A repository in which no agent has been started yet is still writable for one that goes there from another project.
+- **In a project:** when `agent-run` starts in a repository that belongs to `user`, or in a directory inside it, it makes that repository's `.git` read-only for the agent user. It stays so from then on. A repository in which no agent has been started yet is still writable for one that goes there from another project. So that a mere `git status` there does not replace `.git/index` with a file of the agent user's, whose permissions `user` could not change, the role sets `GIT_OPTIONAL_LOCKS=0` for everything that `agent-run` starts.
 - **In `/opt/homelab-automation`:** the role gives `user` and the agent user access to everything except `.git`. Root runs `git` there, so a hook that an agent added would run as root.
 
 Two things remain possible. The agent user can commit in a repository that it creates or clones itself. It can also rename a `.git` directory and put another in its place, since it can write to the directory that holds it. This guards against a confused agent, not a malicious one.

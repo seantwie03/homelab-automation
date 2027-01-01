@@ -88,6 +88,20 @@
     group: root
     mode: 0644
 
+# git status rewrites the index to save time later. In a repository whose .git is
+# not read-only yet, the new index would belong to the agent user, and agent-run,
+# which runs setfacl as the other user, could not take the write access away.
+- name: an agent's git status does not write to a repository
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      [Service]
+      Environment=GIT_OPTIONAL_LOCKS=0
+    dest: /etc/systemd/user/agent-run-.service.d/git.conf
+    owner: root
+    group: root
+    mode: 0644
+
 - name: agent-run is installed
   ansible.builtin.template:
     src: agent-run.sh.j2

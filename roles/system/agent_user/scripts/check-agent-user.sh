@@ -171,6 +171,9 @@ expect_ok "user commits the agent's edit" me 'cd repo && git commit -qam 2 && gi
 expect_refused "agent still cannot commit" "$denied" agent_in_repo 'echo c >>a && git commit -qam 3'
 expect_ok "user creates another repository" me 'git init -q repo2 && mkdir repo2/sub'
 expect_refused "agent started in a subdirectory cannot write to .git" "$denied" agent_in_sub 'touch ../.git/check'
+# Without GIT_OPTIONAL_LOCKS=0, git status would replace the index, since the
+# file's time has changed. The agent starts outside, so .git is still writable.
+expect_ok "agent's git status elsewhere does not take over the index" me "git init -q repo3 && cd repo3 && $git_id && echo a >a && git add . && git commit -qm 1 && touch -d '1 hour ago' a && cd .. && agent-run git -C repo3 status && [ -O repo3/.git/index ]"
 expect_ok "agent clones it" agent 'git clone -q repo clone'
 expect_ok "user commits in the agent's clone" me "cd clone && $git_id && echo g >>a && git commit -qam 4"
 

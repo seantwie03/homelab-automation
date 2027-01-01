@@ -11,7 +11,7 @@ install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-45-
 kickstart = "kickstarts/workstation-kde.ks.j2"
 boot = "uefi"
 vcpus = 4
-ram = 8192
+ram = 6144
 disks = [60]
 ssh_users = ["sean", "root"]
 ssh_key = "generate"
@@ -47,7 +47,7 @@ vars = { host_name = "desktop25", playbook = "desktop25.yml" }
 [vms.odroidh3plus-retroarch-vm]
 ip = "192.168.124.14"
 vcpus = 2
-ram = 4096
+ram = 3072
 disks = [30, 10, 10] # system disk plus two 10 GiB RAID1 /srv disks
 install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-44-1.7.iso"
 kickstart = "kickstarts/odroidh3plus.ks.j2"
