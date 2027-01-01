@@ -229,6 +229,10 @@ class VmTarget:
     playbook: str
 
     @property
+    def user_ssh_host(self) -> str:
+        return self.name
+
+    @property
     def root_ssh_host(self) -> str:
         return f"{self.name}-root"
 
@@ -525,12 +529,21 @@ class Apply:
     snapshot: SnapshotName | None
     sync: bool
     check_idempotence: bool
+    test: bool
     playbook: str | None
     tags: str | None
     selection: Selection
 
 
-type Command = Bootstrap | Sync | Apply
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Test:
+    """Run the capability tests in a VM."""
+
+    vm: VmName
+    arguments: tuple[str, ...]
+
+
+type Command = Bootstrap | Sync | Apply | Test
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -662,6 +675,28 @@ class VmSession:
                     f"the second run changed {count_tasks(second.changed)}, listed above"
                 )
             say("The second run changed nothing.")
+        if command.test:
+            self.test([])
+
+    def test(self, arguments: Sequence[str]) -> None:
+        """List failed systemd units, and run the capability tests as the user would.
+
+        h comes from the last playbook run, and the tests from the last sync.
+        """
+        listed = self.runner.run(self.ssh("systemctl --failed --plain --no-legend"))
+        failed_units = [line.split()[0] for line in listed.stdout.splitlines() if line.strip()]
+        for unit in failed_units:
+            print(f"failed unit: {unit}", flush=True)
+
+        log = self.log_path("test")
+        say(f"Running the capability tests. Output: {log}")
+        login_shell = shlex.join(["bash", "-lc", shlex.join(["h", "test", *arguments])])
+        command = ["ssh", "-o", "BatchMode=yes", self.target.user_ssh_host, login_shell]
+        returncode = self.runner.run_logged(command, log, show=True)
+        if returncode != 0:
+            raise ExecutionError(f"the capability tests failed with exit status {returncode}")
+        if failed_units:
+            raise ExecutionError(f"systemd units failed: {', '.join(failed_units)}")
 
     def run_playbook(
         self, playbook: str, tags: str | None, label: str, name: str, *, show_diffs: bool
@@ -835,8 +870,23 @@ def build_parser(vm_names: Sequence[VmName]) -> argparse.ArgumentParser:
     apply.add_argument(
         "--pre-tasks", action="store_true", help="Run only the playbook's pre_tasks."
     )
+    apply.add_argument(
+        "--test", action="store_true", help="Run the capability tests afterwards, as 'test' does."
+    )
     apply.add_argument("--playbook", help="Run this playbook instead of the host's.")
     apply.add_argument("--tags", help="Run only tasks with these tags.")
+
+    test = commands.add_parser(
+        "test",
+        parents=[common],
+        help="Copy the working tree, run the capability tests, and list failed systemd units.",
+    )
+    test.add_argument(
+        "arguments",
+        nargs=argparse.REMAINDER,
+        metavar="...",
+        help="Everything after VM goes to pytest, such as -k podman.",
+    )
     return parser
 
 
@@ -855,12 +905,15 @@ def parse_command(args: argparse.Namespace) -> Command:
                 snapshot=SnapshotName(args.revert) if args.revert else None,
                 sync=not args.no_sync,
                 check_idempotence=args.check_idempotence,
+                test=args.test,
                 playbook=args.playbook,
                 tags=args.tags,
                 selection=Selection(
                     roles=tuple(RoleName(name) for name in args.role), pre_tasks=args.pre_tasks
                 ),
             )
+        case "test":
+            return Test(vm=vm, arguments=tuple(args.arguments))
         case unknown:
             raise BadInputError(f"unknown command {unknown}")
 
@@ -875,6 +928,10 @@ def execute(command: Command, session: VmSession) -> None:
             session.sync()
         case Apply():
             session.apply(command)
+        case Test(arguments=arguments):
+            session.start()
+            session.sync()
+            session.test(arguments)
         case unreachable:
             assert_never(unreachable)
 

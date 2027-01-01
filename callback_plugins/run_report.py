@@ -22,7 +22,7 @@ description: >-
 requirements: The environment variable RUN_REPORT_FILE, naming the file to write.
 """
 
-# Ansible colors diffs when its output goes to a terminal, as with "h test".
+# Ansible colors diffs when its output goes to a terminal, as with "h apply".
 COLOR_CODE = re.compile(r"\x1b\[[0-9;]*m")
 
 

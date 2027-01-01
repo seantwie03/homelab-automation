@@ -49,7 +49,7 @@ Open the newest log summary:
 h logs
 ```
 
-The first `less` buffer shows the totals, and the names of the changed and failed tasks. It includes runs of `h test`, whose logs start with `test-`. Press `:n` in `less` to move to the full log. The play recap should look like:
+The first `less` buffer shows the totals, and the names of the changed and failed tasks. It includes runs of `h apply`, whose logs start with `apply-`, and of the capability tests. Press `:n` in `less` to move to the full log. The play recap should look like:
 
 ```text
 localhost : ok=NNN changed=N unreachable=0 failed=0 skipped=NN ...
@@ -114,3 +114,17 @@ Expected:
 - `find` lists nothing: `systemd-tmpfiles-clean.timer` runs daily, and deletes logs and reports 30 days after they were last written.
 
 Missing logs after a successful timer activation are unexpected.
+
+## Capability Tests
+
+`h test` checks what the user can do on this host. Nothing runs it on a schedule. Read the newest log of a full run, and do not run the tests yourself, since they test the account that starts them:
+
+```sh
+ls -t /var/log/ansible-pull/capability-tests-2*.log | head -1
+```
+
+Expected:
+
+- The last line says how many tests passed, and none failed. Report each `FAILED` line with the log's date. The failure's command and output are above it.
+- `SKIPPED` lines give their reason, and are not failures.
+- No log, or an old one, is not a problem. An old failure may be fixed since: check whether the host changed after it.

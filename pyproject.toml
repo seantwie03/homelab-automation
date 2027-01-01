@@ -28,7 +28,7 @@ python-preference = "only-system"
 line-length = 100
 target-version = "py314"
 # Where the imports of this repository's own modules are.
-src = ["callback_plugins", "checks", "vms"]
+src = ["callback_plugins", "checks", "vms", "roles"]
 
 [tool.ruff.lint]
 # Defaults plus import sorting (I), modern syntax (UP), likely bugs (B),
@@ -38,7 +38,7 @@ extend-select = ["I", "UP", "B", "SIM", "ANN"]
 
 [tool.ty.environment]
 python-version = "3.14"
-extra-paths = ["callback_plugins", "checks", "vms", "vms/tests"]
+extra-paths = ["callback_plugins", "checks", "vms", "vms/tests", "roles"]
 
 [tool.ty.terminal]
 error-on-warning = true
@@ -63,14 +63,20 @@ include = ["roles/runtimes/libvirt/files/start-latest-snapshot.py"]
 replace-imports-with-any = ["libvirt"]
 
 [tool.pytest.ini_options]
+# The capability tests in roles/ are not among these, since they test the host
+# and not this repository. "h test" runs them.
 testpaths = ["checks/tests", "vms/tests"]
-pythonpath = ["callback_plugins", "checks", "vms", "vms/tests"]
+# roles is last, since "conftest" means the one in vms/tests.
+pythonpath = ["callback_plugins", "checks", "vms", "vms/tests", "roles"]
 addopts = [
+    # Every role's tests are in a file with the same name.
+    "--import-mode=importlib",
     "--strict-markers",
     "--strict-config",
     "--cov=check_shell",
     "--cov=vm_runner",
     "--cov=run_report",
+    "--cov=capabilities",
     "--cov-report=term-missing",
 ]
 xfail_strict = true

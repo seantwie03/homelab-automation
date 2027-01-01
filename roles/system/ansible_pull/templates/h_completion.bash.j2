@@ -7,7 +7,7 @@ _h() {
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
     local AUTOMATION_DIR="{{ playbook_path }}"
-    local subcommands="edit commit git logs run test job kslauncher help"
+    local subcommands="edit commit git logs run apply test job kslauncher help"
 
     if [ "${COMP_CWORD}" -ge 2 ] && { [ "${COMP_WORDS[1]}" = "k" ] || [ "${COMP_WORDS[1]}" = "kslauncher" ]; }; then
         if ! declare -F _kslauncher >/dev/null 2>&1; then
@@ -49,8 +49,8 @@ _h() {
         return 0
     fi
 
-    # h test 2 takes a playbook after the number, where h test takes it directly.
-    if [ "${COMP_CWORD}" -eq 3 ] && [[ "${COMP_WORDS[1]}" =~ ^(t|test)$ && "${prev}" =~ ^[0-9]+$ ]]; then
+    # h apply 2 takes a playbook after the number, where h apply takes it directly.
+    if [ "${COMP_CWORD}" -eq 3 ] && [[ "${COMP_WORDS[1]}" =~ ^(a|apply)$ && "${prev}" =~ ^[0-9]+$ ]]; then
         prev="${COMP_WORDS[1]}"
     elif [ "${COMP_CWORD}" -gt 2 ]; then
         return 0
@@ -62,7 +62,7 @@ _h() {
             ;;
         2|3)
             case "${prev}" in
-                t|test)
+                a|apply)
                     if [ -d "${AUTOMATION_DIR}" ]; then
                         local yaml_files=()
                         while IFS= read -r -d '' file; do
@@ -70,7 +70,7 @@ _h() {
                         done < <(find "${AUTOMATION_DIR}" -maxdepth 1 \( -name "*.yml" -o -name "*.yaml" \) ! -name ".*" -print0 2>/dev/null)
 
                         {% raw %}if [ ${#yaml_files[@]} -gt 0 ]; then{% endraw %}
-                            mapfile -t COMPREPLY < <(compgen -W "${yaml_files[*]}" -- "${cur}")
+                            mapfile -t COMPREPLY < <(compgen -W "${yaml_files[*]} --test" -- "${cur}")
                         fi
                     fi
                     ;;

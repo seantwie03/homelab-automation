@@ -101,6 +101,7 @@ For Ansible and DNF:
 - distinguish expected configuration changes from recurring non-idempotence
 - confirm DNF metadata refresh and automatic-update transactions completed
 - inspect the effective timer/service units, including drop-ins
+- read the newest `/var/log/ansible-pull/capability-tests-2*.log`, as the `ansible_pull` role's `MONITORING.md` shows, for what the user could not do when the tests last ran; do not run the tests
 
 ## Interpret Service State
 

@@ -1,9 +1,14 @@
 #!/bin/bash
 # Managed by Ansible.
 #
+# ansible-pull-check-repo [--only-ignored]
+#
 # Fails if the repository has files that are not in its last commit. The nightly
 # run is root's, and nobody has reviewed them. ansible-pull itself stops only for
 # changed files, and ignores new ones, such as a plugin that Ansible would load.
+#
+# With --only-ignored, for h apply, it fails only for files that Git ignores,
+# which the user does not see when reviewing the others.
 if [ "$(id -u)" -ne 0 ]; then
     echo "this script must be run as root" >&2
     exit 1
@@ -20,7 +25,10 @@ harmless='(^|/)\.[^/]+/|(^|/)__pycache__/[^/]+\.pyc$|(^|/)machine-specific\.(con
 
 # Without this, git status would replace the index.
 export GIT_OPTIONAL_LOCKS=0
-changed=$(git status --porcelain --untracked-files=all) || exit 1
+changed=""
+if [ "$1" != --only-ignored ]; then
+    changed=$(git status --porcelain --untracked-files=all) || exit 1
+fi
 ignored=$(git ls-files --others --ignored --exclude-standard) || exit 1
 ignored=$(grep -vE "$harmless" <<< "$ignored" | sed '/^$/d; s/^/!! /')
 

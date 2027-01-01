@@ -5,7 +5,7 @@
 - **Temporary cleanup tasks:** desktop22, x1carbon18, and odroidh3plus still have the `pre_tasks` from step 12 that remove the old `logrotate` rule. Delete them from each playbook once that host has run it. They are done and deleted on desktop25, and so are all earlier ones on every host.
 - **Steps 1 to 6 and 7a are done,** except for one open question in step 3, about what stages updates on a desktop other than Plasma. Step 7a replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. They are now under `/srv/nfs`.
 - **Step 11 is done:** coding agents run as their own user, `dev-bot3246`, on the three workstations. Its plan is archived: [`agent-user.md`](docs/.archive/agent-user.md).
-- **Step 12 is done:** `h t 2` runs the playbook twice, and every run has a log and a report. The first nightly runs on the other hosts are still to be checked.
+- **Step 12 is done:** `h t 2`, called `h a 2` since the capability tests took `h t`, runs the playbook twice, and every run has a log and a report. The first nightly runs on the other hosts are still to be checked.
 - **Next:** the rest of the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The VM-centric workflow plan is archived,** decided 2027-01-01: [`vm-centric-workflow.md`](docs/.archive/vm-centric-workflow.md). Changes are still written in `/opt/homelab-automation`. What was worth keeping moved to steps 8e and 8f.
@@ -361,7 +361,7 @@ Also decide or check:
 - [x] Add tests for the runner's own logic: which files `sync` sends, how results are parsed, and its exit codes. Done 2027-01-01.
 - [ ] New commands for `vm-test.py`, agreed 2026-12-31, and built in this order:
   - `run VM [--as sean|root|agent] -- COMMAND`, or `--script FILE`: starts the VM if needed, runs the command in it with a time limit, and passes on its exit status.
-  - `test VM`: failed systemd units, and the capability tests, as [`capability-test-plan.md`](capability-test-plan.md) describes. It replaces the `check VM` that was agreed here first.
+  - `test VM`: failed systemd units, and the capability tests, as [`capability-test-plan.md`](capability-test-plan.md) describes. It replaces the `check VM` that was agreed here first. Done 2027-01-01.
   - `verify VM`: returns the VM to `playbook-applied`, applies the whole playbook twice, runs `test`, and shuts the VM down. It stops at the first failure and leaves the VM running. `verify --save` replaces the `playbook-applied` snapshot, only after everything passed.
   - `--stop` on any command shuts the VM down afterwards. `apply` without a revert prints a reminder that the VM was not reset.
   - Afterwards: `vms/README.md`, a short skill for agents (the one in 8d), and `AGENTS.md`, which names `verify` as the final check. Test with unit tests, and with changes that are broken on purpose in a VM.
@@ -384,7 +384,7 @@ Tried in `desktop25-kde-vm` 2027-01-01, over TCP and IPv4, with network namespac
 
 - [x] Decided 2027-01-01: the policies cover every libvirt network. VMs still reach the internet and others on their own network.
 - [x] The `libvirt` role has the policies. Tested in `desktop25-kde-vm` 2027-01-01 on its own libvirt network, also after a reboot: the internet, DNS, DHCP, another VM on the same network, and the host's connections to a VM work, while a private network outside, a stand-in for the tailnet, and the host's SSH are rejected. IPv6 is untested, since these networks have none.
-- [ ] On each VM host, after `h test`: from a VM, `dnf` works, while odroidh3plus, the router, and the host's SSH do not answer, and `vm-test.py apply` still works. Check again after a reboot.
+- [ ] On each VM host, after `h apply`: from a VM, `dnf` works, while odroidh3plus, the router, and the host's SSH do not answer, and `vm-test.py apply` still works. Check again after a reboot.
   - [x] desktop22, 2027-01-01: all of these, and one VM still reaches another on the same network. A reboot of the host itself is not checked.
 
 ## 9. Workflow, part 2
@@ -414,7 +414,7 @@ Research the available tools. If the newest version of wayscribe can handle that
 
 - [x] Decided 2027-01-01: keep Wayscriber. Version 0.9.34 does all of this with configuration alone. Inkpane comes closest otherwise, with the same keys and an Escape that clears the screen, but it is two months old and has almost no users. MagicScribe has no arrow, Glaze only a brush and an eraser, and Gromit-MPX needs XWayland.
 - [x] `dotfiles/wayscriber/config.toml` has the configuration, and the `gui` role's README the keys. The `gui` role installs Wayscriber with `pinned_install`, and removes the former package, repository, signing key, and background service. Tried 2027-01-01 in a virtual Plasma desktop with two monitors, also over a fullscreen browser and in a screen recording by Spectacle. The role was tested in `desktop25-kde-vm`.
-- [ ] On each desktop, after `h test 2`: log out and in, which ends the former background service, and set the shortcut as [`kde.org`](docs/guides/kde/kde.org) describes. Delete `~/.config/wayscriber.old`, if there is one.
+- [ ] On each desktop, after `h apply 2`: log out and in, which ends the former background service, and set the shortcut as [`kde.org`](docs/guides/kde/kde.org) describes. Delete `~/.config/wayscriber.old`, if there is one.
 - [ ] Try it in a Zoom call that shares the whole screen, and later in OBS.
 - [ ] Once every desktop has run it, delete the removal block from `pre_tasks` in `desktop22.yml`, `desktop25.yml`, and `x1carbon18.yml`.
 

@@ -34,9 +34,12 @@ class PlaybookRun:
 class FakeRunner:
     """Records commands instead of running them, and plays back playbook runs."""
 
-    def __init__(self, *runs: PlaybookRun, fail_on: str | None = None) -> None:
+    def __init__(
+        self, *runs: PlaybookRun, fail_on: str | None = None, failed_units: str = ""
+    ) -> None:
         self.runs = list(runs)
         self.fail_on = fail_on
+        self.failed_units = failed_units
         self.calls: list[list[str]] = []
         self.inputs: list[str | None] = []
         self.shown: list[bool] = []
@@ -55,6 +58,8 @@ class FakeRunner:
             raise ExecutionError(f"{argv[0]} failed")
         if argv[-1] == f"cat {REMOTE_REPORT}":
             return Result(returncode=0, stdout=self.report, stderr="")
+        if "systemctl --failed" in argv[-1]:
+            return Result(returncode=0, stdout=self.failed_units, stderr="")
         return Result(returncode=0, stdout="", stderr="")
 
     def run_logged(self, args: Sequence[str | Path], log: Path, *, show: bool) -> int:

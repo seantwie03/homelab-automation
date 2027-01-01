@@ -1,11 +1,12 @@
 """Tests for bootstrap, sync, and apply, from the command line down to the commands they run."""
 
+import shlex
 from pathlib import Path
 
 import pytest
-from conftest import MakeSession
 from fakes import FakeRunner, PlaybookRun, report_line, totals
 
+from conftest import MakeSession
 from vm_runner import PARTIAL_PLAYBOOK, Paths, main
 
 CHANGED = PlaybookRun(report=f"{report_line('changed', diff='+new')}\n{totals(1)}")
@@ -114,6 +115,42 @@ def test_an_unknown_role_is_refused_before_the_vm_is_touched(paths: Paths) -> No
     runner = FakeRunner()
     assert run(paths, runner, "apply", "host-vm", "--revert", "--role", "nothing") == 1
     assert runner.calls == []
+
+
+def test_test_syncs_and_runs_h_test_as_the_user(paths: Paths) -> None:
+    runner = FakeRunner()
+    assert run(paths, runner, "test", "host-vm", "-k", "a or b", "-v") == 0
+    assert runner.index("rsync") < runner.index("h test")
+    assert runner.calls[-1][:4] == ["ssh", "-o", "BatchMode=yes", "host-vm"]
+    login_shell = shlex.split(runner.calls[-1][4])
+    assert login_shell[:2] == ["bash", "-lc"]
+    assert shlex.split(login_shell[2]) == ["h", "test", "-k", "a or b", "-v"]
+    assert playbook_runs(runner) == []
+    assert runner.shown == [True]
+
+
+def test_failed_capability_tests_fail(paths: Paths, capsys: pytest.CaptureFixture[str]) -> None:
+    runner = FakeRunner(PlaybookRun(returncode=1))
+    assert run(paths, runner, "test", "host-vm") == 3
+    assert "the capability tests failed with exit status 1" in capsys.readouterr().err
+
+
+def test_failed_units_fail_after_the_tests_ran(
+    paths: Paths, capsys: pytest.CaptureFixture[str]
+) -> None:
+    runner = FakeRunner(failed_units="a.service loaded failed failed A\n")
+    assert run(paths, runner, "test", "host-vm") == 3
+    assert "h test" in runner.lines[-1]
+    assert capsys.readouterr().out == "failed unit: a.service\n"
+
+
+def test_apply_can_test_afterwards(paths: Paths) -> None:
+    runner = FakeRunner(UNCHANGED, UNCHANGED)
+    assert run(paths, runner, "apply", "host-vm", "--check-idempotence", "--test") == 0
+    assert "h test" in runner.lines[-1]
+    runner = FakeRunner(FAILED)
+    assert run(paths, runner, "apply", "host-vm", "--test") == 3
+    assert not any("h test" in line for line in runner.lines)
 
 
 def test_sync_runs_no_playbook(paths: Paths) -> None:

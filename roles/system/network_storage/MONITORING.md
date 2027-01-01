@@ -13,19 +13,12 @@ systemctl list-units --type=mount --all
 NFS shares are mounted only on request, so they have no automount unit, and an
 inactive mount unit is normal.
 
-## Trigger And Verify
+The options of each share in `/etc/fstab` should include `softerr`, `timeo=50`,
+and `retrans=2`.
 
-For each configured NFS path, as `user` and without `sudo`:
-
-```sh
-mount /srv/nfs/tier1
-findmnt /srv/nfs/tier1
-umount /srv/nfs/tier1
-```
-
-Use the actual configured paths. The options that `findmnt` prints should
-include `softerr`, `timeo=50`, and `retrans=2`. Leave a share mounted if it was
-mounted before the check.
+The role's capability test mounts, reads, and unmounts each share as the user.
+See "Capability Tests" in the `ansible_pull` role's `MONITORING.md` for its
+results.
 
 ## Access
 

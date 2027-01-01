@@ -34,6 +34,7 @@
     - role: dnf
     - role: dnf_automatic
     - role: btrfs
+    - role: python # For uv, which runs the capability tests
     - role: cli
     - role: claude_code
     - role: antigravity

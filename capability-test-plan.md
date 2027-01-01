@@ -18,20 +18,22 @@ A capability test answers "can I do X?": run a rootless container, resolve a nam
 Decided 2027-01-01.
 
 ```text
-roles/conftest.py                            picks the host's roles, and has the shared helpers
+roles/conftest.py                            picks the host's roles
+roles/capabilities.py                        the helpers that tests import
 roles/runtimes/podman/README.md
 roles/runtimes/podman/MONITORING.md
 roles/runtimes/podman/test_capabilities.py   the role's tests
 ```
 
 ```python
-def test_rootless_container_runs() -> None:
-    run("podman run --rm registry.fedoraproject.org/fedora-minimal true", timeout=120)
+def test_a_public_name_resolves_encrypted() -> None:
+    output = run("resolvectl query --cache=no fedoraproject.org")
+    assert "encrypted transport: yes" in output, output
 
 
-def test_syncthing_shares_its_folders(role_vars: RoleVars) -> None:
-    folders = run("syncthing cli config folders list")
-    ...
+def test_a_short_name_resolves_in_the_search_domain(role_vars: RoleVars) -> None:
+    output = run("resolvectl query --cache=no capability-test")
+    assert f"capability-test.{role_vars['nextdns_search_domain']}" in output, output
 ```
 
 - **Choosing tests:** `conftest.py` lists the roles of `$(hostname --short).yml` with `ansible-playbook --list-tasks`, as the `check-homelab-host` skill does, and skips the files of all other roles. If it cannot list them, it fails, rather than running nothing.
@@ -41,8 +43,7 @@ def test_syncthing_shares_its_folders(role_vars: RoleVars) -> None:
 - **pytest:** the one that the unit tests use, from `uv.lock`, run with `uv run pytest roles --no-cov`. `mise run check` still runs only the unit tests. odroidh3plus gets the `python` role, for `uv`.
 - **uv's environment:** `h t` keeps it in `sean`'s home directory, with `UV_PROJECT_ENVIRONMENT`, and not in the repository's `.venv`. The agent user can write there, and Git ignores it, so a review would not show a change.
 - **Large roles:** one file for each role to start with. Decide how to split it when one gets too long, perhaps `cli`.
-
-A prototype in a copy of the repository worked 2027-01-01: desktop25 and odroidh3plus each ran only their own roles' tests, `retrogaming` got its own `user`, and the unit tests still passed with `--import-mode=importlib`, which files with the same name in several roles need. It has not run in a VM.
+- **Environment:** commands that a test runs do not see the Python and Ansible that `uv run` adds for pytest itself.
 
 ### Commands
 
@@ -80,24 +81,30 @@ Found while planning step 6: a new file in `callback_plugins/`, or changed bytec
 
 ### 1. Rename the command
 
-- [ ] `h apply` and `h a` do what `h test` and `h t` do now, in `h`, its completion, and its logs' names, `apply-*` instead of `test-*`.
-- [ ] `AGENTS.md`: the rule against applying a playbook to a real host, the commands, and the workflow. Also the `ansible_pull` role's README and `MONITORING.md`, and the other files that name `h test`.
+- [x] `h apply` and `h a` do what `h test` and `h t` do now, in `h`, its completion, and its logs' names, `apply-*` instead of `test-*`. Done 2027-01-01.
+- [x] `h apply` stops if Git ignores a file that is not known to be harmless, and uses the service's private bytecode cache, for the same reason as in step 0. Done 2027-01-01.
+- [x] `AGENTS.md`: the rule against applying a playbook to a real host, the commands, and the workflow. Also the `ansible_pull` role's README and `MONITORING.md`, and the other files that name `h test`.
 
 ### 2. First tests
 
-- [ ] `roles/conftest.py`, with the checks that other Python code has, and unit tests for choosing roles and combining variables.
-- [ ] Tests for `podman` and `nextdns`.
-- [ ] `h t`, `h a --test`, `vm-test.py test`, and `vm-test.py apply --test`. `vm-test.py test` also reports failed systemd units.
-- [ ] The `python` role in `odroidh3plus.yml`.
-- [ ] In a VM: run them, then break each capability on purpose and check that its test fails with a useful message. Check that `sean` can use `uv` there without a login to the desktop.
-- [ ] On a real host: run them, and check that the agent user can read the log.
-- [ ] `AGENTS.md`: how to write a test, and when a role needs one.
-- [ ] The `check-homelab-host` skill reads the newest log. Check that the health monitor does so from its sandbox.
+- [x] `roles/conftest.py` and `roles/capabilities.py`, with the checks that other Python code has, and unit tests in `checks/tests/`. The helpers are not in `conftest.py`, since test files have to import them.
+- [x] Tests for `podman` and `nextdns`.
+- [x] `h t`, `h a --test`, `vm-test.py test`, and `vm-test.py apply --test`. `vm-test.py test` also fails for failed systemd units, after the tests have run.
+- [x] The `python` role in `odroidh3plus.yml`.
+- [x] In VMs, 2027-01-01: the whole playbook twice, with 0 changes the second time, and then the tests, in `desktop25-kde-vm` and `odroidh3plus-retroarch-vm`. Each capability broken on purpose made its test fail with a useful message. `sean` could use `uv` over SSH, without a desktop login. In a VM, DNS that goes around NextDNS still reaches it through the VM host, so breaking that test took another DNS server.
+- [ ] On each host: `h t 2` once more, since the installed `h` is still the old one, and then `h t`. Check that the agent user can read the log.
+- [x] `AGENTS.md`: how to write a test, and when a role needs one.
+- [x] The `check-homelab-host` skill reads the newest log. Checked in a VM with the health monitor's account and sandbox settings, but not with a real report.
 
 ### 3. The rest of the spike's list
 
-- [ ] `cli`: Neovim attaches `ts_ls` in a TypeScript project, and a login shell starts without errors.
-- [ ] `network_storage`: mount `/srv/nfs/tier1`, read it, and unmount it, unless it was already mounted. A VM cannot use the real server, so it needs a stand-in, or the test is skipped there.
+- [x] `cli`: Neovim shows a type error from `ts_ls` in a TypeScript project, and a login shell starts without messages. On a new host, the Neovim test also waits for the first installation of the language servers.
+- [x] `network_storage`: mounts, reads, and unmounts each share, unless it was already mounted. Workstation VMs get a stand-in NFS server, `vms/stand-ins/nfs-server.sh`, when they are bootstrapped. In a VM without it, the test is skipped.
+
+Found on the way, and still to do:
+
+- [ ] `odroidh3plus-retroarch-vm` fails `vm-test.py test` because of `systemd-modules-load.service`: the kernel rejects the key of the `xone_wired` module. `vms/kslauncher.toml` turns Secure Boot off for this reason, so check whether this VM was created before that.
+- [ ] `desktop25-kde-vm`'s `playbook-applied` snapshot is too old for the whole playbook, since it lacks the Ansible collections in `/usr/share/ansible/collections`. Running `--role ansible_pull` first works around it. Take the snapshot again, as step 8e of the other plan says.
 
 ### 4. Port `check-agent-user.sh`
 

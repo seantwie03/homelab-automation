@@ -16,7 +16,7 @@ The service runs as root, and the agent user can write to the repository. `ansib
 
 The script lists the ignored files that are harmless, such as `.ruff_cache` and `machine-specific.conf`. Add to that list only what Ansible never loads. Python's bytecode is harmless because the service keeps its own in `/var/cache/ansible-pull`.
 
-The check happens once, at the start. It does not notice a file that is added while the run is in progress. `h test` does not use it, since it is for changes that are not committed yet: review them first.
+The check happens once, at the start. It does not notice a file that is added while the run is in progress. `h apply` is for changes that are not committed yet, so it checks only for files that Git ignores, which a review would not show.
 
 ## Logs and Reports
 
@@ -25,15 +25,24 @@ Each run has two files in `/var/log/ansible-pull`, with the same name. Every use
 - **`.log`** is everything that `ansible-pull` printed, for reading.
 - **`.jsonl`** is a report for programs, one JSON object per line, written by the callback plugin `callback_plugins/run_report.py`. It has the whole result of each task that ran, the name of each skipped one, and the totals in its last line. A run that stopped before it finished has no totals. One that failed in the `git` step, before the playbook started, has no report.
 
-Runs of the service are named `ansible-pull-DATE`, and those of `h test` are named `test-DATE`. `systemd-tmpfiles` deletes both files 30 days after they were last written.
+Runs of the service are named `ansible-pull-DATE`, and those of `h apply` are named `apply-DATE`. `systemd-tmpfiles` deletes both files 30 days after they were last written.
 
 A task that handles a secret needs `no_log: true`, or the secret is in the report.
 
-## Testing with h
+## Applying with h
 
-`h test [n] [playbook]` runs a playbook from the working directory, `n` times. It stops at the first run that fails, and exits with that run's status. At the end, it prints the summaries of all runs together. With an `n` of 2 or more, it also exits with an error if the last run still changed something, so `h test 2 && h commit` commits only what a second run leaves alone. Suspend is blocked during a run, as it is for the service.
+`h apply [n] [playbook] [--test]` runs a playbook from the working directory, `n` times. It stops at the first run that fails, and exits with that run's status. At the end, it prints the summaries of all runs together. With an `n` of 2 or more, it also exits with an error if the last run still changed something, so `h apply 2 && h commit` commits only what a second run leaves alone. Suspend is blocked during a run, as it is for the service. With `--test`, it runs the capability tests afterwards, unless a run failed.
 
-`h logs [n]` opens the same summary for the newest `n` runs, and then their logs.
+`h logs [n]` opens the same summary for the newest `n` runs, and then their logs. It includes the capability tests.
+
+## Capability Tests
+
+`h test` runs the `test_capabilities.py` of each role in this host's playbook, as the user who starts it. They check what that user can do, such as running a rootless container. Arguments go to pytest: `h test -k podman` runs the tests with that name.
+
+- **Needs:** `uv`, from the `python` role. The first run downloads pytest and Ansible into `~/.cache/homelab-automation`. The tests do not use the repository's `.venv`, which the agent user can change without Git showing it.
+- **Log:** `/var/log/ansible-pull/capability-tests-DATE.log`, or `capability-tests-partial-DATE.log` for a run with arguments, which may have left out tests. Every user can read it, so a test must not print secrets.
+
+`AGENTS.md` describes how to write a test.
 
 ## Notification
 
