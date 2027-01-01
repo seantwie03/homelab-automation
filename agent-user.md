@@ -193,19 +193,17 @@ Part 2, the harnesses:
 
 **Done when:** in a VM, both start as `dev-bot3246` in a project, and print the error in `/home/sean`. `\claude` runs as `sean`. Ctrl-C, resizing the window, and colors work, and closing the terminal leaves nothing running.
 
-### 7. [ ] Move to it
+### 7. [x] Move to it
 
-- One workstation first. Use it for a while before the others.
-- Copy the agent memory worth keeping. Claude Code keeps it by directory, so a new path starts empty.
-- Update `AGENTS.md`, the skills that assume `sean`, and step 11 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md).
+- [x] One workstation first was the plan, but the agent user is on all three since 2026-12-30.
+- [x] Decided 2026-12-31: `sean`'s agent memory is not copied. The agent user starts with none.
+- [x] `AGENTS.md`, the skills that assume `sean`, and step 11 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md) are updated. Done 2026-12-31.
 
 ### Later, if wanted
 
 - [ ] agent-kwin, so that the agent can use a browser and other graphical programs without `sean`'s logins. First test whether it works for a user without a graphical login.
-- [ ] A key binding that starts agent-shell as `sean`, not in `auto` mode, or read-only queries of the running Emacs, if losing that access becomes a problem.
 - [ ] SSH between hosts as `dev-bot3246`, so that an agent on one host can check the others, proposed 2026-12-30. An agent on desktop25 could not confirm a playbook run on desktop22 and x1carbon18. The user has the same limited access on every host, so a login gives an agent no more rights than it has on its own host. What it adds is reach: a confused agent could then damage `/srv/s` on every host, including work that is not pushed, not only on one. Before allowing it:
   - Only the workstations take part. Decided 2026-12-30: odroidh3plus does not get the user.
   - Consider which hosts may log in to which. Checking the workstations from one of them may be enough.
   - Each host has a key of its own, made on that host and readable only by the user, and the role installs the public keys and the known host keys. The user has no password, and stays without one.
   - Checks that need root, such as `btrbk list snapshots`, still have to be run by `sean`.
-- [ ] More `*-bot3246` users.

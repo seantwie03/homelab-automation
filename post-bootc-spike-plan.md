@@ -25,7 +25,7 @@ The spike's final state, with imgman, the images, the kickstarts, the overlay ro
 
 ## Order
 
-Coding agents, step 11, come at the very end, decided 2026-12-29. The VM test loop and the rest of the workflow work, steps 8 and 9, come last before them, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and could reach the real tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
+Coding agents, step 11, were to come at the very end, decided 2026-12-29. Changed 2026-12-30: they come before the rest of the workflow work. The VM test loop and the rest of the workflow work, steps 8 and 9, come last, decided 2026-12-22: the edge cases of VMs that stand in for real hosts, such as a VM that shares its host's hostname and could reach the real tailnet, cost more for now than the VMs save. Changed 2026-12-28: role changes are tested in the VMs first, then run on x1carbon18. x1carbon18 was reinstalled by hand from Fedora 45's KDE ISO (step 5). `immutable/` is deleted once its role improvements are ported. The desktops' reinstall with Fedora 45 must finish before Fedora 44's end of life on 2027-06-02; if step 8's kickstarts are not ready by then, the desktops are reinstalled by hand, as x1carbon18 was. odroidh3plus was upgraded from Fedora 43 to 44 by 2026-12-22, without a rehearsal; its upgrade to 45, in step 8, has no rush, and must finish before Fedora 44's end of life on 2027-06-02.
 
 ## 1. Document the spike
 
@@ -375,9 +375,9 @@ The `gui` role installs Wayscriber, but it does not yet work the way presentatio
 
 ## 11. Coding agents
 
-Deferred to the very end, decided 2026-12-29. The spike planned a user of its own for a coding agent, but agents now run through agent-shell in Emacs, as `sean`, which makes a separate user more complicated. Nothing else in this plan depends on it.
+Agents that work on development run as a user of their own, `dev-bot3246`, in agent-shell and in a terminal. [`agent-user.md`](agent-user.md) is the plan, and has what is still open. This step was first deferred to the very end, on 2026-12-29, because running agent-shell's agents as another user looked complicated.
 
 - [x] Check that agent-shell can run an agent as another user. It can, tested in a VM 2026-12-30: [`agent-user-spike.md`](agent-user-spike.md).
 - [x] Decided 2026-12-30: agents get a user of their own, `dev-bot3246`. [`agent-user.md`](agent-user.md) is the plan, and replaces the rest of this step. The spike's design, never built, is [Phase 18](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md#phase-18-coding-agent-user): no `sudo`, no access to `sean`'s home, no GitHub credentials, and checkouts shared in `/srv/s`. Its GID for the shared group, 5568, is now the `ai-health-monitor` group's on x1carbon18.
-- [ ] For each role, decide what the agents' users need beside `sean`: tools that every user shares, in `/usr/local`, and tools each user installs for itself, such as mise's.
-- [ ] A VM of odroidh3plus for agent tasks on the server, such as standing up GitLab from its Omnibus container image.
+- [x] Decide what the agents' user needs beside `sean`. Done 2026-12-31: the `agent_user` role installs mise's tools, `align-tables`, and the harness settings for it. Anything else is added when an agent needs it.
+- [x] A VM of odroidh3plus for agent tasks on the server. Done 2026-12-31: `odroidh3plus-retroarch-vm`, which [`vms/README.md`](vms/README.md) describes. Standing up GitLab there, from its Omnibus container image, would be a task of its own.
