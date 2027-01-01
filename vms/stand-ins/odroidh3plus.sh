@@ -1,6 +1,7 @@
 #!/bin/bash
 # Creates empty stand-ins for the data that odroidh3plus has in /srv, which its
-# playbook expects. vm-test.py bootstrap runs this as root in the VM.
+# playbook expects, and keeps ES-DE from starting. vm-test.py bootstrap runs this
+# as root in the VM.
 set -euo pipefail
 
 emulation=/srv/tier2/emulation
@@ -14,3 +15,9 @@ for system in "${systems[@]}"; do
     gamelist=$emulation/roms/$system/gamelist.xml
     [ -e "$gamelist" ] || echo '<?xml version="1.0"?><gameList />' >"$gamelist"
 done
+
+# The automatic login on tty1 starts ES-DE, which keeps both of the VM's
+# processors busy, since it has no graphics card.
+install -d /etc/systemd/system/getty@tty1.service.d
+printf '[Unit]\nConditionVirtualization=no\n' >/etc/systemd/system/getty@tty1.service.d/99-skip-in-vm.conf
+systemctl daemon-reload

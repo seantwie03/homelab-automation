@@ -8,7 +8,7 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 - `hardware/kslauncher.toml` — Bare-metal rendering config that reuses the exact same `.ks.j2` templates with real `/dev/disk/by-id/...` disks, DHCP, and no test SSH keys. Render only; never pass to `kslauncher create`.
 - `kickstarts/workstation-kde.ks.j2` — Shared Fedora KDE workstation template (11-subvolume btrfs layout and nested home subvolumes from [`docs/fedora-install-snapper-support.md`](../docs/fedora-install-snapper-support.md)).
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).
-- `stand-ins/HOST.sh` — Creates empty stand-ins for data that a host has and its playbook expects, such as `/srv/tier1` and `/srv/tier2` on `odroidh3plus`. `vm-test.py bootstrap` runs it in the VM.
+- `stand-ins/HOST.sh` — Creates empty stand-ins for data that a host has and its playbook expects, such as `/srv/tier1` and `/srv/tier2` on `odroidh3plus`. `vm-test.py bootstrap` runs it in the VM. On `odroidh3plus`, it also turns off the login on tty1, which would start ES-DE.
 - `vm-test.py` — The command that prepares VMs and runs playbooks in them. Its code is in `vm_runner.py`, built on `kslauncher`, `ssh`, and `rsync`. It runs `kslauncher setup-ssh`, so your SSH key is added when it is missing.
 - `callback_plugins/vm_report.py` — An Ansible plugin with which `vm-test.py` learns which tasks changed something or failed.
 - `tests/` — Unit tests of that code. They need no VM. Their settings, and those of the format, lint, and type checks, are in `pyproject.toml`, `uv.lock`, and `mise.toml` at the top of the repository, and cover all of its Python code.
@@ -75,6 +75,16 @@ h k console desktop25-kde-vm
 - **`--role NAME`** runs one role, and can be repeated. The role gets the playbook's variables and its own, and its dependencies run too, as does `core`, which sets facts that other roles use. It also works for a role that the host's playbook lacks. Other roles do not run, so a role that silently relies on one can pass alone and fail on a new host, or the reverse. Only the whole playbook shows that.
 - **`--pre-tasks`** runs only the playbook's `pre_tasks`, such as temporary cleanup tasks.
 - **Exit status:** 0 for success, 1 for bad input, 2 for wrong arguments or a missing program, and 3 if a command or playbook failed or a second run changed something.
+
+## Testing ES-DE
+
+ES-DE does not start in `odroidh3plus-retroarch-vm`, because it keeps both of the VM's processors busy. To start it, allow the login on tty1 again, as root in the VM, and open the graphical console:
+
+```sh
+rm /etc/systemd/system/getty@tty1.service.d/99-skip-in-vm.conf
+systemctl daemon-reload
+systemctl start getty@tty1
+```
 
 ## Changing vm-test.py
 
