@@ -16,6 +16,49 @@
         path: /etc/logrotate.d/ansible-pull
         state: absent
 
+    - name: former wayscriber package and repository are absent
+      block:
+        # The package does not disable its service when it is removed.
+        - name: former wayscriber service does not start with graphical sessions
+          ansible.builtin.file:
+            path: /etc/systemd/user/graphical-session.target.wants/wayscriber.service
+            state: absent
+
+        - name: former wayscriber packages are absent
+          ansible.builtin.package:
+            name:
+              - wayscriber
+              - wayscriber-configurator
+            state: absent
+
+        - name: former wayscriber repository is absent
+          ansible.builtin.yum_repository:
+            name: wayscriber
+            state: absent
+
+        - name: former wayscriber repository key is absent
+          ansible.builtin.rpm_key:
+            key: 4489BCBB3CB130533709175F027B1C752E38957A
+            state: absent
+
+        - name: former wayscriber repository key file is absent
+          ansible.builtin.file:
+            path: /etc/pki/rpm-gpg/RPM-GPG-KEY-wayscriber
+            state: absent
+
+        - name: former wayscriber configuration directory is found
+          ansible.builtin.stat:
+            path: /home/{{ user }}/.config/wayscriber
+          register: wayscriber_former_config
+
+        # A symlink cannot replace it. It stays beside the symlink, to be deleted by
+        # hand.
+        - name: former wayscriber configuration directory is renamed to wayscriber.old
+          ansible.builtin.command:
+            cmd: mv --no-target-directory /home/{{ user }}/.config/wayscriber /home/{{ user }}/.config/wayscriber.old
+            creates: /home/{{ user }}/.config/wayscriber.old
+          when: wayscriber_former_config.stat.isdir | default(false)
+
   roles:
     - role: ansible_pull
     - role: dnf

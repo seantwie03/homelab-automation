@@ -23,7 +23,7 @@ A task that handles a secret needs `no_log: true`, or the secret is in the repor
 
 ## Testing with h
 
-`h test [n] [playbook]` runs a playbook from the working directory, `n` times, and prints a summary after each run. It stops at the first run that fails, and exits with that run's status. With an `n` of 2 or more, it also exits with an error if the last run still changed something, so `h test 2 && h commit` commits only what a second run leaves alone. Suspend is blocked during a run, as it is for the service.
+`h test [n] [playbook]` runs a playbook from the working directory, `n` times. It stops at the first run that fails, and exits with that run's status. At the end, it prints the summaries of all runs together. With an `n` of 2 or more, it also exits with an error if the last run still changed something, so `h test 2 && h commit` commits only what a second run leaves alone. Suspend is blocked during a run, as it is for the service.
 
 `h logs [n]` opens the same summary for the newest `n` runs, and then their logs.
 

@@ -1,0 +1,60 @@
+# Screen annotation for presentations. Every launch starts with an empty screen,
+# a red pen, and no visible UI; Escape discards the drawing and quits.
+#
+# Settings that are not here keep their defaults, which are listed in
+# /usr/local/lib/wayscriber/current/usr/share/doc/wayscriber/config.example.toml
+
+config_revision = 3
+
+[keybindings]
+# Shows or hides the whole UI, for this run only. The default F9 action,
+# toggle_toolbar, would also show the toolbar at the next launch.
+toggle_focus_mode = ["F9"]
+toggle_toolbar = []
+cycle_toolbar_display = []
+# F is the pen, and R and B are red and blue, by default.
+select_arrow_tool = ["A"]
+select_rect_tool = ["S"]
+select_live_shape_tool = []
+
+[drawing]
+default_color = "red"
+default_thickness = 5.0
+# A color key applies to every tool, not only to the current one.
+share_tool_color = true
+drag_tool = "pen"
+shift_drag_tool = "arrow"
+ctrl_drag_tool = "rect"
+ctrl_shift_drag_tool = "line"
+
+[drawing.drag_tools.right]
+drag_tool = "pen"
+drag_color = "blue"
+
+[ui]
+show_status_bar = false
+show_floating_badge = false
+show_toolbar_hint = false
+show_capabilities_warning = false
+show_onboarding_hints = false
+
+[ui.toolbar]
+# The GTK toolbar takes the keyboard focus in Plasma, so that the first Escape
+# only leaves the toolbar.
+backend = "builtin"
+top_pinned = false
+show_zoom_chip = false
+idle_fade = false
+
+[session]
+persist_transparent = false
+persist_whiteboard = false
+persist_blackboard = false
+persist_history = false
+restore_tool_state = false
+autosave_enabled = false
+
+[updates]
+# The gui role pins the version.
+check = false
+notify = false

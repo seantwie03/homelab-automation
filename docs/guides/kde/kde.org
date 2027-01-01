@@ -12,6 +12,8 @@
   - Shortcuts
     - Konsole
       - Launch: Unchecked
+    - Wayscriber: Add New --> Application --> Wayscriber
+      - Launch: F4
 - Display & Monitor
   - Night Light
     - Switching times: Sunrise and sunset

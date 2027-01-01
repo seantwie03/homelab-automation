@@ -113,6 +113,7 @@ and update any content made inaccurate by the change.
   - Good: `btrbk is installed`
   - Bad: `Ensure btrbk is installed` or `Install btrbk`
 - The name of a task or handler never contains the word `changed`, so that searching a log for it finds only changes.
+- One-off removal and migration tasks, such as removing a package that a role no longer installs, go in `pre_tasks` of each playbook whose hosts need them, never in a role. In a playbook they get noticed and deleted once every host has run them, while in a role they stay and slow down every run. Test them with `vms/vm-test.py apply --pre-tasks VM`, since `--role` skips them.
 - File modes use **unquoted octal**: `0755` not `'0755'` or `755`.
 - **Do not quote strings** unless required. Quotes are required when the value starts with a Jinja2 variable (`"{{ var }}/path"`), starts with a YAML special character, or is a boolean/number that must be treated as a string.
   - Good: `state: present`, `dest: /home/{{ user }}/.config`
@@ -198,7 +199,7 @@ When adding a DNF/YUM repository that uses a remote RPM signing key:
 - Keep `gpgcheck: true`; use `repo_gpgcheck: true` when the upstream repository supports signed metadata.
 - Update the role README with signing key rotation instructions: fetch command, fingerprint inspection command, and the task file/fingerprint value to update.
 
-Reference implementation: `roles/apps/gui/tasks/wayscriber.yml`.
+Reference implementation: `roles/apps/gui/tasks/google_chrome.yml`.
 
 If the vendor's package writes the repository file itself, a file of our own changes back and forth with every update. Install an identical copy of the package's file instead, and put the settings above in `/etc/dnf/repos.override.d/<name>.repo`, which DNF 5 applies on top. Reference implementation: `roles/apps/onepassword/tasks/main.yml`.
 

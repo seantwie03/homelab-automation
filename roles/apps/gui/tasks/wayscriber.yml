@@ -1,44 +1,24 @@
 ---
-- name: wayscriber repository is configured
-  block:
-    - name: wayscriber repository key file is installed
-      ansible.builtin.copy:
-        src: wayscriber.asc
-        dest: /etc/pki/rpm-gpg/RPM-GPG-KEY-wayscriber
-        owner: root
-        group: root
-        mode: 0644
-
-    - name: wayscriber repository key is installed
-      ansible.builtin.rpm_key:
-        key: /etc/pki/rpm-gpg/RPM-GPG-KEY-wayscriber
-        fingerprint: 4489BCBB3CB130533709175F027B1C752E38957A
-        state: present
-
-    - name: wayscriber repository is enabled
-      ansible.builtin.yum_repository:
-        name: wayscriber
-        description: Wayscriber Repo
-        baseurl: https://wayscriber.com/rpm
-        enabled: true
-        gpgcheck: true
-        repo_gpgcheck: true
-        gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-wayscriber
-        skip_if_unavailable: true
-
-- name: wayscriber is installed
+- name: wayscriber dependencies are installed
   ansible.builtin.package:
-    name: wayscriber
+    name:
+      - gtk4
+      - libadwaita # the configurator
+      - wl-clipboard
     state: present
 
-- name: wayscriber configurator is installed
-  ansible.builtin.package:
-    name: wayscriber-configurator
-    state: present
+- name: wayscriber and its configurator are installed into /usr/local
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: versioned_install
+  vars:
+    versioned_install_tools: "{{ wayscriber_versioned_tools }}"
 
-# For every user, since a user's own systemd is not running before they log in.
-- name: wayscriber service starts with graphical sessions
-  ansible.builtin.systemd:
-    name: wayscriber.service
-    enabled: true
-    scope: global
+- name: wayscriber dotfiles directory is symlinked
+  ansible.builtin.file:
+    src: "{{ dotfiles_path }}/wayscriber"
+    dest: /home/{{ user }}/.config/wayscriber
+    state: link
+    follow: false
+    owner: "{{ user }}"
+    group: "{{ user }}"

@@ -35,34 +35,28 @@ Use the full fingerprint with no spaces, for example:
 fingerprint: eb4c1bfd4f042f6dddccec917721f63bd38b4796
 ```
 
-## Wayscriber Signing Key Rotation
+## Wayscriber
 
-The Wayscriber RPM signing key is checked into this role and deployed to `/etc/pki/rpm-gpg/RPM-GPG-KEY-wayscriber`.
-The DNF repository uses that local key file instead of the upstream key URL so unattended updates cannot automatically trust a rotated remote key.
+[Wayscriber](https://github.com/devmobasa/wayscriber) draws on the screen during presentations. Its configuration is [`dotfiles/wayscriber/config.toml`](../../../dotfiles/wayscriber/config.toml). A global shortcut, set by hand as [`kde.org`](../../../docs/guides/kde/kde.org) describes, launches it with `wayscriber --active`. It does not run in the background.
 
-If Wayscriber rotates its RPM signing key, package updates may fail until this role is updated.
-This is intentional: the playbook pins the trusted key fingerprint, and DNF is configured to use only the local key file managed by this repo.
+It opens on the monitor with the pointer, with nothing visible, and takes the mouse and keyboard until it closes:
 
-To update the trusted key:
+- Drag: red pen. With the right button: blue pen.
+- Shift+drag: arrow. Ctrl+drag: box. Ctrl+Shift+drag: straight line.
+- `A`, `S`, and `F` switch to the arrow, the box, and the pen. `B` and `R` switch to blue and red.
+- `E` clears the screen, and Ctrl+Z undoes.
+- `F9` shows or hides the toolbar, with the other tools and colors. `F1` lists all keys.
+- Escape discards the drawing and quits. The next launch starts empty, in red, without the toolbar.
+
+In a call or a recording, share the whole screen. Sharing one window leaves the drawing out.
+
+The `pinned_install` role installs Wayscriber and its configurator. To update them, change the version, URL, and checksum of both in `wayscriber_versioned_tools` in `vars/main.yml`. Print the new checksums with:
 
 ```sh
-curl -fsSL \
-    https://wayscriber.com/rpm/RPM-GPG-KEY-wayscriber.asc \
-    -o roles/apps/gui/files/wayscriber.asc
+gh api repos/devmobasa/wayscriber/releases/latest --jq '.assets[] | "\(.name) \(.digest)"'
 ```
 
-Inspect the new fingerprint:
-
-```sh
-gpg --show-keys --with-fingerprint roles/apps/gui/files/wayscriber.asc
-```
-
-Update the `fingerprint` value in `roles/apps/gui/tasks/wayscriber.yml` to match the new key.
-Use the full fingerprint with no spaces, for example:
-
-```yaml
-fingerprint: 4489BCBB3CB130533709175F027B1C752E38957A
-```
+Then check that Escape still closes it while the toolbar is visible, and that the next launch is empty.
 
 ## Zoom Updates
 

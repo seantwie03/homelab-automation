@@ -399,10 +399,24 @@ Tried in `desktop25-kde-vm` 2027-01-01, over TCP and IPv4, with network namespac
 
 The `gui` role installs Wayscriber, but it does not yet work the way presentations need.
 
-- [ ] Write down what presentations need from it, such as how drawing starts and stops, which tools and colors are in reach, and what happens to drawings between slides, and what Wayscriber does instead today.
-- [ ] Try to close each gap with Wayscriber's configuration. In Plasma, F4 toggles its overlay.
-- [ ] Once it works, keep `~/.config/wayscriber/config.toml` in `dotfiles/`, which holds no copy of it today, and have the `gui` role link it. Record the shortcut too, which is set by hand in System Settings.
-- [ ] If Wayscriber cannot do it, compare other annotation tools that work in Plasma on Wayland, and replace it or remove it from the role.
+I'm not married to wayscriber if there is a different tool that gives me the workflow I want, but I will describe the workflow in a wayscriber-ish way because that is what I know.
+
+- I press a global keybinding (we'll add it to the KDE.org manual settings)
+- App launches, no visible change until I start drawing. No UI or anything -- or UI appears on other monitor if there is one attached.
+- I can immediately start drawing, default click is free hand red line
+- I can easily access arrow, blue line and box by pressing a key or holding a modifier
+- I can press a key to show the GUI and select other colors/shapes/etc.
+- I press ESC and the screen is cleared and the app is closed or minimized or whatever
+- Next time I press the global keybinding the app launches clean no previous marks
+- All this must work while in a zoom call or (future) obs screen recording.
+
+Research the available tools. If the newest version of wayscribe can handle that workflow, let's continue to use it. If another app can do that workflow more easily, let's switch. If we stay with wayscriber, I probably want to migrate it to pinned_install instead of the repo approach.
+
+- [x] Decided 2027-01-01: keep Wayscriber. Version 0.9.34 does all of this with configuration alone. Inkpane comes closest otherwise, with the same keys and an Escape that clears the screen, but it is two months old and has almost no users. MagicScribe has no arrow, Glaze only a brush and an eraser, and Gromit-MPX needs XWayland.
+- [x] `dotfiles/wayscriber/config.toml` has the configuration, and the `gui` role's README the keys. The `gui` role installs Wayscriber with `pinned_install`, and removes the former package, repository, signing key, and background service. Tried 2027-01-01 in a virtual Plasma desktop with two monitors, also over a fullscreen browser and in a screen recording by Spectacle. The role was tested in `desktop25-kde-vm`.
+- [ ] On each desktop, after `h test 2`: log out and in, which ends the former background service, and set the shortcut as [`kde.org`](docs/guides/kde/kde.org) describes. Delete `~/.config/wayscriber.old`, if there is one.
+- [ ] Try it in a Zoom call that shares the whole screen, and later in OBS.
+- [ ] Once every desktop has run it, delete the removal block from `pre_tasks` in `desktop22.yml`, `desktop25.yml`, and `x1carbon18.yml`.
 
 ## 11. Coding agents
 

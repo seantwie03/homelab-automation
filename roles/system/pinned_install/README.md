@@ -133,7 +133,7 @@ After installing every tool in its list, the role removes the links it made that
 
 ## Removing
 
-The role's `remove` entry point removes tools it installed, by name: each one's directory, `/usr/local/lib/<name>`, and its links. To remove a tool, take it out of its caller's list, and have the caller include the entry point:
+The role's `remove` entry point removes tools it installed, by name: each one's directory, `/usr/local/lib/<name>`, and its links. To remove a tool, take it out of its caller's list, and include the entry point in `pre_tasks` of each playbook that uses the caller:
 
 ```yaml
 - name: agg is removed

@@ -31,14 +31,16 @@ Btrfs free-space result. The downloaded RPM is still verified against the
 SHA-256 checksum pinned in `defaults/main.yml`. This is a known problem with
 upstream Zoom's package. Nothing can be done by the user to fix this issue.
 
-Wayscriber, the screen annotation tool, runs as a user service in graphical sessions:
+Wayscriber, the screen annotation tool, comes from `/usr/local`, and does not run in the background:
 
 ```sh
-systemctl --user status wayscriber.service --no-pager
-journalctl --user -u wayscriber.service -b --no-pager
+readlink -f /usr/local/bin/wayscriber ~/.config/wayscriber
+wayscriber --version
+rpm -q wayscriber
+systemctl --user is-enabled wayscriber.service
 ```
 
-Expected: the service is enabled and active. It starts at the first login after it is installed.
+Expected: the first path is under `/usr/local/lib/wayscriber`, the second is `/opt/homelab-automation/dotfiles/wayscriber`, the version is the one in `vars/main.yml`, and neither the package nor the service exists.
 
 Solaar should not start at login:
 

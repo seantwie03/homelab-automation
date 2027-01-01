@@ -1,3 +1,30 @@
 ---
 playbook_path: /opt/homelab-automation
 dotfiles_path: "{{ playbook_path }}/dotfiles"
+
+# Release builds in /usr/local, installed by the pinned_install role, whose
+# README describes each field. Change both versions, URLs, and checksums
+# together, as the role's README describes.
+wayscriber_versioned_tools:
+  - name: wayscriber
+    version: 0.9.34
+    url: https://github.com/devmobasa/wayscriber/releases/download/v0.9.34/wayscriber-v0.9.34-linux-x86_64.tar.gz
+    checksum: sha256:af1bd6fd2b067a5f3aee70646df5be51e6b18e00e7839a8342cac87b858418df
+    format: tar
+    strip: 1
+    links:
+      - {command: wayscriber, path: usr/bin/wayscriber}
+    integration_links:
+      - {src: usr/share/applications/wayscriber.desktop, dest: applications/wayscriber.desktop}
+      - {src: usr/share/icons/hicolor/scalable/apps/wayscriber.svg, dest: icons/hicolor/scalable/apps/wayscriber.svg}
+  - name: wayscriber-configurator
+    version: 0.9.34
+    url: https://github.com/devmobasa/wayscriber/releases/download/v0.9.34/wayscriber-configurator-v0.9.34-linux-x86_64.tar.gz
+    checksum: sha256:6fc7418efad4556babe8a522c0d05d10fd3f70d16a3d340ea98be6e85e0084b4
+    format: tar
+    strip: 1
+    links:
+      - {command: wayscriber-configurator, path: usr/bin/wayscriber-configurator}
+    integration_links:
+      - {src: usr/share/applications/wayscriber-configurator.desktop, dest: applications/wayscriber-configurator.desktop}
+      - {src: usr/share/icons/hicolor/scalable/apps/wayscriber-configurator.svg, dest: icons/hicolor/scalable/apps/wayscriber-configurator.svg}

@@ -79,9 +79,11 @@ count_changed_tasks() {
     tail -n 1 "$1" 2>/dev/null | jq --raw-input 'fromjson? | select(.status == "totals").changed'
 }
 
-# Runs a playbook COUNT times, and stops at the first run that fails.
+# Runs a playbook COUNT times, and stops at the first run that fails. Then prints
+# the summaries of all runs together, so that none is lost in a later run's output.
 test_playbook() {
-    local _count="$1" _playbook="$2" _number _run _status _changed _comparison="" _interrupted=""
+    local _count="$1" _playbook="$2" _number _run _status _changed _comparison="" _interrupted="" _log
+    local _logs=()
     local _settings=(
         PYTHONUNBUFFERED=True
         ANSIBLE_CALLBACK_PLUGINS="${AUTOMATION_DIR}/callback_plugins"
@@ -117,19 +119,26 @@ test_playbook() {
             _status=130
         fi
 
-        echo
-        write_run_summary "${_run}.log"
-        echo
+        _logs+=("${_run}.log")
         _changed="$(count_changed_tasks "${_run}.jsonl")"
         if [ "$_status" -eq 0 ] && [ -z "$_changed" ]; then
             _status=1
         fi
         if [ "$_status" -ne 0 ]; then
-            echo "Run ${_number} failed with exit status ${_status}." >&2
-            return "$_status"
+            break
         fi
         _comparison+="Run ${_number}: ${_changed} change$([ "$_changed" -eq 1 ] || echo s). "
     done
+
+    echo
+    for _log in "${_logs[@]}"; do
+        write_run_summary "$_log"
+        echo
+    done
+    if [ "$_status" -ne 0 ]; then
+        echo "Run ${_number} failed with exit status ${_status}." >&2
+        return "$_status"
+    fi
 
     if [ "$_count" -gt 1 ]; then
         echo "${_comparison% }"
