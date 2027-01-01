@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 1 is in progress, and has four parts: part 1, the roles, is done on desktop22 2026-12-31, part 2, SSH keys in `kslauncher`, is done 2026-12-31, and so is part 3, the VMs. The other two workstations follow in part 4.
+Status, 2027-01-01: steps 1 to 7 are finished, and the agent user is on all three workstations. Of the later ideas, graphical programs are written and tested in a VM, and SSH between workstations is rejected. `vm-centric-workflow.md`, which was paused for this plan, can go on.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -25,7 +25,7 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 
 ## Steps
 
-### 1. [ ] Let the agent run test VMs
+### 1. [x] Let the agent run test VMs
 
 Both users have to be able to work on the same VM, so the VMs stay in the system's libvirt, where `kslauncher` creates them now. The VMs' contents need no protection from the agent, and can be recreated. The host does: whoever can define a VM in the system's libvirt can attach any file or disk of the host to it, `sean`'s home directory included, which gets around the agent user.
 
@@ -75,12 +75,7 @@ What these do not cover: a script, or libvirt's Python bindings, that attaches a
 
 #### Part 4: the other workstations
 
-On desktop25 and x1carbon18:
-
-- [ ] Look for VMs that the hook would refuse, with a disk or ISO outside `/var/lib/libvirt/images`, such as in `/var/lib/libvirt/isos`.
-- [ ] Apply the playbook twice, and restart the agent user's systemd manager.
-- [ ] Clone `kslauncher` into `/srv/s`, and install it for both users, as the `agent_user` role's README describes. Run the check script.
-- [ ] Create a VM.
+Decided 2026-12-31: `sean` considers this done, and the separate checks on desktop25 and x1carbon18 are skipped. If a VM there does not start, look for a disk or ISO outside `/var/lib/libvirt/images`, which the hook refuses.
 
 Later, once `kslauncher` changes less: publish releases from CI, and install them with `pinned_install`.
 
@@ -99,7 +94,7 @@ Rejected:
 - [x] Done on desktop25 2026-12-30: both shares mount and unmount in the new place, and its `pre_tasks` are deleted.
 - [x] Done on desktop22 and x1carbon18 2026-12-30: their playbooks ran without failures, and their `pre_tasks` are deleted. On odroidh3plus, `/srv/tier1` and `/srv/tier2` are the real directories, and stay where they are.
 
-### 3. [ ] The agent user and the shared directories
+### 3. [x] The agent user and the shared directories
 
 The first part includes the wrapper, the `sudo` rule, and lingering, so that a script can repeat the spike's tests as the agent user.
 
@@ -118,7 +113,7 @@ The first part includes the wrapper, the `sudo` rule, and lingering, so that a s
 - [x] Keep agent-shell's transcripts, `.agent-shell`, out of Syncthing, done 2026-12-30: the `syncthing` role writes `.stignore` in each folder.
 - [x] Add the role to desktop22 and x1carbon18, in their playbooks since 2026-12-30. It has to run before their org files move, so that the files inherit the ACL. odroidh3plus does not get the role, since no coding happens there.
 - [x] Run the check script on both, done 2026-12-30.
-- [ ] Move projects from `~/s` when they are next worked on. Files that are moved in, rather than created there, need the repair command from the role's README.
+- Dropped 2026-12-31 as a step: moving projects from `~/s`. Files that are moved in, rather than created there, need the repair command from the role's README.
 
 **Done when:** the check script passes on each workstation, a file that arrives through Syncthing is writable by both users, a change syncs both ways, and btrbk keeps the few snapshots intended.
 
@@ -182,14 +177,14 @@ Part 2, the harnesses:
 - [x] Found: Antigravity's file tools create files that `sean` cannot edit. The `agent_user` role adds a hook that corrects that.
 - [x] Restart Emacs and use both harnesses in the graphical Emacs. Done on all three workstations 2026-12-30.
 
-### 6. [ ] `claude` and `agy` in a terminal
+### 6. [x] `claude` and `agy` in a terminal
 
 - [x] Aliases for `sean` in `dotfiles/bash/.bash_aliases` run both through the wrapper. `\claude` and `\agy` run the real command as `sean`. They have to be aliases: a backslash does not skip a function, checked 2026-12-30.
 - [x] In a directory that `dev-bot3246` cannot enter, the wrapper prints an error and does not start the harness.
 - [x] The wrapper has a terminal mode, which it uses when standard input and output are a terminal. It uses `systemd-run --pty`, and passes on `TERM` and `COLORTERM`. Found 2026-12-31: `systemd-run --pty` also works in the background of a script, since it stays in the terminal's foreground process group. So both modes share the same code for stopping, and a `TERM` to the wrapper takes effect at once.
 - [x] Decided 2026-12-30: the aliases are defined only where `agent-run` exists. On a host without the agent user, such as odroidh3plus or the work machine, `claude` and `agy` keep running the real commands.
 - [x] Tested in `desktop25-kde-vm` 2026-12-31, with everything under "Done when", and the check script has new checks for the terminal. Both harnesses were tested up to their first screen, since nobody is signed in there.
-- [ ] Apply it on the three workstations, and use both harnesses in Kitty.
+- [x] Applied on desktop22 2026-12-31. Decided then: no separate test in Kitty on each workstation.
 
 **Done when:** in a VM, both start as `dev-bot3246` in a project, and print the error in `/home/sean`. `\claude` runs as `sean`. Ctrl-C, resizing the window, and colors work, and closing the terminal leaves nothing running.
 
@@ -201,9 +196,10 @@ Part 2, the harnesses:
 
 ### Later, if wanted
 
-- [ ] agent-kwin, so that the agent can use a browser and other graphical programs without `sean`'s logins. First test whether it works for a user without a graphical login.
-- [ ] SSH between hosts as `dev-bot3246`, so that an agent on one host can check the others, proposed 2026-12-30. An agent on desktop25 could not confirm a playbook run on desktop22 and x1carbon18. The user has the same limited access on every host, so a login gives an agent no more rights than it has on its own host. What it adds is reach: a confused agent could then damage `/srv/s` on every host, including work that is not pushed, not only on one. Before allowing it:
-  - Only the workstations take part. Decided 2026-12-30: odroidh3plus does not get the user.
-  - Consider which hosts may log in to which. Checking the workstations from one of them may be enough.
-  - Each host has a key of its own, made on that host and readable only by the user, and the role installs the public keys and the known host keys. The user has no password, and stays without one.
-  - Checks that need root, such as `btrbk list snapshots`, still have to be run by `sean`.
+- [ ] agent-kwin, so that the agent can use a browser and other graphical programs without `sean`'s logins.
+  - [x] It works for a user without a graphical login, tested in `desktop25-kde-vm` 2026-12-31 with SELinux enforcing: an agent opened Chrome, pressed a button on a page by its name, and took a screenshot.
+  - [x] Found: finding things by name needs agent-kwin's workaround for Fedora's SELinux policy, which the `agent_user` role sets.
+  - [x] The role installs a pinned version. Agents use its command, not its MCP server, whose 29 tools would take up context in every session.
+  - [ ] Apply it on the three workstations.
+
+Rejected 2027-01-01: SSH between the workstations as `dev-bot3246`, so that an agent on one can check the others. It would need an SSH server on each workstation, and odroidh3plus, the host most worth checking, does not have the user. `sean` starts an agent on the host to check instead.

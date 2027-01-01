@@ -194,6 +194,17 @@ expect_ok "antigravity's hook shares the files it creates" agent 'mkdir -m 750 a
     grep -q antigravity-share-file ~/.gemini/config/hooks.json'
 expect_ok "user edits them" me 'echo two >>agy/f && echo two >agy/new'
 
+echo "== Graphical programs"
+if agent 'command -v agent-kwin' >/dev/null 2>&1; then
+    # In one agent-run, since the desktop stops when agent-run does. Without the
+    # accessibility service, which finds things by name, "element query" fails.
+    in_desktop() { agent "agent-kwin session start && $1; status=\$?; agent-kwin session stop; exit \$status"; }
+    expect_ok "a virtual desktop starts and makes screenshots" in_desktop 'agent-kwin screen capture'
+    expect_ok "its accessibility service works" in_desktop 'agent-kwin element query'
+else
+    echo "skip  agent-kwin is not installed"
+fi
+
 echo "== Terminal"
 # Runs a command in a new terminal. Without input, it closes the terminal when
 # the command prints "ready".

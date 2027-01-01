@@ -75,6 +75,16 @@ In a terminal, aliases in `dotfiles/bash/.bash_aliases` run `claude` and `agy` t
 
 You sign in to each harness once, by hand. The agent user has its own logins; do not copy yours.
 
+## Graphical Programs
+
+On a graphical host, the role installs [agent-kwin](https://github.com/isac322/agent-kwin), with which an agent starts a virtual KWin desktop, runs a browser or another program in it, finds buttons and text by name, clicks, types, and takes screenshots. The desktop is not shown anywhere, and needs no graphical login. The agent uses the command, which both harnesses can, instead of agent-kwin's MCP server, whose 29 tools would take up context in every session. The instructions for every project say how to start.
+
+agent-kwin is no sandbox: programs run with the agent user's access. That is what makes it usable here, since the agent user's browser has none of `user`'s logins or cookies. Do not sign in to an account there that an agent should not use.
+
+Fedora's SELinux policy does not let the virtual desktop start the accessibility service, so the role sets `AGENT_KWIN_ATSPI_DIRECT_START` for everything that `agent-run` starts. Without it, screenshots work, but finding things by name does not.
+
+To update it, take the new version's checksum from `SHA256SUMS` of the [release](https://github.com/isac322/agent-kwin/releases), and change both in `vars/main.yml`.
+
 ## Test VMs
 
 `vms/vm-test.py` needs [`kslauncher`](https://github.com/seantwie03/kslauncher), which no role installs, since it still changes often. Install it once per host, for each of the two users, from a clone that both can edit. As `user`:
@@ -100,7 +110,7 @@ The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/
 roles/system/agent_user/scripts/check-agent-user.sh
 ```
 
-Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, running in a terminal, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It also checks that libvirt's hook refuses a VM, and that the harnesses' hook refuses a `virsh` command, and that only `user` can define a storage pool. Without `kslauncher`, it prints a warning with the command that installs it. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
+Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, running in a terminal, graphical programs, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It also checks that libvirt's hook refuses a VM, and that the harnesses' hook refuses a `virsh` command, and that only `user` can define a storage pool. Without `kslauncher`, it prints a warning with the command that installs it. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
 
 ## Role Variables
 
@@ -130,7 +140,7 @@ Remove the user, and what the role installed for it:
 ```sh
 sudo userdel --remove AGENT_USER
 sudo rm /etc/sudoers.d/agent-user /usr/local/bin/agent-run /usr/local/libexec/{antigravity-share-file,refuse-libvirt-commands}
-sudo rm -r /etc/systemd/user/agent-run-.service.d
+sudo rm -r /etc/systemd/user/agent-run-.service.d /usr/local/lib/agent-kwin /usr/local/bin/agent-kwin
 sudo sed -i '/BEGIN ANSIBLE MANAGED BLOCK agent_user$/,/END ANSIBLE MANAGED BLOCK agent_user$/d' /etc/gitconfig
 ```
 

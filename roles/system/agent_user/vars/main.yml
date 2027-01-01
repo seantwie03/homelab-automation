@@ -1,2 +1,16 @@
 ---
 playbook_path: /opt/homelab-automation
+
+# Lets an agent use a browser and other graphical programs in a virtual KWin
+# session. Installed by the pinned_install role. To update it, change the version
+# and checksum together, as README.md shows.
+agent_kwin_version: 1.1.0
+agent_kwin_pinned_tools:
+  - name: agent-kwin
+    version: "{{ agent_kwin_version }}"
+    url: https://github.com/isac322/agent-kwin/releases/download/v{{ agent_kwin_version }}/agent-kwin-{{ agent_kwin_version }}-x86_64-linux-gnu.tar.gz
+    checksum: sha256:857a3956226de386205faa01fca702d126428b48ac61c50ab73fe4fe02ec15ed
+    format: tar
+    strip: 1
+    links:
+      - {command: agent-kwin, path: agent-kwin}

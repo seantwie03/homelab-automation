@@ -1,0 +1,30 @@
+---
+- name: packages that agent-kwin needs are installed
+  ansible.builtin.package:
+    name:
+      - at-spi2-core
+      - dbus-daemon
+      - kwin
+      - qt6-qtwayland
+    state: present
+
+- name: agent-kwin is installed
+  ansible.builtin.include_role:
+    name: pinned_install
+    tasks_from: versioned_install
+  vars:
+    versioned_install_tools: "{{ agent_kwin_pinned_tools }}"
+
+# Fedora's SELinux policy does not let a virtual session's D-Bus start the
+# accessibility service, which agent-kwin finds buttons and text with. With this,
+# agent-kwin starts it itself.
+- name: agent-kwin starts the accessibility service itself
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible.
+      [Service]
+      Environment=AGENT_KWIN_ATSPI_DIRECT_START=1
+    dest: /etc/systemd/user/agent-run-.service.d/agent-kwin.conf
+    owner: root
+    group: root
+    mode: 0644
