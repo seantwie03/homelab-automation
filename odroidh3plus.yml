@@ -22,6 +22,42 @@
         subvolumes:
           - .
 
+  # Temporary: removes what the orbit role installed. Delete these once they have
+  # run on odroidh3plus.
+  pre_tasks:
+    - name: orbit.service's unit file is looked up
+      ansible.builtin.stat:
+        path: /home/{{ user }}/.config/systemd/user/orbit.service
+      register: orbit_unit
+
+    - name: orbit.service is stopped and disabled
+      ansible.builtin.systemd:
+        name: orbit.service
+        state: stopped
+        enabled: false
+        scope: user
+      become: true
+      become_user: "{{ user }}"
+      environment:
+        XDG_RUNTIME_DIR: /run/user/{{ uid }}
+      when: orbit_unit.stat.exists
+
+    - name: orbit's files are absent
+      ansible.builtin.file:
+        path: /home/{{ user }}/{{ item }}
+        state: absent
+      loop:
+        - .config/systemd/user/orbit.service
+        - .config/orbit
+        - .local/share/orbit/backend
+
+    - name: 8787 is closed in the firewall
+      ansible.posix.firewalld:
+        port: 8787/tcp
+        permanent: true
+        immediate: true
+        state: disabled
+
   roles:
     - role: ansible_pull
     - role: dnf
@@ -30,7 +66,7 @@
     - role: cli
     - role: claude_code
     - role: antigravity
-    - role: orbit
+    - role: emacs
     - role: retrogaming
       vars:
         user: retrogaming

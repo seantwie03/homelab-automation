@@ -169,7 +169,7 @@ sudo dnf install python3-libdnf5 python3-pip git wget hostname
 sudo git clone https://github.com/seantwie03/homelab-automation.git /opt/homelab-automation
 version=$(sed -n 's/^ansible_pip_version: "\(.*\)"$/\1/p' /opt/homelab-automation/roles/system/ansible_pull/defaults/main.yml)
 sudo python3 -m pip install "ansible-core~=$version"
-sudo ansible-galaxy collection install -r /opt/homelab-automation/collections/requirements.yml
+sudo ansible-galaxy collection install -r /opt/homelab-automation/collections/requirements.yml -p /usr/share/ansible/collections
 sudo ansible-pull \
     --limit localhost \
     --directory /opt/homelab-automation \

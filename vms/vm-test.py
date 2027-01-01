@@ -16,10 +16,12 @@ from pathlib import Path
 VMS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = VMS_DIR.parent
 FLEET_CONFIG = VMS_DIR / "kslauncher.toml"
+STAND_INS_DIR = VMS_DIR / "stand-ins"
 ANSIBLE_PULL_DEFAULTS = REPO_ROOT / "roles/system/ansible_pull/defaults/main.yml"
 COLLECTIONS_REQUIREMENTS = REPO_ROOT / "collections/requirements.yml"
-LOCAL_COLLECTIONS_ROOT = Path.home() / ".ansible/collections/ansible_collections"
-REMOTE_COLLECTIONS_ROOT = "/root/.ansible/collections/ansible_collections"
+# The ansible_pull role installs the collections there, on the host and in the VM.
+COLLECTIONS_DIR = Path("/usr/share/ansible/collections")
+COLLECTIONS_ROOT = COLLECTIONS_DIR / "ansible_collections"
 REMOTE_REPO = "/opt/homelab-automation"
 
 SKIP_IN_VM_UNITS = (
@@ -150,7 +152,7 @@ def read_required_collections() -> list[tuple[str, str]]:
 
 
 def resolve_local_collections(
-    collections_root: Path = LOCAL_COLLECTIONS_ROOT,
+    collections_root: Path = COLLECTIONS_ROOT,
 ) -> list[str] | None:
     """Return relative ns/name paths if all pinned collections and deps exist locally."""
     required = read_required_collections()
@@ -181,29 +183,29 @@ def resolve_local_collections(
 
 
 def install_collections(target: VmTarget) -> None:
-    """Sync pinned Ansible collections from the local cache, or install from Galaxy."""
+    """Sync pinned Ansible collections from this host, or install from Galaxy."""
     local_rel_paths = resolve_local_collections()
     if local_rel_paths is not None:
         print(
-            f"Syncing {len(local_rel_paths)} pinned Ansible collection(s) from {LOCAL_COLLECTIONS_ROOT}...",
+            f"Syncing {len(local_rel_paths)} pinned Ansible collection(s) from {COLLECTIONS_ROOT}...",
             file=sys.stderr,
         )
-        ssh_run(target, f"mkdir -p {shlex.quote(REMOTE_COLLECTIONS_ROOT)}")
+        ssh_run(target, f"mkdir -p {shlex.quote(str(COLLECTIONS_ROOT))}")
         run_cmd(
             [
                 "rsync",
                 "-aR",
                 "--chown=root:root",
                 *local_rel_paths,
-                f"{target.root_ssh_host}:{REMOTE_COLLECTIONS_ROOT}/",
+                f"{target.root_ssh_host}:{COLLECTIONS_ROOT}/",
             ],
-            cwd=LOCAL_COLLECTIONS_ROOT,
+            cwd=COLLECTIONS_ROOT,
         )
         return
 
     galaxy_cmd = (
         f"for attempt in 1 2 3; do "
-        f"ansible-galaxy collection install -r {shlex.quote(REMOTE_REPO)}/collections/requirements.yml && break; "
+        f"ansible-galaxy collection install -r {shlex.quote(REMOTE_REPO)}/collections/requirements.yml -p {COLLECTIONS_DIR} && break; "
         f'[ "$attempt" -lt 3 ] || exit 1; '
         f"sleep 10; "
         f"done"
@@ -211,8 +213,15 @@ def install_collections(target: VmTarget) -> None:
     ssh_run(target, galaxy_cmd)
 
 
+def create_stand_ins(target: VmTarget) -> None:
+    """Create empty stand-ins for data that the host has and its playbook expects."""
+    script = STAND_INS_DIR / f"{target.host_name}.sh"
+    if script.is_file():
+        ssh_run(target, f"{shlex.quote(REMOTE_REPO)}/{script.relative_to(REPO_ROOT)}")
+
+
 def bootstrap_vm(target: VmTarget, *, snapshot: bool) -> None:
-    """Install Ansible prerequisites and ConditionVirtualization=no drop-ins once."""
+    """Install Ansible prerequisites, ConditionVirtualization=no drop-ins, and stand-in data once."""
     ansible_version = read_ansible_pip_version()
     start_vm(target)
 
@@ -235,6 +244,7 @@ mkdir -p {shlex.quote(REMOTE_REPO)}
     ssh_run(target, remote_script)
     sync_repo(target)
     install_collections(target)
+    create_stand_ins(target)
 
     if snapshot:
         run_kslauncher("snap", "create", target.name, "--snap", "bootstrapped", "--offline")

@@ -41,9 +41,6 @@ ansible-lint
 # Check changed files against .editorconfig
 ec FILE [FILE...]
 
-# Install required collections
-ansible-galaxy collection install -r collections/requirements.yml
-
 # Apply a playbook in a VM, twice; the second run must make 0 changes
 vms/vm-test.py apply --check-idempotence VM
 
@@ -99,7 +96,7 @@ documentation. Keep private documentation outside this repository.
 When modifying a role, review its `README.md` and `MONITORING.md`, when present,
 and update any content made inaccurate by the change.
 
-**Collections used:** `ansible.posix`, `community.general`, `community.docker` pinned in `collections/requirements.yml`.
+**Collections used:** `ansible.posix` and `community.general`, pinned in `collections/requirements.yml`.
 
 ## YAML and Task Conventions
 

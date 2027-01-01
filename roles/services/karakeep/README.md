@@ -1,5 +1,7 @@
 # Karakeep Ansible Role
 
+No playbook uses this role now. Before adding it to one, pin `community.docker` and its dependency `community.library_inventory_filtering_v1` in `collections/requirements.yml`.
+
 This role deploys the [Karakeep](https://github.com/karakeep-app/karakeep) bookmarking application using Docker Compose.
 
 ## Dependencies

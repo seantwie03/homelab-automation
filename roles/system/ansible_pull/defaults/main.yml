@@ -8,3 +8,6 @@ homelab_ansible_repo_git_ssh: git@github.com:seantwie03/homelab-automation.git
 ansible_pip_version: "2.22.1"
 ansible_lint_pip_version: "26.11.1"
 editorconfig_checker_pip_version: "3.6.1"
+# Every user can read the collections there.
+ansible_pull_collections_dir: /usr/share/ansible/collections
+ansible_pull_collections: "{{ (lookup('ansible.builtin.file', playbook_path ~ '/collections/requirements.yml') | from_yaml).collections }}"

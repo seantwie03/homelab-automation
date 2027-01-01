@@ -204,7 +204,7 @@ That is enough for research and for changing the plan. Testing in a VM also need
 1. The `libvirt` role, which every host's playbook has.
 2. `kslauncher`, which no role installs: `git clone git@github.com:seantwie03/kslauncher.git ~/s/kslauncher`, then `uv tool install --editable ~/s/kslauncher`. `~/.local/bin` must be on `PATH`; an agent's shell may lack it. `kslauncher doctor` checks the rest.
 3. The Fedora installation ISOs that `vms/README.md` lists, in `/var/lib/libvirt/images/isos/`.
-4. The Ansible collections in the user's home directory, from which `vm-test.py bootstrap` copies them: `ansible-galaxy collection install -r collections/requirements.yml`.
+4. The Ansible collections, which the `ansible_pull` role installs for every user, and which `vm-test.py bootstrap` copies to the VM.
 5. A VM, created as `vms/README.md` describes. Run `kslauncher` in the clone's `vms/` directory instead of using `h k`, which uses `/opt`.
 
 An agent that picks this up reads this whole file, `AGENTS.md` and `vms/README.md` on the branch, and step 11 of [`post-bootc-spike-plan.md`](post-bootc-spike-plan.md). It then asks the user which decisions have changed before it builds anything: on 2026-12-30 the user had new thoughts and wanted more research first.

@@ -1,5 +1,7 @@
 # orbit
 
+No playbook uses this role now. It was removed from `odroidh3plus` on 2026-12-31, and kept in case it is wanted again.
+
 Runs Orbit as a `systemd --user` service for `sean` on `odroidh3plus`.
 
 The role installs the vendored Orbit backend from `roles/services/orbit/files`,

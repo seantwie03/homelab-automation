@@ -28,12 +28,18 @@ While a run is in progress, the service holds a `systemd-inhibit` sleep lock in 
 
 `editorconfig_checker_pip_version`: Same pinning behavior as `ansible_pip_version`, but for `editorconfig-checker`.
 
+`ansible_pull_collections_dir`: Where the Ansible collections are installed. Default is: `/usr/share/ansible/collections`
+
 ## Ansible Version Management
 
 This role manages the `ansible-core`, `ansible-lint`, and `editorconfig-checker` pip packages using a minor-version pin (`~=X.Y.0`). This means:
 
 - Patch updates (e.g. `2.22.1` → `2.22.2`) are applied automatically on every ansible-pull run.
 - Minor and major upgrades require a deliberate change to `ansible_pip_version`, `ansible_lint_pip_version`, or `editorconfig_checker_pip_version` in `defaults/main.yml`.
+
+## Ansible Collections
+
+The role installs the collections that `collections/requirements.yml` pins in `/usr/share/ansible/collections`, for root and every other user. `ansible.cfg` puts that directory first, so older copies in `~/.ansible/collections` are not used. Each run compares the installed versions with the pinned ones on the host itself, and contacts Ansible Galaxy only when a collection is missing or has another version. Pin the dependencies of a collection in that file too: otherwise Ansible Galaxy leaves out one that root already has in another directory.
 
 ## Dependencies
 

@@ -7,6 +7,38 @@
       - editorconfig-checker~={{ editorconfig_checker_pip_version }}
     state: latest  # noqa: package-latest
 
+- name: installed ansible collections' manifests are read
+  ansible.builtin.slurp:
+    src: "{{ ansible_pull_collections_dir }}/ansible_collections/{{ item.name | replace('.', '/') }}/MANIFEST.json"
+  loop: "{{ ansible_pull_collections }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: ansible_pull_manifests
+  failed_when: false # a missing collection has none
+
+# Only a missing collection or another version needs Ansible Galaxy.
+- name: ansible collections are installed for every user
+  ansible.builtin.command:
+    argv:
+      - ansible-galaxy
+      - collection
+      - install
+      - --force
+      - --requirements-file
+      - "{{ playbook_path }}/collections/requirements.yml"
+      - --collections-path
+      - "{{ ansible_pull_collections_dir }}"
+  vars:
+    installed_versions: >-
+      {{ ansible_pull_manifests.results | map(attribute='content', default='e30=') | map('b64decode')
+      | map('from_json') | map(attribute='collection_info.version', default='') | list }}
+  when: installed_versions != ansible_pull_collections | map(attribute='version') | list
+  changed_when: true
+  register: ansible_pull_collections_install
+  retries: 3
+  delay: 10
+  until: ansible_pull_collections_install is succeeded
+
 # Its files belong to several users, and Git refuses to work in a repository that
 # another user owns.
 - name: "{{ playbook_path }} is a safe git directory for every user"

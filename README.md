@@ -23,7 +23,7 @@ rm ~/.bashrc # Remove existing bashrc
 sudo dnf install python3-libdnf5 python3-pip git wget hostname
 sudo python3 -m pip install ansible-core
 sudo git clone https://github.com/seantwie03/homelab-automation.git /opt/homelab-automation
-sudo ansible-galaxy collection install -r /opt/homelab-automation/collections/requirements.yml
+sudo ansible-galaxy collection install -r /opt/homelab-automation/collections/requirements.yml -p /usr/share/ansible/collections
 sudo ansible-pull \
     --limit localhost \
     --directory /opt/homelab-automation \
@@ -31,9 +31,9 @@ sudo ansible-pull \
     $(hostname --short).yml
 ```
 
-Notice that the command above installs `ansible-core` via `pip` rather than `dnf` to get a newer version than what ships with Fedora. The commands above run with `sudo` because `ansible-pull` must be installed system-wide for the persistent systemd-timer that runs as root. Collections are installed with `sudo` so they land in `/root/.ansible/collections/` and are accessible when the timer runs as root.
+Notice that the command above installs `ansible-core` via `pip` rather than `dnf` to get a newer version than what ships with Fedora. The commands above run with `sudo` because `ansible-pull` must be installed system-wide for the persistent systemd-timer that runs as root. Collections are installed in `/usr/share/ansible/collections`, where root and every other user can read them.
 
-After the first successful run, the `ansible_pull` role takes over version management. It keeps `ansible-core` pinned to a minor version using pip's compatible release operator (`~=`), so patch updates apply automatically on every ansible-pull run. To adopt a new minor version, bump `ansible_pip_version` in `roles/system/ansible_pull/defaults/main.yml`.
+After the first successful run, the `ansible_pull` role takes over version management. It keeps `ansible-core` pinned to a minor version using pip's compatible release operator (`~=`), so patch updates apply automatically on every ansible-pull run. To adopt a new minor version, bump `ansible_pip_version` in `roles/system/ansible_pull/defaults/main.yml`. It also installs the versions of the collections that `collections/requirements.yml` pins.
 
 The `dnf_automatic` role applies all system package updates weekly on odroidh3plus. It runs after `ansible-pull` completes and sends a desktop notification with the number of upgraded packages; on headless systems with no active user session, the notification is silently skipped. The workstations take updates from Plasma Discover instead, installed at the next reboot, as `docs/guides/kde/kde.org` sets up.
 
