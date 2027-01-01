@@ -4,7 +4,7 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 
 ## Layout
 
-- `kslauncher.toml` — The `homelab` VM fleet (dedicated NAT network `192.168.124.0/24`, static IPs, UEFI boot, generated SSH keys, SSH config entries). Keep this as the only `*kslauncher.toml` directly in `vms/` so `h k ...` auto-discovers it without `--fleet`.
+- `kslauncher.toml` — The `homelab` VM fleet (dedicated NAT network `192.168.124.0/24`, static IPs, UEFI boot, generated SSH keys, SSH config entries). The VMs reach the internet, but not the home network, the tailnet, or this host's SSH, by the `libvirt` role's firewalld policies. Keep this as the only `*kslauncher.toml` directly in `vms/` so `h k ...` auto-discovers it without `--fleet`.
 - `hardware/kslauncher.toml` — Bare-metal rendering config that reuses the exact same `.ks.j2` templates with real `/dev/disk/by-id/...` disks, DHCP, and no test SSH keys. Render only; never pass to `kslauncher create`.
 - `kickstarts/workstation-kde.ks.j2` — Shared Fedora KDE workstation template (11-subvolume btrfs layout and nested home subvolumes from [`docs/fedora-install-snapper-support.md`](../docs/fedora-install-snapper-support.md)).
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).

@@ -35,6 +35,15 @@ lsattr -d /var/lib/libvirt/images
 
 Expected: on btrfs, a `C`, since the role turns copy-on-write off for VM disks.
 
+## What VMs Can Reach
+
+```sh
+firewall-cmd --get-active-policies
+firewall-cmd --get-active-zones
+```
+
+Expected: `libvirt-to-private` and `libvirt-to-host-ssh` are active, both with the ingress zone `libvirt`, and the bridge of each active network, such as `virbr0`, is in the zone `libvirt`. A bridge that is missing there has lost its zone in a firewalld reload: see "What VMs can reach" in the README.
+
 ## Hook
 
 ```sh

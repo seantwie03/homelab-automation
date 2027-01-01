@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed by Ansible. The libvirt zone accepts ssh from virtual machines. -->
+<policy target="CONTINUE" priority="-10">
+    <short>libvirt to the host's ssh</short>
+    <description>Virtual machines cannot reach SSH on the host that runs them.</description>
+    <ingress-zone name="libvirt"/>
+    <egress-zone name="HOST"/>
+    <rule><service name="ssh"/><reject/></rule>
+</policy>

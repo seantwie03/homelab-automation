@@ -376,9 +376,10 @@ Design, 2027-01-01, in the `libvirt` role:
 
 Tried in `desktop25-kde-vm` 2027-01-01, over TCP and IPv4, with network namespaces in place of a VM, the home network, the tailnet, and the internet: the internet, DNS on the host, and connections from the host to the VM still worked, and the rest was rejected.
 
-- [ ] Decide whether the policy covers every libvirt network, which is simplest, or only `homelab-vms`, if another VM needs the home network.
-- [ ] Write the tasks, test the role in a VM, and update its README and MONITORING.
+- [x] Decided 2027-01-01: the policies cover every libvirt network. VMs still reach the internet and others on their own network.
+- [x] The `libvirt` role has the policies. Tested in `desktop25-kde-vm` 2027-01-01 on its own libvirt network, also after a reboot: the internet, DNS, DHCP, another VM on the same network, and the host's connections to a VM work, while a private network outside, a stand-in for the tailnet, and the host's SSH are rejected. IPv6 is untested, since these networks have none.
 - [ ] On each VM host, after `h test`: from a VM, `dnf` works, while odroidh3plus, the router, and the host's SSH do not answer, and `vm-test.py apply` still works. Check again after a reboot.
+  - [x] desktop22, 2027-01-01: all of these, and one VM still reaches another on the same network. A reboot of the host itself is not checked.
 
 ## 9. Workflow, part 2
 

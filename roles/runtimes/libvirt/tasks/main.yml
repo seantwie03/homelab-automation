@@ -107,6 +107,19 @@
     - virtsecretd.socket
     - virtstoraged.socket
 
+# ansible.posix.firewalld does not manage policies.
+- name: vms cannot reach private networks or the host's ssh
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: /etc/firewalld/policies/{{ item }}
+    owner: root
+    group: root
+    mode: 0644
+  loop:
+    - libvirt-to-private.xml
+    - libvirt-to-host-ssh.xml
+  notify: reload firewalld
+
 - name: libvirt storage pools are listed
   ansible.builtin.command:
     argv: [virsh, --connect, qemu:///system, pool-list, --all, --name]

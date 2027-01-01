@@ -9,3 +9,23 @@
   ansible.builtin.service:
     name: virtstoraged.service
     state: restarted
+
+- name: firewalld's configuration is valid
+  ansible.builtin.command:
+    argv: [firewall-cmd, --check-config]
+  changed_when: false
+  listen: reload firewalld
+
+- name: firewalld is reloaded
+  ansible.builtin.command:
+    argv: [firewall-cmd, --reload]
+  changed_when: true
+  listen: reload firewalld
+
+# A reload takes the networks' bridges out of the libvirt zone. virtnetworkd puts
+# them back when it notices the reload, or when it starts, which this makes it do.
+- name: libvirt networks are back in firewalld's libvirt zone
+  ansible.builtin.command:
+    argv: [virsh, --connect, qemu:///system, net-list]
+  changed_when: false
+  listen: reload firewalld

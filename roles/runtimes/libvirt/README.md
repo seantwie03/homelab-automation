@@ -8,6 +8,7 @@ Sets up libvirt's system instance, `qemu:///system`, for virtual machines:
 - Three storage pools, running and started at boot: `default` for `/var/lib/libvirt/images`, `isos` for `/var/lib/libvirt/images/isos`, and `boot-scratch` for `/var/lib/libvirt/boot`, where `virt-install --location` puts an installer's kernel.
 - polkit rules for storage, described below.
 - A hook that refuses to start a VM that reaches into the host, described below.
+- Two firewalld policies that keep VMs off the home network, described below.
 - `start-latest-snapshot`, described below.
 
 ## Role Variables
@@ -41,6 +42,25 @@ If managing storage fails with `access denied`, see whether that rule file is th
 ```sh
 sudo sed -i 's/^access_drivers/#&/' /etc/libvirt/virtstoraged.conf
 sudo systemctl restart virtstoraged
+```
+
+## What VMs can reach
+
+VMs run things that nobody has reviewed, such as an agent's changes, so two firewalld policies in `/etc/firewalld/policies/` limit what they reach. They apply to every libvirt network, since libvirt puts each network's bridge in firewalld's `libvirt` zone.
+
+- `libvirt-to-private.xml` rejects connections to private addresses, which are the home network and other libvirt networks, and to Tailscale's range.
+- `libvirt-to-host-ssh.xml` rejects SSH to the host. The zone itself already rejects everything else on the host except ping, DHCP, DNS, and TFTP.
+
+VMs still reach the internet and other VMs on the same network, and the host still reaches the VMs. A role that needs a server at home, such as `network_storage`, is tested with a stand-in server in the VM.
+
+They guard against mistakes, not malice: whoever is in the `libvirt` group can define a network that firewalld does not see as libvirt's.
+
+Each time firewalld reloads, it takes the bridges out of the zone. libvirt puts them back at once if `virtnetworkd` is running, and otherwise when it next starts. The role's handler takes care of that. If VMs have no network after a reload by hand, run `virsh -c qemu:///system net-list`.
+
+To let VMs reach private networks again until firewalld next reloads, such as for a test, remove the zone from the policy:
+
+```sh
+sudo firewall-cmd --policy=libvirt-to-private --remove-ingress-zone=libvirt
 ```
 
 ## ISOs

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed by Ansible. ANY does not include the host itself. -->
+<policy target="CONTINUE" priority="-10">
+    <short>libvirt to private networks</short>
+    <description>Virtual machines reach the internet, but not private networks or the tailnet.</description>
+    <ingress-zone name="libvirt"/>
+    <egress-zone name="ANY"/>
+    <rule family="ipv4"><destination address="10.0.0.0/8"/><reject/></rule>
+    <rule family="ipv4"><destination address="172.16.0.0/12"/><reject/></rule>
+    <rule family="ipv4"><destination address="192.168.0.0/16"/><reject/></rule>
+    <rule family="ipv4"><destination address="169.254.0.0/16"/><reject/></rule>
+    <rule family="ipv4"><destination address="100.64.0.0/10"/><reject/></rule>
+    <rule family="ipv6"><destination address="fc00::/7"/><reject/></rule>
+    <rule family="ipv6"><destination address="fe80::/10"/><reject/></rule>
+</policy>
