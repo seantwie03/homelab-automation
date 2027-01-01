@@ -5,13 +5,41 @@ Sets up libvirt's system instance, `qemu:///system`, for virtual machines:
 - Fedora's `@virtualization` group, which brings libvirt, QEMU, `virt-install`, and `virt-manager`.
 - The sockets of libvirt's modular daemons, such as `virtqemud.socket`, enabled and started. Each daemon starts when a client first connects. The older monolithic `libvirtd` conflicts with them and stays disabled.
 - The user in the `user` variable joins the `libvirt` group, which can manage `qemu:///system` without a password.
-- Two storage pools, running and started at boot: `default` for `/var/lib/libvirt/images`, and `isos` for `/var/lib/libvirt/images/isos`.
+- Three storage pools, running and started at boot: `default` for `/var/lib/libvirt/images`, `isos` for `/var/lib/libvirt/images/isos`, and `boot-scratch` for `/var/lib/libvirt/boot`, where `virt-install --location` puts an installer's kernel.
+- polkit rules for storage, described below.
+- A hook that refuses to start a VM that reaches into the host, described below.
 - `start-latest-snapshot`, described below.
 
 ## Role Variables
 
-- `user`: the user who joins the `libvirt` group.
+- `user`: the user who joins the `libvirt` group, and the only one in it who can define storage pools.
 - `libvirt_windows_guests`: whether the host runs Windows virtual machines. `false` by default.
+
+## The hook
+
+libvirt runs `/etc/libvirt/hooks/qemu` as root before each VM starts, with the VM's whole definition, whichever user or tool made it. That includes a definition that comes back with a reverted snapshot. If the hook fails, libvirt does not start the VM and shows the hook's reason. It refuses a VM with:
+
+- **A disk that is not an image file in `/var/lib/libvirt/images`**, or that is based on a file outside it. The virtio-win ISO is the only exception. An ISO in another directory has to be moved to the `isos` pool.
+- **A shared host directory.**
+- **A host device**, such as USB, PCI, a serial port, an input device, or the TPM.
+- **A host file or socket by another way:** a serial port or log that writes to a file, memory from a file, or a socket that is not libvirt's own.
+- **A kernel, initrd, or firmware from an unexpected place.** They may be in `/var/lib/libvirt/images`, `/var/lib/libvirt/boot`, `/var/lib/libvirt/qemu/nvram`, or `/usr/share`.
+- **Raw QEMU options**, or an emulator other than `/usr/bin/qemu-*`.
+
+It guards against mistakes by whoever is in the `libvirt` group, such as a coding agent, not against malice. It applies to every VM on the host. It does not see a device that is attached to a VM that is already running, or a storage pool, which polkit covers.
+
+virtqemud looks for hook scripts only when it starts, so the role restarts it after a change. Running VMs keep running.
+
+## Storage and polkit
+
+`access_drivers` in `/etc/libvirt/virtstoraged.conf` makes the storage daemon ask polkit about each call. `/etc/polkit-1/rules.d/60-libvirt-storage.rules` allows the user in the `user` variable everything, as without polkit. Others in the `libvirt` group can use the existing pools, and create and delete disks in them, but not define, change, or delete a pool: one can be any directory of the host, so it would give access to files there. The other daemons do not ask polkit, so VMs, snapshots, and networks are not affected.
+
+If managing storage fails with `access denied`, see whether that rule file is there, and `journalctl -u polkit` for errors in it. To turn polkit off again, as root, until the next playbook run:
+
+```sh
+sudo sed -i 's/^access_drivers/#&/' /etc/libvirt/virtstoraged.conf
+sudo systemctl restart virtstoraged
+```
 
 ## ISOs
 

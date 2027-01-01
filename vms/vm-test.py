@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
+import time
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +31,9 @@ SKIP_IN_VM_UNITS = (
     "ai-health-monitor.service",
 )
 
+KEY_INSTALL_ATTEMPTS = 10
+KEY_INSTALL_INTERVAL = 3.0
+
 RSYNC_EXCLUDES = (
     "/homelab-vm-spike/",
     "/.pytest_cache/",
@@ -43,6 +49,8 @@ class VmTarget:
     name: str
     host_name: str
     playbook: str
+    ssh_users: tuple[str, ...]
+    user_password: str
 
     @property
     def root_ssh_host(self) -> str:
@@ -52,14 +60,21 @@ class VmTarget:
 def load_vm_targets(config_path: Path = FLEET_CONFIG) -> dict[str, VmTarget]:
     """Load VM names and playbook mappings from vms/kslauncher.toml."""
     data = tomllib.loads(config_path.read_text(encoding="utf-8"))
-    default_vars = data.get("defaults", {}).get("vars", {})
+    defaults = data.get("defaults", {})
+    default_vars = defaults.get("vars", {})
     raw_vms = data.get("vms", {})
     targets: dict[str, VmTarget] = {}
     for vm_name, vm_cfg in raw_vms.items():
         merged_vars = {**default_vars, **vm_cfg.get("vars", {})}
         host_name = str(merged_vars.get("host_name", vm_name))
         playbook = str(merged_vars.get("playbook", f"{host_name}.yml"))
-        targets[vm_name] = VmTarget(name=vm_name, host_name=host_name, playbook=playbook)
+        targets[vm_name] = VmTarget(
+            name=vm_name,
+            host_name=host_name,
+            playbook=playbook,
+            ssh_users=tuple(vm_cfg.get("ssh_users", defaults.get("ssh_users", ()))),
+            user_password=str(merged_vars["user_password"]),
+        )
     return targets
 
 
@@ -105,6 +120,98 @@ def ssh_run(
         ["ssh", "-o", "BatchMode=yes", target.root_ssh_host, remote_cmd],
         capture_output=capture_output,
     )
+
+
+def can_ssh_as_root(target: VmTarget) -> bool:
+    """Return whether the caller's key logs in to the VM as root."""
+    probe = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", target.root_ssh_host, "true"],
+        capture_output=True,
+        check=False,
+    )
+    return probe.returncode == 0
+
+
+def read_ssh_settings(host: str) -> dict[str, str]:
+    """Return the settings that ssh uses for HOST, by lowercase name."""
+    result = subprocess.run(["ssh", "-G", host], text=True, capture_output=True, check=True)
+    return dict(line.split(" ", 1) for line in result.stdout.splitlines() if " " in line)
+
+
+def install_ssh_key(target: VmTarget) -> None:
+    """Add the caller's public key to the VM's SSH users, with the VM-only password."""
+    settings = read_ssh_settings(target.name)
+    public_key = Path(f"{settings['identityfile']}.pub").expanduser().read_text(encoding="utf-8").strip()
+    # A VM that another user rebuilt has a new host key.
+    subprocess.run(
+        ["ssh-keygen", "-R", settings["hostname"], "-f", settings["userknownhostsfile"]],
+        capture_output=True,
+        check=False,
+    )
+
+    script = f"""set -eu
+for user in {shlex.join(target.ssh_users)}; do
+    dir=$(getent passwd "$user" | cut -d: -f6)/.ssh
+    install -d -m 0700 -o "$user" -g "$user" "$dir"
+    touch "$dir/authorized_keys"
+    grep -qxF {shlex.quote(public_key)} "$dir/authorized_keys" ||
+        printf '%s\\n' {shlex.quote(public_key)} >>"$dir/authorized_keys"
+    chown "$user:$user" "$dir/authorized_keys"
+    chmod 0600 "$dir/authorized_keys"
+    restorecon -R "$dir"
+done
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        askpass = Path(tmp) / "askpass"
+        askpass.write_text("#!/bin/sh\nprintf '%s\\n' \"$VM_USER_PASSWORD\"\n", encoding="utf-8")
+        askpass.chmod(0o700)
+        cmd = [
+            "ssh",
+            "-o",
+            "PubkeyAuthentication=no",
+            "-o",
+            "NumberOfPasswordPrompts=1",
+            target.name,
+            f"sudo -k -S -p '' sh -c {shlex.quote(script)}",
+        ]
+        env = os.environ | {
+            "SSH_ASKPASS": str(askpass),
+            "SSH_ASKPASS_REQUIRE": "force",
+            "VM_USER_PASSWORD": target.user_password,
+        }
+        # Until the VM has finished booting, only root can log in.
+        for attempt in range(1, KEY_INSTALL_ATTEMPTS + 1):
+            result = subprocess.run(
+                cmd,
+                env=env,
+                input=f"{target.user_password}\n",
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if result.returncode == 0:
+                return
+            if attempt < KEY_INSTALL_ATTEMPTS:
+                time.sleep(KEY_INSTALL_INTERVAL)
+    raise RuntimeError(f"could not install an SSH key in {target.name}: {result.stderr.strip()}")
+
+
+def start_vm(target: VmTarget) -> None:
+    """Start the VM, and make sure that the caller can log in to it as root.
+
+    Each user who works on a VM has their own key. The VM lacks it if another
+    user created the VM, or after a revert to a snapshot from before the key
+    was installed.
+    """
+    run_kslauncher("start", target.name, "--wait")
+    if can_ssh_as_root(target):
+        return
+    print(f"Installing this user's SSH key in {target.name}...", file=sys.stderr)
+    # For a VM that exists, this only writes the caller's key and SSH config.
+    run_kslauncher("create", target.name)
+    install_ssh_key(target)
+    if not can_ssh_as_root(target):
+        raise RuntimeError(f"cannot log in to {target.root_ssh_host} with the installed SSH key")
 
 
 def sync_repo(target: VmTarget) -> None:
@@ -198,7 +305,7 @@ def install_collections(target: VmTarget) -> None:
 def bootstrap_vm(target: VmTarget, *, snapshot: bool) -> None:
     """Install Ansible prerequisites and ConditionVirtualization=no drop-ins once."""
     ansible_version = read_ansible_pip_version()
-    run_kslauncher("start", target.name, "--wait")
+    start_vm(target)
 
     dropin_cmds = "\n".join(
         f"mkdir -p /etc/systemd/system/{unit}.d\n"
@@ -274,7 +381,7 @@ def apply_playbook(
         else:
             run_kslauncher("snap", "revert", target.name, "--snap", revert, "--yes")
 
-    run_kslauncher("start", target.name, "--wait")
+    start_vm(target)
     if do_sync:
         sync_repo(target)
 
@@ -359,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
             bootstrap_vm(target, snapshot=not args.no_snapshot)
             return 0
         if args.command == "sync":
-            run_kslauncher("start", target.name, "--wait")
+            start_vm(target)
             sync_repo(target)
             return 0
         if args.command == "apply":
@@ -373,6 +480,9 @@ def main(argv: list[str] | None = None) -> int:
             )
     except subprocess.CalledProcessError as exc:
         return exc.returncode or 1
+    except RuntimeError as exc:
+        print(f"vm-test.py: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

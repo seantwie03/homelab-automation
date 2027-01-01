@@ -5,3 +5,7 @@ libvirt_pools:
     path: /var/lib/libvirt/images
   - name: isos
     path: /var/lib/libvirt/images/isos
+  # virt-install --location puts an installer's kernel here. It defines this pool
+  # when it is missing, which only the role's user may do.
+  - name: boot-scratch
+    path: /var/lib/libvirt/boot

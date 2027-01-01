@@ -1,6 +1,6 @@
 # Agent user plan
 
-Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 1 is next: how to do it was decided 2026-12-31, and the group and the rule are written, but not applied yet. Until it is done, homelab work that needs a VM uses an agent running as `sean`.
+Status, 2026-12-30: agreed in outline, and comes before `vm-centric-workflow.md`, which is paused. Step 2 is done on all three workstations. The first part of step 3, the `agent_user` role, and the org files' move to `/srv/u` are done on all three workstations. Projects move to `/srv/s` as they are worked on. Steps 4 and 5 are done on all three workstations. Step 1 is in progress, and has four parts: part 1, the roles, is written and tested in `x1carbon18-kde-vm` 2026-12-31, but not applied yet, except for the group on desktop22.
 
 Coding agents run as their own user, `dev-bot3246`, while Emacs stays `sean`. They then cannot read `sean`'s home directory, use `sudo`, or push to GitHub. This guards against a confused agent, not a malicious one. [`agent-user-spike.md`](agent-user-spike.md) has the test results, the wrapper script, the Emacs code, and the list of decisions.
 
@@ -27,29 +27,66 @@ The name's 3246 comes from the homelab's domain, `3246.win`. It spells `echo` on
 
 ### 1. [ ] Let the agent run test VMs
 
-Both users have to be able to work on the same VM, so the VMs stay in the system's libvirt, where `kslauncher` creates them now. The VMs' contents need no protection from the agent. The host does: whoever can define a VM in the system's libvirt can attach any file or disk of the host to it, `sean`'s home directory included, which gets around the agent user.
+Both users have to be able to work on the same VM, so the VMs stay in the system's libvirt, where `kslauncher` creates them now. The VMs' contents need no protection from the agent, and can be recreated. The host does: whoever can define a VM in the system's libvirt can attach any file or disk of the host to it, `sean`'s home directory included, which gets around the agent user.
 
-Decided 2026-12-31: `dev-bot3246` joins the `libvirt` group, a written rule says what it may not use libvirt for, and a libvirt hook refuses to start a VM that reaches into the host. This guards against a confused agent, as the rest of the plan does. The group is close to root access, so an agent that sets out to get around the rule and the hook still can.
+`dev-bot3246` is in the `libvirt` group, a written rule says what it may not use libvirt for, and a libvirt hook and polkit refuse what reaches into the host. This guards against a confused agent, as the rest of the plan does. The group is close to root access, so an agent that sets out to get around these still can.
 
-- [ ] **The group.** The `agent_user` role adds `dev-bot3246` to `libvirt` on hosts that have the group, and still removes it from every other one. Its systemd manager keeps its old groups until it restarts, so each host needs a reboot, or a restart of that manager, once. Written 2026-12-31, but not run on any host or VM. desktop22's playbook now runs the `libvirt` role before `agent_user`, as the others do, so that the group exists in time.
-- [ ] **The rule,** in the role's `templates/instructions.md.j2`, since the group applies in every project: use libvirt only to run test VMs, and never to reach anything on the host that the agent could not reach without it. Do not attach or share host directories, disks, or devices, and do not point a VM, snapshot, or storage pool at a path outside `/var/lib/libvirt/images`. Do not delete or revert a VM that the agent was not asked to work on. Written 2026-12-31, together with the group.
-- [ ] **The hook,** `/etc/libvirt/hooks/qemu`, a short script that root owns. libvirt gives it a VM's whole definition before the VM starts, whichever tool made the definition, and does not start the VM if the script fails. It applies to `sean`'s VMs too. It refuses:
-  - a disk that is not an image in `/var/lib/libvirt/images`, except the virtio-win ISO
-  - a shared host directory
-  - a host device that is passed through, such as USB or PCI
-- [ ] **`kslauncher`,** installed for `dev-bot3246`, so that `vm-test.py` works as that user.
-- [ ] **SSH.** `dev-bot3246` cannot use `kslauncher`'s keys, which are in `sean`'s home directory. It gets a key of its own, and installs it in a VM with the VM-only password from `vms/kslauncher.toml`. Real hosts have another password, in `vms/hardware/kslauncher.toml`. Reverting to a snapshot from before the key was installed removes it, so `vm-test.py` has to install it again when it is missing.
-- [ ] **The check script and the READMEs.** `check-agent-user.sh` and the `agent_user` role's README and `MONITORING.md` expect the group since 2026-12-31. Still to do: the hook, in the `libvirt` role's README and the check script.
+Decided 2026-12-31:
 
-What the hook does not cover, as far as is known without a test: a disk attached to a VM that is already running, and storage pools, which can read and write host files without a VM. Rules in the harnesses that deny `virsh attach-disk`, `attach-device`, `qemu-monitor-command`, and the commands that define or create pools would cover the obvious cases. They are left out for now, since Claude Code and Antigravity need separate versions and an agent has little reason to run these commands. Add them if an agent ever tries one.
+- Homelab work happens on every workstation, so each of them gets this. odroidh3plus does not.
+- The `libvirt` role does not know the agent user, and the `agent_user` role does not need `libvirt`: an agent can also work with containers only. In a playbook that has both, `libvirt` comes first.
+- No role installs `kslauncher` while it still changes often. Both users run it from one clone, `/srv/s/kslauncher`. So `sean` runs what an agent changed there, and has to review it first.
+
+#### Part 1: the roles
+
+- [x] **The group.** If the `libvirt` group exists, the `agent_user` role adds `dev-bot3246` to it. It removes the user from every other group. Its systemd manager keeps its old groups until it restarts, so each host needs a reboot, or a restart of that manager, once. Done on desktop22.
+- [x] **The rule,** in `templates/instructions.md.j2` of the `agent_user` role, where the group exists.
+- [x] **The hook,** `/etc/libvirt/hooks/qemu`, from the `libvirt` role. libvirt gives it a VM's whole definition before the VM starts, whichever tool made the definition, and does not start the VM if the script fails. It applies to `sean`'s VMs too. The role's README lists what it refuses, such as a disk outside `/var/lib/libvirt/images`, a shared host directory, or a host device.
+- [x] **Storage pools, through polkit,** from the `libvirt` role. A pool can read and write host files without a VM, so only the role's `user` can define, change, or delete one. Others in the `libvirt` group can use the existing pools. libvirt's storage daemon has its own settings, so this does not affect VMs and snapshots. The role also defines the `boot-scratch` pool, since `virt-install --location`, and so `kslauncher create`, defines it when it is missing.
+- [x] **The harnesses' hook,** `refuse-libvirt-commands`, from the `agent_user` role. Claude Code and Antigravity run it before each shell command. It refuses the `virsh` commands that change a running VM's devices, which libvirt's hook does not see.
+- [x] **The check script and the READMEs.** If `kslauncher` is missing, the script warns and prints the command that installs it. If not, it runs `kslauncher doctor`.
+- [ ] Apply it on desktop22: the playbook twice, then `check-agent-user.sh`.
+
+What these do not cover: a script, or libvirt's Python bindings, that attaches a device to a running VM.
+
+#### Part 2: SSH keys, in `kslauncher`
+
+`dev-bot3246` cannot read `sean`'s keys, and a VM has only the key of the user who created it. For now, `vm-test.py` installs the caller's key with the VM-only password. `kslauncher` replaces that, through the guest agent: `virsh set-user-sshkeys` asks `qemu-guest-agent`, a service in the VM, to add a key to a user's `authorized_keys`, without a password or the network. Tried in `x1carbon18-kde-vm` 2026-12-31: SELinux in the VM refuses it until the boolean `virt_qemu_ga_manage_ssh` is on, and then it works for `sean` and `root`.
+
+- [ ] **First, test** that the boolean stays on when a Kickstart's `%post` sets it during an installation. If not, a service that runs once at the first boot can set it.
+- [ ] **`create`:** for a VM with `ssh_key` and `ssh_users`, `kslauncher` appends to the staged Kickstart the key for each of `ssh_users`, the `qemu-guest-agent` package, and the boolean. The user's Kickstart then needs nothing for SSH. Checked with pykickstart 2026-12-31: both Kickstarts here still parse with these sections appended. `kslauncher render` shows them. For a VM that exists, `create` does what it does now.
+- [ ] **`kslauncher setup-ssh [VM ...] [--fleet FLEET]`,** a new command that gives the caller access to existing VMs, and can be repeated:
+  1. It creates the caller's key and SSH configuration if they are missing.
+  2. It removes the VM's old host key from the caller's `known_hosts` if the VM was rebuilt.
+  3. It adds the key for each of `ssh_users`, through the guest agent.
+  4. It logs in as each of them, to check.
+- [ ] **When `setup-ssh` cannot do that:**
+  - The VM is shut off: it does steps 1 and 2, says to start the VM, and fails.
+  - The agent is missing, or SELinux refuses: it names the cause and prints the command to run in the VM. Not checked yet: whether RHEL restricts what the agent accepts.
+  - `ssh_key` or `ssh_users` is not set: it changes nothing and prints the lines to add. It does not write to the TOML file, which would need another dependency to keep comments, and a guess between `[defaults]` and one VM.
+- [ ] `start` stays as it is. After a revert to a snapshot from before a user's key was added, that user runs `setup-ssh` again. Running it as both users before the first snapshot avoids that.
+
+#### Part 3: the VMs
+
+- [ ] `vm-test.py` runs `start --wait` and then `setup-ssh`, instead of installing the key itself. Remove its password code, and `user_password` from `vms/kslauncher.toml`. Remove the `sshkey` lines from the Kickstarts.
+- [ ] Recreate `x1carbon18-kde-vm` as `dev-bot3246`, which tests part 2, and check that `sean` gets access with `setup-ssh`. Its snapshots are deleted with it.
+
+#### Part 4: the other workstations
+
+On desktop25 and x1carbon18:
+
+- [ ] Look for VMs that the hook would refuse, with a disk or ISO outside `/var/lib/libvirt/images`, such as in `/var/lib/libvirt/isos`.
+- [ ] Apply the playbook twice, and restart the agent user's systemd manager.
+- [ ] Clone `kslauncher` into `/srv/s`, and install it for both users, as the `agent_user` role's README describes. Run the check script.
+- [ ] Create a VM.
+
+Later, once `kslauncher` changes less: publish releases from CI, and install them with `pinned_install`.
 
 Rejected:
 
-- **Limited access through polkit.** Creating, reverting, and deleting snapshots all need one permission, `domain.snapshot`. Creating one can also redefine it, with a whole VM definition in its XML, and reverting to it then makes that the VM's definition. Polkit does not see the XML. Found in the source of libvirt 12.0.0, not tried.
+- **Limited access to VMs through polkit.** Creating, reverting, and deleting snapshots all need one permission, `domain.snapshot`. Creating one can also redefine it, with a whole VM definition in its XML, and reverting to it then makes that the VM's definition. Polkit does not see the XML. Found in the source of libvirt 12.0.0, not tried.
 - **A restricted `kslauncher`,** which the agent runs as a third user through `sudo`. It would protect more, but is too complicated for the goal.
-- **Denying commands only.** Too many commands can define a VM, and the command does not show what is in the XML or in a script.
-
-The agent cannot test the first version, since it has no access to a VM until then. `sean`, or an agent running as `sean`, tests it in `x1carbon18-kde-vm`.
+- **Denying commands only,** without libvirt's hook. Too many commands can define a VM, and the command does not show what is in the XML or in a script.
 
 **Done when:** `sean` and `dev-bot3246` can both reach the same VM over SSH, start, snapshot, and revert it, and `vm-test.py apply` works as `dev-bot3246`. The hook lets the VMs in `vms/kslauncher.toml` start, and refuses one with a host disk, a shared directory, or a host device, also when that definition comes from a reverted snapshot.
 

@@ -1,0 +1,32 @@
+{
+{% if item == agent_user_name %}
+    "refuse-libvirt-commands": {
+        "PreToolUse": [
+            {
+                "matcher": "run_command",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "/usr/local/libexec/refuse-libvirt-commands",
+                        "timeout": 5
+                    }
+                ]
+            }
+        ]
+    },
+{% endif %}
+    "share-files": {
+        "PostToolUse": [
+            {
+                "matcher": "write_file|edit_file",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "/usr/local/libexec/antigravity-share-file",
+                        "timeout": 5
+                    }
+                ]
+            }
+        ]
+    }
+}

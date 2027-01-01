@@ -43,6 +43,43 @@
     attributes: +C
   when: libvirt_images_file_system.stdout == 'btrfs'
 
+# libvirt runs it before each VM starts, whoever defined the VM. virtqemud only
+# looks for hook scripts when it starts.
+- name: libvirt's hooks directory exists
+  ansible.builtin.file:
+    path: /etc/libvirt/hooks
+    state: directory
+    owner: root
+    group: root
+    mode: 0700
+
+- name: vms that reach into the host are refused
+  ansible.builtin.copy:
+    src: qemu-hook.py
+    dest: /etc/libvirt/hooks/qemu
+    owner: root
+    group: root
+    mode: 0755
+  notify: restart virtqemud
+
+# Before polkit is turned on, so that nobody loses access in between.
+- name: libvirt group can use storage pools, and only {{ user }} can define them
+  ansible.builtin.template:
+    src: 60-libvirt-storage.rules.j2
+    dest: /etc/polkit-1/rules.d/60-libvirt-storage.rules
+    owner: root
+    group: root
+    mode: 0644
+
+# Only for storage: polkit cannot tell a harmless snapshot from one that changes
+# the whole vm.
+- name: virtstoraged asks polkit about each call
+  ansible.builtin.lineinfile:
+    path: /etc/libvirt/virtstoraged.conf
+    regexp: ^#?access_drivers\s*=
+    line: access_drivers = [ "polkit" ]
+  notify: restart virtstoraged
+
 # Fedora enables these when it installs the packages, but does not start them
 # until the next boot. Starting them stops the older monolithic libvirtd, which
 # they conflict with.

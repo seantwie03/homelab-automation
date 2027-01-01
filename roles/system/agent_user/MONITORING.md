@@ -45,6 +45,17 @@ agent-run bash -c 'cd && mise ls --current'
 
 Expected: all seven files exist (`~/.config/emacs/agent-user.el` is a symlink to `/opt/homelab-automation/dotfiles/emacs/agent-user.el`), and no tool is marked `(missing)`.
 
+## Test VMs
+
+On a host with the `libvirt` group:
+
+```sh
+cd /srv/s
+agent-run kslauncher doctor
+```
+
+Expected: no line starts with `[FAIL]`. A warning about Cockpit is harmless. If `kslauncher` is missing, install it as "Test VMs" in the README describes.
+
 ## Agents That Were Left Running
 
 ```sh

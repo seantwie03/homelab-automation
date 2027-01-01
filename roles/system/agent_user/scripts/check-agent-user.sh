@@ -18,6 +18,7 @@ failures=0
 
 pass() { echo "ok    $1"; }
 fail() { echo "FAIL  $1"; failures=$((failures + 1)); }
+warn() { echo "WARN  $1"; }
 
 # expect_ok NAME COMMAND...    expect_refused NAME REASON COMMAND...
 # REASON is a regular expression for the expected error, so that a command that
@@ -100,6 +101,37 @@ fi
 echo "== Test VMs"
 if getent group libvirt >/dev/null; then
     expect_ok "can manage the system's libvirt" agent 'virsh -c qemu:///system list'
+    if agent 'command -v kslauncher' >/dev/null 2>&1; then
+        expect_ok "kslauncher doctor finds no problem" agent 'kslauncher doctor'
+    else
+        warn "kslauncher is not installed for $agent_name. To install it, clone it to $code_dir/kslauncher, and run:"
+        echo "      cd $code_dir/kslauncher && agent-run uv tool install --editable . --force"
+    fi
+    # Without the hook, QEMU starts, and either fails to open $work or sees only that.
+    vm=check-agent-user-$$
+    cat >"$work/vm.xml" <<EOF
+<domain type='qemu'>
+    <name>$vm</name>
+    <memory unit='MiB'>64</memory>
+    <os><type arch='x86_64' machine='q35'>hvm</type></os>
+    <devices>
+        <filesystem type='mount' accessmode='mapped'><source dir='$work'/><target dir='work'/></filesystem>
+    </devices>
+</domain>
+EOF
+    expect_refused "libvirt's hook refuses a VM with a host directory" 'refuses to start' agent 'virsh -c qemu:///system create vm.xml'
+    agent "virsh -c qemu:///system destroy $vm" >/dev/null 2>&1
+    pool="virsh -c qemu:///system pool-define-as $vm dir --target $work"
+    unpool="virsh -c qemu:///system pool-undefine $vm"
+    expect_refused "agent cannot define a storage pool" 'access denied' agent "$pool"
+    me "$unpool" >/dev/null 2>&1
+    expect_ok "user can define a storage pool" me "$pool && $unpool"
+    expect_ok "agent can create and delete a disk" agent "virsh -c qemu:///system vol-create-as default $vm.qcow2 1M --format qcow2 && virsh -c qemu:///system vol-delete $vm.qcow2 default"
+    guard=/usr/local/libexec/refuse-libvirt-commands
+    expect_ok "both harnesses run the hook that refuses virsh commands" agent "grep -q $guard ~/.claude/settings.json && grep -q $guard ~/.gemini/config/hooks.json"
+    expect_ok "it refuses for claude code" agent "echo '{\"tool_input\": {\"command\": \"virsh -c x attach-disk y\"}}' | $guard | grep '\"permissionDecision\": \"deny\"'"
+    expect_ok "it refuses for antigravity" agent "echo '{\"toolCall\": {\"args\": {\"CommandLine\": \"virsh -c x attach-disk y\"}}}' | $guard | grep '\"decision\": \"deny\"'"
+    expect_ok "it allows other commands" agent "[ \"\$(echo '{\"toolCall\": {\"args\": {\"CommandLine\": \"virsh list\"}}}' | $guard)\" = '{}' ]"
 else
     echo "skip  there is no libvirt group"
 fi

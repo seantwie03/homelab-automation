@@ -4,7 +4,7 @@ This role creates a user that coding agents run as, `agent_user_name`, and gives
 
 On a host with the `libvirt` group, the agent user is in it, so that agents can run test VMs. The role removes it from any other group. Groups such as `wheel` and `networkshare` would undo the isolation.
 
-The `libvirt` group weakens the isolation too. It is close to root access, since whoever defines a VM can attach the host's disks or directories to it. Only the agent user's instructions forbid that. The `libvirt` role has to run before this one, or the agent user joins the group only at the next run.
+The `libvirt` group weakens the isolation too. It is close to root access, since whoever defines a VM can attach the host's disks or directories to it. The agent user's instructions forbid that, the `libvirt` role's hook does not start such a VM, the polkit rule of the same role lets only `user` define a storage pool, and both harnesses refuse the `virsh` commands that the hook cannot check. An agent that sets out to get around these still can. This role does not need the `libvirt` role, but when a playbook has both, `libvirt` has to come first, or the agent user joins the group only at the next run.
 
 Agents get a new group only after the agent user's systemd manager restarts, by a reboot or by this command, which stops every running agent:
 
@@ -59,7 +59,9 @@ The role sets up both harnesses in the agent user's home directory:
 - **Claude Code's settings:** `~/.claude/settings.json` makes auto mode the default. Claude Code only accepts that from a user's settings, not from a project's. The role overwrites changes to this file.
 - **Antigravity's settings:** `~/.gemini/antigravity-cli/settings.json` sets `agentMode` to `auto`, allows a few commands, grants sandbox access to mise and Emacs packages, and trusts `/opt/homelab-automation` and `/srv/u`. `agy` saves its own changes there, so the role writes the file only if it is missing. To get a change to the template, delete the file and run the playbook.
 
-In auto mode, `agy` runs commands in a sandbox of its own, which has no network and shows only system directories and the project. The `read_file` and `write_file` rules in its settings expose mise's tools and state directory, and the Emacs package that `align-tables` needs (which the role pre-installs, since it cannot be downloaded inside the networkless sandbox). For the network, or for Podman, `agy` has to ask to run a command outside the sandbox, which auto mode decides on. The command then still runs as the agent user.
+Before each shell command, both harnesses run `/usr/local/libexec/refuse-libvirt-commands`, from `files/refuse-libvirt-commands.py`, which has the list of `virsh` commands that it refuses: those that change a running VM's devices, which libvirt's hook does not see. It is a hook instead of permission rules, so that both harnesses share one list, and options such as `-c qemu:///system` do not get a command past it. It reads only the command's text, so a script that runs `virsh` gets past it. It ignores commands for `virsh` in a VM, over `ssh`. If the hook itself fails, the command runs. `user`'s own harnesses do not have it.
+
+In auto mode, `agy` runs commands in a sandbox of its own, which has no network and shows only system directories and the project. The `read_file` and `write_file` rules in its settings expose mise's tools and state directory, and the Emacs package that `align-tables` needs (which the role pre-installs, since it cannot be downloaded inside the networkless sandbox). For the network, Podman, or libvirt, `agy` has to ask to run a command outside the sandbox, which auto mode decides on. The command then still runs as the agent user.
 
 Antigravity's file tools create files with mode `640` and directories with `750`, which the other user could then only read. So the role gives `agy` a hook, in `~/.gemini/config/hooks.json` for both the agent user and `user`, that runs `/usr/local/libexec/antigravity-share-file` after each edit. It gives write access back to what `agy` created in the shared directories and `/opt/homelab-automation`. The role overwrites `~/.gemini/config/hooks.json` on each run. If the hook fails, `agy` carries on without a warning.
 
@@ -68,6 +70,21 @@ When you sign in, `agy` warns that it cannot unlock a keyring and falls back to 
 The role also installs `markdown-mode` for `align-tables` and mise's tools for the agent user, in the versions that the `nodejs` and `python` roles pin for every user, and symlinks `~/.config/emacs/agent-user.el` to `dotfiles/emacs/agent-user.el` for `user`. That file adds `Antigravity (dev-bot)` and `Claude (dev-bot)` entries at the top of Emacs's `agent-shell` picker that run through `agent-run` in auto mode with Emacs file and terminal requests refused, while leaving the default `agent-shell` entries running as `user`. This role depends on `emacs`, `nodejs`, and `python`.
 
 You sign in to each harness once, by hand. The agent user has its own logins; do not copy yours.
+
+## Test VMs
+
+`vms/vm-test.py` needs [`kslauncher`](https://github.com/seantwie03/kslauncher), which no role installs, since it still changes often. Install it once per host, for each of the two users, from a clone that both can edit. As `user`:
+
+```sh
+git clone git@github.com:seantwie03/kslauncher.git /srv/s/kslauncher
+cd /srv/s/kslauncher
+uv tool install --editable . --force
+agent-run uv tool install --editable . --force
+```
+
+A change in the clone then takes effect at once, for both users. So review what an agent changed there before you run `kslauncher`, since it runs as you. Repeat the last two commands if `kslauncher` stops working after an upgrade to a new Python version.
+
+The agent user has its own SSH key for the VMs, which [`vm-test.py`](../../../vms/README.md) installs in a VM when it is missing.
 
 ## Snapshots
 
@@ -79,7 +96,7 @@ The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/
 roles/system/agent_user/scripts/check-agent-user.sh
 ```
 
-Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
+Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It also checks that libvirt's hook refuses a VM, and that the harnesses' hook refuses a `virsh` command, and that only `user` can define a storage pool. Without `kslauncher`, it prints a warning with the command that installs it. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
 
 ## Role Variables
 
@@ -108,7 +125,7 @@ Remove the user, and what the role installed for it:
 
 ```sh
 sudo userdel --remove AGENT_USER
-sudo rm /etc/sudoers.d/agent-user /usr/local/bin/agent-run /usr/local/libexec/antigravity-share-file
+sudo rm /etc/sudoers.d/agent-user /usr/local/bin/agent-run /usr/local/libexec/{antigravity-share-file,refuse-libvirt-commands}
 sudo rm -r /etc/systemd/user/agent-run-.service.d
 sudo sed -i '/BEGIN ANSIBLE MANAGED BLOCK agent_user$/,/END ANSIBLE MANAGED BLOCK agent_user$/d' /etc/gitconfig
 ```

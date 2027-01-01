@@ -1,0 +1,11 @@
+---
+# Running VMs keep running, and virtqemud reconnects to them.
+- name: restart virtqemud
+  ansible.builtin.service:
+    name: virtqemud.service
+    state: restarted
+
+- name: restart virtstoraged
+  ansible.builtin.service:
+    name: virtstoraged.service
+    state: restarted

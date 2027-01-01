@@ -1,0 +1,18 @@
+// Managed by Ansible.
+//
+// virtstoraged asks polkit about each call, and libvirt's defaults only allow
+// reading. {{ user }} may do everything. Others in the libvirt group may use the
+// pools, but not define, change, or delete one, since a pool can be any
+// directory of the host.
+polkit.addRule(function(action, subject) {
+    var poolChanges = ["save", "write", "delete", "format"].map(function(name) {
+        return "org.libvirt.api.storage-pool." + name;
+    });
+    if (action.id.indexOf("org.libvirt.api.") !== 0 || !subject.isInGroup("libvirt")) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (subject.user !== "{{ user }}" && poolChanges.indexOf(action.id) !== -1) {
+        return polkit.Result.NO;
+    }
+    return polkit.Result.YES;
+});

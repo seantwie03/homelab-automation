@@ -27,7 +27,16 @@
     - .claude/CLAUDE.md
     - .gemini/GEMINI.md
 
-- name: claude code starts in auto mode for {{ agent_user_name }}
+# Both harnesses run it before each shell command.
+- name: hook that refuses virsh commands which reach into the host is installed
+  ansible.builtin.copy:
+    src: refuse-libvirt-commands.py
+    dest: /usr/local/libexec/refuse-libvirt-commands
+    owner: root
+    group: root
+    mode: 0755
+
+- name: claude code starts in auto mode for {{ agent_user_name }}, with that hook
   ansible.builtin.copy:
     src: claude-settings.json
     dest: /home/{{ agent_user_name }}/.claude/settings.json
@@ -70,9 +79,10 @@
     - .gemini
     - .gemini/config
 
-- name: antigravity shares the files it creates with both users
-  ansible.builtin.copy:
-    src: antigravity-hooks.json
+# For {{ agent_user_name }}, this also adds the hook that refuses virsh commands.
+- name: antigravity's hooks are set up for both users
+  ansible.builtin.template:
+    src: antigravity-hooks.json.j2
     dest: /home/{{ item }}/.gemini/config/hooks.json
     owner: "{{ item }}"
     group: "{{ item }}"

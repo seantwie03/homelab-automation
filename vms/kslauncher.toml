@@ -21,7 +21,9 @@ ssh_config = true
 fedora_version = 45
 netmask = "255.255.255.0"
 system_disk = "vda"
-# Throwaway VM-only password ("spike") for interactive console/KDE login.
+# Throwaway VM-only password for interactive console/KDE login, and its hash.
+# vm-test.py uses it to install the SSH key of a user who cannot log in yet.
+user_password = "spike"
 user_password_hash = "$6$a5535b1aded0afd3$KQ6teY/V4Mr2zMRpU/0RP.T3UB0SuhDrwC7kzMu6De8lKEmmoKEFMwS25svr8SZq2WAmqkMTk2weuCSfrHmsI0"
 
 [network]

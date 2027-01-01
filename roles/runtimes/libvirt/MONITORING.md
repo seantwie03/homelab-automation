@@ -27,13 +27,21 @@ virsh --readonly -c qemu:///system pool-list --all --details
 virsh --readonly -c qemu:///system list --all
 ```
 
-Expected: the `default` and `isos` pools are running and autostart. Report other inactive resources only when they are expected to autostart or currently serve a guest. Confirm storage pools have sufficient free space.
+Expected: the `default`, `isos`, and `boot-scratch` pools are running and autostart. Report other inactive resources only when they are expected to autostart or currently serve a guest. Confirm storage pools have sufficient free space.
 
 ```sh
 lsattr -d /var/lib/libvirt/images
 ```
 
 Expected: on btrfs, a `C`, since the role turns copy-on-write off for VM disks.
+
+## Hook
+
+```sh
+sudo ls -lZ /etc/libvirt/hooks/qemu
+```
+
+Expected: root owns it, it is executable, and its type is `virt_hook_t`. A VM that does not start with `refuses to start` in the error was stopped by it: see "The hook" in the README.
 
 ## Failures
 

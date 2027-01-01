@@ -29,8 +29,8 @@
     key: libvirt
     fail_key: false
 
-# It runs test VMs, so it is in the libvirt group where there is one. Groups such
-# as wheel and networkshare would undo the isolation.
+# Where there is a libvirt group, it is in it, to run test VMs. Groups such as
+# wheel and networkshare would undo the isolation.
 # After a rollback of / or a new install, /home can still have the home directory
 # of a user that no longer exists. The first task then does nothing, and this one
 # creates the user. The UID has to be the one that its files and the ACLs have.

@@ -8,7 +8,7 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 - `hardware/kslauncher.toml` — Bare-metal rendering config that reuses the exact same `.ks.j2` templates with real `/dev/disk/by-id/...` disks, DHCP, and no test SSH keys. Render only; never pass to `kslauncher create`.
 - `kickstarts/workstation-kde.ks.j2` — Shared Fedora KDE workstation template (11-subvolume btrfs layout and nested home subvolumes from [`docs/fedora-install-snapper-support.md`](../docs/fedora-install-snapper-support.md)).
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).
-- `vm-test.py` — Thin Python runner (`bootstrap`, `sync`, `apply`) built on `kslauncher`, `ssh`, and `rsync`.
+- `vm-test.py` — Thin Python runner (`bootstrap`, `sync`, `apply`) built on `kslauncher`, `ssh`, and `rsync`. It installs your SSH key in the VM when it is missing.
 
 ## Prerequisites
 
@@ -53,6 +53,16 @@ ssh x1carbon18-kde-vm        # as sean (VM-only console password: spike)
 ssh x1carbon18-kde-vm-root   # as root (key-only; root password is locked)
 h k console x1carbon18-kde-vm
 ```
+
+## Working on a VM as Two Users
+
+`sean` and the agent user, `dev-bot3246`, share the VMs, but each has their own SSH key, and a VM is created with only its creator's. When `vm-test.py` cannot log in as root, it creates the caller's key and SSH configuration if necessary, removes the VM's old host key from the caller's `known_hosts`, and installs the key with the VM-only password, `user_password` in `kslauncher.toml`. That also happens after a revert to a snapshot from before the key was installed. Plain `ssh` works after that. To install the key without applying a playbook:
+
+```sh
+./vms/vm-test.py sync x1carbon18-kde-vm
+```
+
+Take care not to revert or replace a VM that the other user is working in.
 
 ## Rendering a Bare-Metal Kickstart
 
