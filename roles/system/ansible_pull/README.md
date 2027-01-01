@@ -10,6 +10,14 @@ The Systemd Service name is `ansible-pull`. It is hardcoded in several places.
 
 While a run is in progress, the service holds a `systemd-inhibit` sleep lock in block mode. Suspend requests from the menu, the suspend key, or an idle timeout are refused, or prompt for an administrator password, until the run finishes. Without the lock, a run frozen by suspend continues on resume before the network is back, and its next download fails. Closing a laptop lid still suspends, because logind's default `LidSwitchIgnoreInhibited=yes` ignores the lock.
 
+## Only Committed Files
+
+The service runs as root, and the agent user can write to the repository. `ansible-pull-check-repo` therefore stops the run, before Ansible starts, if the repository has files that are not in the last commit: changed, new, or ignored by Git. `ansible-pull` itself stops only for changed files, and would load a new plugin in `callback_plugins/` as root. The log and the notification say so, and the next run after a commit works again.
+
+The script lists the ignored files that are harmless, such as `.ruff_cache` and `machine-specific.conf`. Add to that list only what Ansible never loads. Python's bytecode is harmless because the service keeps its own in `/var/cache/ansible-pull`.
+
+The check happens once, at the start. It does not notice a file that is added while the run is in progress. `h test` does not use it, since it is for changes that are not committed yet: review them first.
+
 ## Logs and Reports
 
 Each run has two files in `/var/log/ansible-pull`, with the same name. Every user can read them.

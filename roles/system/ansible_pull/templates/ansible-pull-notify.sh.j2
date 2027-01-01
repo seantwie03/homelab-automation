@@ -34,9 +34,9 @@ notify() {
     exit 0
 }
 
-# ansible-pull starts with a git step, which writes no report.
+# The check of the repository and the git step come first, and write no report.
 if grep -q "Local modifications exist" "$log"; then
-    notify critical "Ansible Pull Skipped" "Uncommitted local changes"
+    notify critical "Ansible Pull Skipped" "Uncommitted or new files. See: h logs"
 fi
 if grep -q "Failed to download remote objects and refs" "$log"; then
     notify critical "Ansible Pull Failed" "Network error: unable to reach GitHub"

@@ -60,6 +60,7 @@ Expected:
 - `failed=0` and `unreachable=0`.
 - A nonzero `changed` count is normal after configuration changes.
 - A second run with no intervening changes should normally report `changed=0`.
+- `Local modifications exist`, followed by a list of files, means that the run was skipped because of files that are not committed. `!!` marks those that Git ignores. This is normal for a night or two while someone works on the repository.
 - A missing recap means the run ended before Ansible completed. Read the entire log and inspect the service journal.
 
 The `.jsonl` report beside each log has the details of each task. To list what failed, with the errors:

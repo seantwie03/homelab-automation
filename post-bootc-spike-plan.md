@@ -303,7 +303,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 
 - [x] After `kslauncher` Phase 2, update `kslauncher inventory` to default `ansible_user` to `ssh_users[0]` when `ssh_users` is non-empty (falling back to `root`) (2026-12-26).
 - [x] The idempotence check reads the second run's change count from Ansible's JSON output rather than scraping the recap (2026-12-27). Step 8e covers what it still lacks.
-- [ ] Capability tests: pytest-testinfra, which Fedora packages and which is Python like the runner, goss, or plain SSH checks like the VM spike's `check.sh`.
+- [x] Capability tests: pytest, with tests inside each role, decided 2027-01-01. They have their own plan, [`capability-test-plan.md`](capability-test-plan.md).
 - [ ] Snapshot names and policy, such as `fresh-install`, `bootstrapped`, and `playbook-applied`. Testing reverts to a named snapshot first, unless told not to, so a test never passes because of something an earlier session left in the VM that the real host lacks.
 - [ ] Close the VM spike: move any remaining findings in `homelab-vm-spike/README.md` into this plan, keep its kickstarts and `collect-host-facts.sh` as starting material for `vms/`, and delete the directory.
 
@@ -331,7 +331,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8d. Runner second pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
-- [ ] Capability tests, starting from the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md), whose hardware checks are in step 7b: Neovim attaches `ts_ls` in a TypeScript project, a login shell starts without errors, rootless Podman runs a container, names resolve through NextDNS, and `/srv/nfs/tier1` mounts on request as `sean`, without `sudo`, from a stand-in NFS server, reads cleanly, and unmounts. Add per-host checks as roles need them.
+- [ ] Capability tests: see [`capability-test-plan.md`](capability-test-plan.md), which includes the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md). The hardware checks are in step 7b.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
 
@@ -361,8 +361,8 @@ Also decide or check:
 - [x] Add tests for the runner's own logic: which files `sync` sends, how results are parsed, and its exit codes. Done 2027-01-01.
 - [ ] New commands for `vm-test.py`, agreed 2026-12-31, and built in this order:
   - `run VM [--as sean|root|agent] -- COMMAND`, or `--script FILE`: starts the VM if needed, runs the command in it with a time limit, and passes on its exit status.
-  - `check VM`: failed systemd units, and the `agent_user` role's `check-agent-user.sh` where that role applies. The capability tests of 8d go here later.
-  - `verify VM`: returns the VM to `playbook-applied`, applies the whole playbook twice, runs `check`, and shuts the VM down. It stops at the first failure and leaves the VM running. `verify --save` replaces the `playbook-applied` snapshot, only after everything passed.
+  - `test VM`: failed systemd units, and the capability tests, as [`capability-test-plan.md`](capability-test-plan.md) describes. It replaces the `check VM` that was agreed here first.
+  - `verify VM`: returns the VM to `playbook-applied`, applies the whole playbook twice, runs `test`, and shuts the VM down. It stops at the first failure and leaves the VM running. `verify --save` replaces the `playbook-applied` snapshot, only after everything passed.
   - `--stop` on any command shuts the VM down afterwards. `apply` without a revert prints a reminder that the VM was not reset.
   - Afterwards: `vms/README.md`, a short skill for agents (the one in 8d), and `AGENTS.md`, which names `verify` as the final check. Test with unit tests, and with changes that are broken on purpose in a VM.
 - [ ] `refresh`, from the archived workflow plan: returns a VM to `playbook-applied`, installs its updates, reboots, applies `main` as on GitHub, requires 0 changes on a second run, and then replaces the snapshot. If a step fails, the old snapshot stays.

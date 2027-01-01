@@ -62,6 +62,14 @@
       chmod -R u=rwX,g=rwX,o=rX {{ playbook_path }}
   changed_when: false
 
+- name: ansible-pull-check-repo script is deployed
+  ansible.builtin.template:
+    src: ansible-pull-check-repo.sh.j2
+    dest: /usr/local/bin/ansible-pull-check-repo
+    owner: root
+    group: root
+    mode: 0755
+
 - name: template ansible-pull systemd service
   ansible.builtin.template:
     src: ansible-pull.service.j2

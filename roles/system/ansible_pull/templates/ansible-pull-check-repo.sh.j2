@@ -1,0 +1,32 @@
+#!/bin/bash
+# Managed by Ansible.
+#
+# Fails if the repository has files that are not in its last commit. The nightly
+# run is root's, and nobody has reviewed them. ansible-pull itself stops only for
+# changed files, and ignores new ones, such as a plugin that Ansible would load.
+if [ "$(id -u)" -ne 0 ]; then
+    echo "this script must be run as root" >&2
+    exit 1
+fi
+
+cd "{{ playbook_path }}" || exit 1
+
+# Ignored files count too, since a new .gitignore can hide itself and the files
+# beside it. These are harmless, as Ansible loads nothing from them:
+# - hidden directories, such as .ruff_cache
+# - Python's bytecode, since the service has a cache of its own
+# - the links that roles create for this host, and editors' backups
+harmless='(^|/)\.[^/]+/|(^|/)__pycache__/[^/]+\.pyc$|(^|/)machine-specific\.(conf|el)$|~$'
+
+# Without this, git status would replace the index.
+export GIT_OPTIONAL_LOCKS=0
+changed=$(git status --porcelain --untracked-files=all) || exit 1
+ignored=$(git ls-files --others --ignored --exclude-standard) || exit 1
+ignored=$(grep -vE "$harmless" <<< "$ignored" | sed '/^$/d; s/^/!! /')
+
+if [ -n "$changed$ignored" ]; then
+    # ansible-pull-notify.sh looks for this line.
+    echo "Local modifications exist in {{ playbook_path }}, so ansible-pull did not run:"
+    printf '%s\n' "$changed" "$ignored" | sed '/^$/d'
+    exit 1
+fi
