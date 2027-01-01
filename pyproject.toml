@@ -1,7 +1,8 @@
-# Development settings for vm-test.py, the same as kslauncher's. vm-test.py itself
-# runs with the system's Python and its PyYAML, which Ansible needs too.
+# Development settings for all Python code in this repository, the same as
+# kslauncher's. The code itself runs with the system's Python and its packages,
+# such as PyYAML, which Ansible needs too.
 [project]
-name = "homelab-vms"
+name = "homelab-automation"
 version = "0"
 requires-python = ">=3.14"
 dependencies = [
@@ -20,12 +21,14 @@ dev = [
 
 [tool.uv]
 package = false
-# Test with the Python that runs vm-test.py.
+# Test with the Python that runs the code.
 python-preference = "only-system"
 
 [tool.ruff]
 line-length = 100
 target-version = "py314"
+# Where the imports of this repository's own modules are.
+src = ["checks", "vms"]
 
 [tool.ruff.lint]
 # Defaults plus import sorting (I), modern syntax (UP), likely bugs (B),
@@ -35,7 +38,7 @@ extend-select = ["I", "UP", "B", "SIM", "ANN"]
 
 [tool.ty.environment]
 python-version = "3.14"
-extra-paths = [".", "callback_plugins", "tests"]
+extra-paths = ["checks", "vms", "vms/callback_plugins", "vms/tests"]
 
 [tool.ty.terminal]
 error-on-warning = true
@@ -51,12 +54,21 @@ possibly-unresolved-reference = "error"
 unused-ignore-comment = "error"
 unused-type-ignore-comment = "error"
 
+# Fedora's python3-libvirt provides this script's libvirt module, which uv's
+# environment does not have. ty would take the libvirt role's directory for it.
+[[tool.ty.overrides]]
+include = ["roles/runtimes/libvirt/files/start-latest-snapshot.py"]
+
+[tool.ty.overrides.analysis]
+replace-imports-with-any = ["libvirt"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = [".", "callback_plugins", "tests"]
+testpaths = ["checks/tests", "vms/tests"]
+pythonpath = ["checks", "vms", "vms/callback_plugins", "vms/tests"]
 addopts = [
     "--strict-markers",
     "--strict-config",
+    "--cov=check_shell",
     "--cov=vm_runner",
     "--cov=vm_report",
     "--cov-report=term-missing",

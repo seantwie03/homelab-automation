@@ -17,7 +17,7 @@ if [ ! -d "$roms_dir" ]; then
 fi
 
 output_file="${base_dir}/unscraped_roms.txt"
-> "$output_file"
+: > "$output_file"
 
 rom_extensions="zip|chd|7z|nes|sfc|smc|gba|gbc|gb|n64|z64|v64|iso|bin|cue|cso|pbp|nds|gg|md|smd|gen|32x|pce|lnx|a26"
 

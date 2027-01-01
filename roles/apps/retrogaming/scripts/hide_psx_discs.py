@@ -6,9 +6,9 @@ that has a corresponding .m3u playlist. Run after generate_psx_m3u.sh.
 Usage: hide_psx_discs.sh <psx_roms_directory>
 """
 
+import glob
 import os
 import sys
-import glob
 from xml.etree import ElementTree as ET
 
 if len(sys.argv) != 2:

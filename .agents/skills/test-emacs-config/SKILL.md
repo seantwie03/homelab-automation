@@ -62,6 +62,8 @@ commands, variables, and bindings it provides are absent.
 
 ## Custom function tests
 
+`mise run test-emacs` runs both commands below.
+
 Run the ERT tests for custom functions defined in `dotfiles/emacs/init.el` (simulating a host without `agent_user`):
 
 ```sh

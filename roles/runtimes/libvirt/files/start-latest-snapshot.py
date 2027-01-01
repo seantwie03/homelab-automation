@@ -87,7 +87,10 @@ def sync_clock(domain: libvirt.virDomain) -> None:
         try:
             domain.setTime(time={"seconds": now // 1_000_000_000, "nseconds": now % 1_000_000_000})
         except libvirt.libvirtError as error:
-            if error.get_error_code() != libvirt.VIR_ERR_AGENT_UNRESPONSIVE or attempt == CLOCK_SYNC_ATTEMPTS:
+            if (
+                error.get_error_code() != libvirt.VIR_ERR_AGENT_UNRESPONSIVE
+                or attempt == CLOCK_SYNC_ATTEMPTS
+            ):
                 warn(message=f"Could not set {domain.name()}'s clock: {error}")
                 return
             time.sleep(CLOCK_SYNC_INTERVAL)
@@ -158,7 +161,9 @@ def parse_args(argv: Sequence[str] | None = None) -> Args:
     )
     targets = parser.add_mutually_exclusive_group()
     targets.add_argument("-a", "--all", action="store_true", help="process every defined domain")
-    targets.add_argument("domains", nargs="*", default=[], metavar="DOMAIN", help="libvirt domain name")
+    targets.add_argument(
+        "domains", nargs="*", default=[], metavar="DOMAIN", help="libvirt domain name"
+    )
     namespace = parser.parse_args(args=argv)
     args = Args(domains=tuple(namespace.domains), all=namespace.all, dry_run=namespace.dry_run)
     if not args.all and not args.domains:

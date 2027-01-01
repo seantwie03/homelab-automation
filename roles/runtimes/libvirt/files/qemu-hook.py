@@ -15,7 +15,12 @@ from pathlib import Path
 
 IMAGES_DIR = Path("/var/lib/libvirt/images")
 # Where virt-install puts an installer's kernel, and where firmware is.
-BOOT_DIRS = (IMAGES_DIR, Path("/var/lib/libvirt/boot"), Path("/var/lib/libvirt/qemu/nvram"), Path("/usr/share"))
+BOOT_DIRS = (
+    IMAGES_DIR,
+    Path("/var/lib/libvirt/boot"),
+    Path("/var/lib/libvirt/qemu/nvram"),
+    Path("/usr/share"),
+)
 # libvirt's own sockets, such as the one for the guest agent.
 SOCKET_DIRS = (Path("/run/libvirt"), Path("/var/lib/libvirt/qemu"))
 QEMU_NAMESPACE = "{http://libvirt.org/schemas/domain/qemu/1.0}"
@@ -55,7 +60,16 @@ def backing_files(path: str, image_format: str) -> Iterator[str]:
     """Yields the other files that a qcow2 image at PATH reads from."""
     if image_format != "qcow2" or not Path(path).exists():
         return
-    command = ["qemu-img", "info", "--force-share", "--backing-chain", "--output=json", "-f", image_format, path]
+    command = [
+        "qemu-img",
+        "info",
+        "--force-share",
+        "--backing-chain",
+        "--output=json",
+        "-f",
+        image_format,
+        path,
+    ]
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         sys.exit(f"cannot tell which files {path} is based on: {result.stderr.strip()}")
@@ -91,7 +105,11 @@ def file_problems(domain: ET.Element) -> Iterator[str]:
             yield f"an unknown emulator: {path}"
     for tag in ("kernel", "initrd", "dtb", "loader", "nvram", "acpi/table"):
         for element in domain.iterfind(f"./os/{tag}"):
-            files = [element.text, element.get("template"), *(source.get("file") for source in element.iter("source"))]
+            files = [
+                element.text,
+                element.get("template"),
+                *(source.get("file") for source in element.iter("source")),
+            ]
             for file in files:
                 if file and file.strip() and not is_inside(file.strip(), BOOT_DIRS):
                     yield f"a boot file in an unexpected place: {file.strip()}"
@@ -103,8 +121,12 @@ def file_problems(domain: ET.Element) -> Iterator[str]:
 
 def find_problems(domain: ET.Element) -> list[str]:
     """Returns what in DOMAIN reaches into the host."""
-    problems = [problem for disk in domain.iterfind("./devices/disk") for problem in disk_problems(disk)]
-    problems += [description for path, description in HOST_DEVICES.items() if domain.find(path) is not None]
+    problems = [
+        problem for disk in domain.iterfind("./devices/disk") for problem in disk_problems(disk)
+    ]
+    problems += [
+        description for path, description in HOST_DEVICES.items() if domain.find(path) is not None
+    ]
     problems += file_problems(domain)
     return problems
 
@@ -116,7 +138,10 @@ def main() -> int:
         return 0
     problems = find_problems(ET.fromstring(sys.stdin.read()))
     if problems:
-        print(f"{sys.argv[0]} refuses to start {sys.argv[1]}, which has {'; '.join(problems)}", file=sys.stderr)
+        print(
+            f"{sys.argv[0]} refuses to start {sys.argv[1]}, which has {'; '.join(problems)}",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

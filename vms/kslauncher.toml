@@ -51,4 +51,10 @@ ram = 4096
 disks = [30, 10, 10] # system disk plus two 10 GiB RAID1 /srv disks
 install_iso = "/var/lib/libvirt/images/isos/Fedora-Everything-netinst-x86_64-44-1.7.iso"
 kickstart = "kickstarts/odroidh3plus.ks.j2"
+# The real host has Secure Boot off. With it on, the kernel rejects the xone
+# driver, which akmods signs with a key that the VM's firmware does not know.
+virt_install_args = [
+    "--xml", "./os/firmware/feature/@name=secure-boot",
+    "--xml", "./os/firmware/feature/@enabled=no",
+]
 vars = { fedora_version = 44, host_name = "odroidh3plus", playbook = "odroidh3plus.yml", srv_disks = ["vdb", "vdc"] }

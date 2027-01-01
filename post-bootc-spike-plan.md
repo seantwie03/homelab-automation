@@ -5,7 +5,7 @@
 - **Every host has run the temporary cleanup tasks,** and they are deleted from the playbooks.
 - **Steps 1 to 6 and 7a are done,** except for one open question in step 3, about what stages updates on a desktop other than Plasma. Step 7a replaced the network shares, which locked up systemd and KDE away from the LAN: the org files sync with Syncthing on every host and the phone, `/source` is no longer mounted, and `/srv/tier1` and `/srv/tier2` are mounted only on request. They are now under `/srv/nfs`.
 - **Step 11 is done:** coding agents run as their own user, `dev-bot3246`, on the three workstations. Its plan is archived: [`agent-user.md`](docs/.archive/agent-user.md).
-- **Next:** step 12, easier `h test` runs with reports, which is designed but not started. Then the rest of the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
+- **Next:** step 12, easier `h test` runs with reports, whose first item, the Python checks for the whole repository, is done. Then the rest of the workflow work, steps 8 and 9, which 7b's reinstalls of the desktops build on. Step 10, Wayscriber, depends on none of it and can be done at any time.
 - **Kitty on desktop25** is still 0.51.1 from the removed Hyprland COPR. Fedora 44 has 0.47.1, so it gets no updates until Fedora's is newer or `sudo dnf distro-sync 'kitty*'` downgrades it. desktop22 may be the same.
 - **The VM-centric workflow plan is archived,** decided 2027-01-01: [`vm-centric-workflow.md`](docs/.archive/vm-centric-workflow.md). Changes are still written in `/opt/homelab-automation`. What was worth keeping moved to steps 8e and 8f.
 - **The RHEL lab's move to `kslauncher`** has its own plan, `kslauncher-migration-plan.md` in the SCC-IT-230 repository. Its last step removes `start-latest-snapshot` from the `libvirt` role here.
@@ -390,6 +390,9 @@ Tried in `desktop25-kde-vm` 2027-01-01, over TCP and IPv4, with network namespac
 
 - [x] CI: a non-goal, decided 2026-12-11. GitHub hosted runners list nested virtualization as experimental/unsupported (and 14 GB disk / 10 GB cache would force rebuilds), self-hosted runners on public repos carry fork-PR risk, self-hosted GitLab pull mirroring is paid, and changes are already tested in VMs before commit.
 - [ ] Rehearsed updates: the VMs stage and apply each update first, from their baseline snapshots, and run the capability tests, before the hosts' schedules stage it.
+- [ ] More checks for `mise run`, after step 12. `ansible-lint`, the playbooks' syntax, and `shellcheck`, also for templates, were added 2027-01-01, as were `test-emacs`, `test-nvim`, and `test-editors`, which are not part of `check`. These were tried that day:
+  - `kslauncher validate` in `vms/`, in `mise run check`, skipped where `kslauncher` is not installed. It passes.
+  - Perhaps a script for this repository's conventions: no task name contains `changed`, and links in Markdown files work. One link outside the archive is broken, in `docs/guides/windows/windows11-setup.md`. A check for lowercase task names needs exceptions, since 16 names contain capitals, such as `CLI` and `GUI`.
 
 ## 10. Screen annotation for presentations
 
@@ -411,7 +414,7 @@ Agents that work on development run as a user of their own, `dev-bot3246`, in ag
 
 ## 12. Easier `h test` runs, with reports
 
-Designed 2027-01-01, not started. The user runs `h t | tee /tmp/ht1.log && h t | tee /tmp/ht2.log` for every change, and wants `h t 2` to do that: run twice, stop if the first run fails, and keep logs that both `sean` and `dev-bot3246` can read and that `h l` shows. The user agreed to this design, including the cleanup, the suspend blocking, and the colors.
+Designed 2027-01-01, and started the same day. The user runs `h t | tee /tmp/ht1.log && h t | tee /tmp/ht2.log` for every change, and wants `h t 2` to do that: run twice, stop if the first run fails, and keep logs that both `sean` and `dev-bot3246` can read and that `h l` shows. The user agreed to this design, including the cleanup, the suspend blocking, and the colors.
 
 ### What is there now
 
@@ -425,10 +428,10 @@ Designed 2027-01-01, not started. The user runs `h t | tee /tmp/ht1.log && h t |
 
 ### The design
 
-- [ ] **First, the same Python checks for the whole repository.** Only `vms/` has them today. Move `vms/pyproject.toml`, `vms/uv.lock`, and `vms/mise.toml` to the top of the repository, so that there is one configuration, one lock file, and one `mise run check` for everything. Do this before moving the plugin out of `vms/`.
-  - It adds four scripts: `hide_psx_discs.py` (`retrogaming`), `qemu-hook.py` and `start-latest-snapshot.py` (`libvirt`), and `refuse-libvirt-commands.py` (`agent_user`). Tried 2027-01-01 with the rules of `vms/`: one unsorted import, three files to reformat, and one error from `ty`, which cannot find the `libvirt` module. Fedora's `python3-libvirt` provides that one, so let `ty` accept the missing import in that file only.
+- [x] **First, the same Python checks for the whole repository.** Done 2027-01-01, but not yet applied in a VM or on a host. Only `vms/` had them. Move `vms/pyproject.toml`, `vms/uv.lock`, and `vms/mise.toml` to the top of the repository, so that there is one configuration, one lock file, and one `mise run check` for everything. Do this before moving the plugin out of `vms/`.
+  - It adds four scripts: `hide_psx_discs.py` (`retrogaming`), `qemu-hook.py` and `start-latest-snapshot.py` (`libvirt`), and `refuse-libvirt-commands.py` (`agent_user`). Tried 2027-01-01 with the rules of `vms/`: one unsorted import, three files to reformat, and one error from `ty`, which cannot find the `libvirt` module. Fedora's `python3-libvirt` provides that one, so let `ty` accept the missing import in that file only. From the top of the repository, `ty` takes the `libvirt` role's directory for the module instead, so `pyproject.toml` has it treat the import as `Any` in that file.
   - Adjust the paths for `ty`, pytest, and coverage, and rename the project. The coverage limit stays on `vm_runner` and the plugin; the four scripts need no tests for this.
-  - The `ec` task must check only the Python files and `vms/`, since `AGENTS.md` advises against running `ec` on the whole repository.
+  - The `ec` task checks the whole repository, decided 2027-01-01, with the `ec` that the `ansible_pull` role installs. It takes under 0.1 seconds and finds no errors, so `AGENTS.md` no longer advises against it.
   - The reformatted scripts are installed on the hosts, so the next `h t` changes them, and restarts `virtqemud` for the hook. Running VMs keep running.
   - Update `AGENTS.md` and `vms/README.md`, which say to run `mise run check` in `vms/`.
 - [ ] **One callback plugin, `run_report`,** for the VMs, `h t`, and the nightly service. Move `vm_report.py` out of `vms/`, to `callback_plugins/` at the top of the repository, rename its variable to `RUN_REPORT_FILE`, and add totals for ok, failed, unreachable, skipped, and ignored to the last line. Add the details that `--verbose` prints today: the whole result of each task that ran, also of those that changed nothing, and only the name of each skipped one. `parse_report` then has to skip the entries that are neither changed nor failed. Check that a task with `no_log` stays censored, since everyone can read these files. Update `vm_runner.py`, its tests, and its type checks.

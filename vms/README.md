@@ -4,14 +4,14 @@ This directory manages long-lived KVM/libvirt VMs for `x1carbon18`, `desktop22`,
 
 ## Layout
 
-- `kslauncher.toml` — The `homelab` VM fleet (dedicated NAT network `192.168.124.0/24`, static IPs, UEFI boot, generated SSH keys, SSH config entries). The VMs reach the internet, but not the home network, the tailnet, or this host's SSH, by the `libvirt` role's firewalld policies. Keep this as the only `*kslauncher.toml` directly in `vms/` so `h k ...` auto-discovers it without `--fleet`.
+- `kslauncher.toml` — The `homelab` VM fleet (dedicated NAT network `192.168.124.0/24`, static IPs, UEFI boot with Secure Boot on except in `odroidh3plus-retroarch-vm`, generated SSH keys, SSH config entries). The VMs reach the internet, but not the home network, the tailnet, or this host's SSH, by the `libvirt` role's firewalld policies. Keep this as the only `*kslauncher.toml` directly in `vms/` so `h k ...` auto-discovers it without `--fleet`.
 - `hardware/kslauncher.toml` — Bare-metal rendering config that reuses the exact same `.ks.j2` templates with real `/dev/disk/by-id/...` disks, DHCP, and no test SSH keys. Render only; never pass to `kslauncher create`.
 - `kickstarts/workstation-kde.ks.j2` — Shared Fedora KDE workstation template (11-subvolume btrfs layout and nested home subvolumes from [`docs/fedora-install-snapper-support.md`](../docs/fedora-install-snapper-support.md)).
 - `kickstarts/odroidh3plus.ks.j2` — Shared `odroidh3plus` server template (8-subvolume btrfs root plus two-disk RAID1 `/srv` compressed at `zstd:3`).
 - `stand-ins/HOST.sh` — Creates empty stand-ins for data that a host has and its playbook expects, such as `/srv/tier1` and `/srv/tier2` on `odroidh3plus`. `vm-test.py bootstrap` runs it in the VM.
 - `vm-test.py` — The command that prepares VMs and runs playbooks in them. Its code is in `vm_runner.py`, built on `kslauncher`, `ssh`, and `rsync`. It runs `kslauncher setup-ssh`, so your SSH key is added when it is missing.
 - `callback_plugins/vm_report.py` — An Ansible plugin with which `vm-test.py` learns which tasks changed something or failed.
-- `pyproject.toml`, `uv.lock`, `mise.toml`, and `tests/` — Format, lint, type, and unit checks of that code. They need no VM.
+- `tests/` — Unit tests of that code. They need no VM. Their settings, and those of the format, lint, and type checks, are in `pyproject.toml`, `uv.lock`, and `mise.toml` at the top of the repository, and cover all of its Python code.
 
 ## Prerequisites
 
@@ -36,6 +36,8 @@ Create a VM, take a `fresh-install` snapshot, bootstrap Ansible (plus the `Condi
 ```sh
 h k create desktop25-kde-vm --wait
 h k start desktop25-kde-vm --wait
+# As the other user, before the first snapshot, so that no revert takes the access away
+h k setup-ssh desktop25-kde-vm
 h k snap create desktop25-kde-vm --snap fresh-install --offline
 
 ./vms/vm-test.py bootstrap desktop25-kde-vm
@@ -76,10 +78,9 @@ h k console desktop25-kde-vm
 
 ## Changing vm-test.py
 
-Run the checks after each change, as in `kslauncher`. `vm-test.py` itself needs no environment:
+Run the checks after each change, as in `kslauncher`, from anywhere in the repository. `vm-test.py` itself needs no environment:
 
 ```sh
-cd vms
 mise run check
 ```
 
@@ -93,7 +94,7 @@ The code follows `kslauncher`'s conventions: complete type annotations without `
 h k setup-ssh desktop25-kde-vm
 ```
 
-If both users do that before the first snapshot, no revert takes the access away.
+Do that as both users before the first snapshot, `fresh-install`. Then no revert takes the access away, and `bootstrapped`, which `vm-test.py bootstrap` takes by itself, has both keys too.
 
 Take care not to revert or replace a VM that the other user is working in.
 

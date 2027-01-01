@@ -235,7 +235,7 @@ wheels = [
 ]
 
 [[package]]
-name = "homelab-vms"
+name = "homelab-automation"
 version = "0"
 source = { virtual = "." }
 dependencies = [

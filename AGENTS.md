@@ -35,11 +35,14 @@ This is an **ansible-pull** based homelab configuration management system. Rathe
 ## Common Commands
 
 ```sh
-# Lint all YAML/Ansible files
-ansible-lint
+# Run all checks: ansible-lint, playbook syntax, .editorconfig, shell, and Python
+mise run check
 
-# Check changed files against .editorconfig
-ec FILE [FILE...]
+# Run one of them; mise tasks lists them all
+mise run ansible-lint
+
+# Test the Emacs and Neovim configurations in containers; not part of check
+mise run test-editors
 
 # While working on a role, run only that role in a VM
 vms/vm-test.py apply --role ROLE VM
@@ -67,10 +70,9 @@ h run
 h commit
 ```
 
-No build or test framework exists for the declarative Ansible configuration. `mise run check`, in `vms/`, checks the Python code of `vms/vm-test.py`; run it after changing that code.
-After making a change, run `ansible-lint` and run `ec` only on files changed by
-the current task. Avoid repository-wide `ec` during routine validation because
-unrelated generated or external-format files can add noise.
+No build or test framework exists for the declarative Ansible configuration. `mise run check` runs `ansible-lint`, checks the syntax of every host's playbook, checks every file against `.editorconfig`, runs `shellcheck`, and checks all Python code: formatting, lint, types, and unit tests. `checks/check_shell.py` runs `shellcheck` on scripts and on rendered `.j2` templates of them, and fails if a template uses an undefined variable. It reports a template's path without `.j2`, and its line numbers are those of the rendered script.
+
+After making a change, run `mise run check`.
 
 ## Architecture
 
@@ -138,6 +140,7 @@ Scripts that systemd, root, or `sudo` run, and tools that every user shares, go 
 ## Shell Script Conventions
 
 - Indent with **4 spaces** in all `.sh` and `.sh.j2` files.
+- Name a template of a shell script `.sh.j2` or `.bash.j2`, or start it with a shebang, so that `mise run shellcheck` finds it.
 - Scripts that must run as root should check at the top: `if [ "$(id -u)" -ne 0 ]; then echo "this script must be run as root" >&2; exit 1; fi`
 
 ## Shell Completion Conventions

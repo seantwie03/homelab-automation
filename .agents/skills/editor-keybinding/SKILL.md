@@ -169,7 +169,6 @@ to implement the binding as approval without asking again.
 
 1. Reconcile the implemented behavior with `docs/editor-keybindings.org` so its
    provider and function cells describe reality.
-2. Run `ec` only on files changed for the task and run `git diff --check` on
-   those files.
+2. Run `mise run ec` and `git diff --check`.
 3. Report the final behavior by editor, the important implementation choices,
    and the tests run. State any validation that could not be completed.

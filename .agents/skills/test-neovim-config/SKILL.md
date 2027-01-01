@@ -55,6 +55,8 @@ expected command, callback, or description:
 
 ## Custom action unit tests
 
+`mise run test-nvim` runs the command below.
+
 Run the MiniTest unit tests stored with the Neovim configuration through the
 container wrapper:
 

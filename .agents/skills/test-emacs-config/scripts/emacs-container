@@ -75,21 +75,21 @@ fi
 podman_mounts=(
     --tmpfs /root/.config/emacs
     --tmpfs /root/.local/state
-    --mount type=bind,source="$skill_dir",destination=/workspace/test-emacs-config,readonly
-    --mount type=bind,source="$repo_root/dotfiles/emacs/tests",destination=/workspace/emacs-tests,readonly
-    --mount type=bind,source="$repo_root/dotfiles/emacs/early-init.el",destination=/root/.config/emacs/early-init.el,readonly
-    --mount type=bind,source="$repo_root/dotfiles/emacs/init.el",destination=/root/.config/emacs/init.el,readonly
+    --mount "type=bind,source=$skill_dir,destination=/workspace/test-emacs-config,readonly"
+    --mount "type=bind,source=$repo_root/dotfiles/emacs/tests,destination=/workspace/emacs-tests,readonly"
+    --mount "type=bind,source=$repo_root/dotfiles/emacs/early-init.el,destination=/root/.config/emacs/early-init.el,readonly"
+    --mount "type=bind,source=$repo_root/dotfiles/emacs/init.el,destination=/root/.config/emacs/init.el,readonly"
 )
 
 if "$agent_user"; then
     podman_mounts+=(
-        --mount type=bind,source="$repo_root/dotfiles/emacs/agent-user.el",destination=/root/.config/emacs/agent-user.el,readonly
+        --mount "type=bind,source=$repo_root/dotfiles/emacs/agent-user.el,destination=/root/.config/emacs/agent-user.el,readonly"
     )
 fi
 
 if ! "$fresh"; then
     podman_mounts+=(
-        --mount type=volume,source=homelab-emacs-elpa,destination=/root/.config/emacs/elpa
+        --mount "type=volume,source=homelab-emacs-elpa,destination=/root/.config/emacs/elpa"
     )
 fi
 

@@ -44,11 +44,16 @@ def refusal(command: str) -> str | None:
 
 def main() -> None:
     call = json.load(sys.stdin)
-    if "toolCall" in call:  # Antigravity, which expects an answer. {} leaves its own checks in place.
+    if "toolCall" in call:
+        # Antigravity, which expects an answer. {} leaves its own checks in place.
         reason = refusal(call["toolCall"].get("args", {}).get("CommandLine", ""))
         print(json.dumps({"decision": "deny", "reason": reason} if reason else {}))
     elif reason := refusal(call.get("tool_input", {}).get("command", "")):
-        decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
+        decision = {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        }
         print(json.dumps({"hookSpecificOutput": decision}))
 
 

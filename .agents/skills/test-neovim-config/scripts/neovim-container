@@ -69,13 +69,13 @@ podman_mounts=(
     --tmpfs /root/.config/nvim
     --tmpfs /root/.cache/nvim
     --tmpfs /root/.local/state/nvim
-    --mount type=bind,source="$skill_dir",destination=/workspace/test-neovim-config,readonly
-    --mount type=bind,source="$repo_root/dotfiles/nvim",destination=/workspace/nvim-config,readonly
+    --mount "type=bind,source=$skill_dir,destination=/workspace/test-neovim-config,readonly"
+    --mount "type=bind,source=$repo_root/dotfiles/nvim,destination=/workspace/nvim-config,readonly"
 )
 
 if ! "$fresh"; then
     podman_mounts+=(
-        --mount type=volume,source=homelab-neovim-data,destination=/root/.local/share/nvim
+        --mount "type=volume,source=homelab-neovim-data,destination=/root/.local/share/nvim"
     )
 fi
 

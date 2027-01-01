@@ -1,0 +1,58 @@
+[tasks.fmt]
+description = "Format Python code with ruff"
+run = "uv run ruff format"
+
+[tasks.fmt-check]
+description = "Check Python formatting with ruff"
+run = "uv run ruff format --check"
+
+[tasks.lint]
+description = "Lint Python code with ruff"
+run = "uv run ruff check"
+
+[tasks.typecheck]
+description = "Type-check with ty"
+run = "uv run ty check"
+
+[tasks.test]
+description = "Run pytest with coverage"
+run = "uv run pytest"
+
+[tasks.ec]
+description = "Check EditorConfig rules in the whole repository"
+# The ansible_pull role installs ec on every host.
+run = "ec"
+
+[tasks.ansible-lint]
+description = "Lint the playbooks and roles"
+run = "ansible-lint"
+
+[tasks.syntax]
+description = "Check the syntax of every host's playbook"
+run = "ansible-playbook --syntax-check *.yml"
+
+[tasks.shellcheck]
+description = "Check shell scripts, and templates of them, with shellcheck"
+run = "uv run python checks/check_shell.py"
+
+[tasks.check]
+description = "Run all validation checks"
+depends = ["fmt-check", "lint", "typecheck", "test", "ec", "ansible-lint", "syntax", "shellcheck"]
+
+# Not part of check, since they need Podman, and download an image and packages
+# the first time.
+[tasks.test-emacs]
+description = "Test the Emacs configuration in a container, without and with agent_user"
+# One after the other, since both use the same volume of packages.
+run = [
+    ".agents/skills/test-emacs-config/scripts/emacs-container --load /workspace/emacs-tests/init-test.el --funcall ert-run-tests-batch-and-exit",
+    ".agents/skills/test-emacs-config/scripts/emacs-container --agent-user --load /workspace/emacs-tests/init-test.el --load /workspace/emacs-tests/agent-user-test.el --funcall ert-run-tests-batch-and-exit",
+]
+
+[tasks.test-nvim]
+description = "Test the Neovim configuration in a container"
+run = ".agents/skills/test-neovim-config/scripts/neovim-container '+luafile /root/.config/nvim/scripts/minitest.lua'"
+
+[tasks.test-editors]
+description = "Test the Emacs and Neovim configurations"
+depends = ["test-emacs", "test-nvim"]
