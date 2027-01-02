@@ -13,9 +13,6 @@ import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parent.parent
-# A role's task in the output of ansible-playbook --list-tasks, such as
-# "      podman : podman package is installed	TAGS: []".
-ROLE_TASK = re.compile(r"^\s+([\w.-]+)\s+:\s", re.MULTILINE)
 # Of a failed command. Programs put the reason at the end.
 MAX_OUTPUT_LINES = 60
 # What "uv run" and h set for pytest, and the user's own shell does not have.
@@ -28,14 +25,26 @@ def this_playbook() -> Path:
 
 
 def list_host_roles(playbook: Path) -> set[str]:
-    """Return the roles that a playbook runs, including dependencies."""
-    command = ["ansible-playbook", "-i", "localhost,", "--list-tasks", playbook.name]
-    listed = subprocess.run(
-        command, cwd=playbook.parent, capture_output=True, text=True, check=False
-    )
-    roles = set(ROLE_TASK.findall(listed.stdout))
-    if listed.returncode != 0 or not roles:
-        raise pytest.UsageError(f"cannot list the roles of {playbook}:\n{listed.stderr}")
+    """Return the roles that a playbook runs, including dependencies.
+
+    Not from ansible-playbook --list-tasks, which does not name a role whose tasks
+    only include another one, such as nodejs.
+    """
+    if not playbook.is_file():
+        raise pytest.UsageError(f"this host has no playbook {playbook}")
+    roles: set[str] = set()
+    waiting = list(read_yaml(playbook)[0]["roles"])
+    while waiting:
+        entry = waiting.pop()
+        name = entry if isinstance(entry, str) else entry["role"]
+        if name in roles:
+            continue
+        directories = list(playbook.parent.glob(f"roles/*/{name}"))
+        if len(directories) != 1:
+            raise pytest.UsageError(f"{playbook} needs the role {name}, which is not in roles/")
+        roles.add(name)
+        meta = read_yaml(directories[0] / "meta/main.yml") or {}
+        waiting += meta.get("dependencies") or []
     return roles
 
 
@@ -54,6 +63,10 @@ class RoleVars(Mapping[str, Any]):
         if "{{" in str(value):
             raise ValueError(f"{name} contains Jinja, which capability tests do not resolve")
         return value
+
+    def unresolved(self, name: str) -> Any:  # noqa: ANN401 - whatever the YAML has
+        """Return a value that contains Jinja, for a test that uses only its other parts."""
+        return self._values[name]
 
     @override
     def __iter__(self) -> Iterator[str]:
@@ -98,10 +111,26 @@ def user_environment() -> dict[str, str]:
     return environment
 
 
-def execute(command: str, timeout: float, cwd: Path | None) -> tuple[int, str]:
+def execute(
+    command: str, timeout: float, cwd: Path | None, *, as_root: bool = False
+) -> tuple[int, str]:
     """Run a shell command, and return its exit status and all output."""
+    arguments = ["bash", "-c", command]
+    if as_root:
+        # Only root can stop root's processes, so timeout does it. The limit below
+        # comes later, and is for a sudo that hangs.
+        arguments = [
+            "sudo",
+            "-n",
+            "timeout",
+            "--verbose",
+            "--signal=KILL",
+            str(timeout),
+            *arguments,
+        ]
+        timeout += 5
     with subprocess.Popen(
-        ["bash", "-c", command],
+        arguments,
         cwd=cwd or Path.home(),
         env=user_environment(),
         stdin=subprocess.DEVNULL,
@@ -109,7 +138,8 @@ def execute(command: str, timeout: float, cwd: Path | None) -> tuple[int, str]:
         stderr=subprocess.STDOUT,
         text=True,
         errors="replace",
-        start_new_session=True,
+        # sudo remembers the password for one terminal and session.
+        start_new_session=not as_root,
     ) as process:
         timed_out = False
         try:
@@ -117,6 +147,8 @@ def execute(command: str, timeout: float, cwd: Path | None) -> tuple[int, str]:
         except subprocess.TimeoutExpired:
             timed_out = True
             # Also what the command started, which would keep the pipe open.
+            if as_root:
+                fail(command, f"sudo still ran after {timeout:g} s", "")
             os.killpg(process.pid, signal.SIGKILL)
             output, _ = process.communicate()
         if timed_out:
@@ -155,6 +187,30 @@ def refused(command: str, reason: str, *, timeout: float = 30, cwd: Path | None 
         fail(command, "was not refused", output)
     if not re.search(reason, output):
         fail(command, f"failed, but not with {reason!r}", output)
+
+
+def run_as_root(command: str, *, timeout: float = 30) -> str:
+    """Run a shell command as root, and return its output. Tests get it from a fixture."""
+    status, output = execute(command, timeout, Path("/"), as_root=True)
+    if status != 0:
+        fail(f"sudo {command}", f"exit status {status}", output)
+    return output
+
+
+def authenticate_sudo() -> str | None:
+    """Let sudo ask for the password if it has to. Return why root cannot be used, if so."""
+    quiet = subprocess.run(["sudo", "-n", "true"], check=False, capture_output=True)
+    if quiet.returncode == 0:
+        return None
+    try:
+        # sudo asks there, whatever the standard streams are.
+        with Path("/dev/tty").open("rb"):
+            pass
+    except OSError:
+        return "needs root, and there is no terminal to ask for the password"
+    prompt = "[sudo] password for %p, for the tests that need root: "
+    asked = subprocess.run(["sudo", "--validate", f"--prompt={prompt}"], check=False)
+    return None if asked.returncode == 0 else "needs root, and sudo refused it"
 
 
 def in_vm() -> bool:

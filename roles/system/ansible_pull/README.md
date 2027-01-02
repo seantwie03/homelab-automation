@@ -40,6 +40,8 @@ A task that handles a secret needs `no_log: true`, or the secret is in the repor
 `h test` runs the `test_capabilities.py` of each role in this host's playbook, as the user who starts it. They check what that user can do, such as running a rootless container. Arguments go to pytest: `h test -k podman` runs the tests with that name.
 
 - **Needs:** `uv`, from the `python` role. The first run downloads pytest and Ansible into `~/.cache/homelab-automation`. The tests do not use the repository's `.venv`, which the agent user can change without Git showing it.
+- **Root:** a few tests use `sudo`, such as restoring a file from a snapshot. If one of them is among the chosen tests, `h test` asks for the password before the first test. Without a terminal or the right password, they are skipped.
+- **Time:** below 10 seconds on a workstation, except the first run on a new host, when Emacs and Neovim install their packages. The three slowest tests are listed at the end.
 - **Log:** `/var/log/ansible-pull/capability-tests-DATE.log`, or `capability-tests-partial-DATE.log` for a run with arguments, which may have left out tests. Every user can read it, so a test must not print secrets.
 
 `AGENTS.md` describes how to write a test.

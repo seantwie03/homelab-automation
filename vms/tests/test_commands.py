@@ -121,6 +121,7 @@ def test_test_syncs_and_runs_h_test_as_the_user(paths: Paths) -> None:
     runner = FakeRunner()
     assert run(paths, runner, "test", "host-vm", "-k", "a or b", "-v") == 0
     assert runner.index("rsync") < runner.index("h test")
+    assert runner.index("/etc/sudoers.d/") < runner.index("h test")
     assert runner.calls[-1][:4] == ["ssh", "-o", "BatchMode=yes", "host-vm"]
     login_shell = shlex.split(runner.calls[-1][4])
     assert login_shell[:2] == ["bash", "-lc"]

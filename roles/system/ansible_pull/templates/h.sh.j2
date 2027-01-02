@@ -32,6 +32,7 @@ show_usage() {
     echo "                            Each run has a log and a report in ${AUTOMATION_LOG_DIR}."
     echo "  t, test [args]          - Runs the capability tests of this host's roles, as the current user"
     echo "                            Any arguments after t[est] are passed directly to pytest."
+    echo "                            A few tests use sudo, and are skipped without a password."
     echo "                            The output is also saved in ${AUTOMATION_LOG_DIR}."
     echo "  j, job [action]         - Enables or disables ${AUTOMATION_SERVICE_NAME}.timer (requires sudo)"
     echo "                            Action should be either 'enable' or 'disable'"
@@ -192,7 +193,7 @@ run_capability_tests() {
         UV_PROJECT_ENVIRONMENT="$_cache/venv" PYTHONPYCACHEPREFIX="$_cache/pycache" \
             uv run --quiet --locked --directory "$AUTOMATION_DIR" \
             pytest -p no:cacheprovider --no-cov --color="$_color" \
-            --no-header --verbose -ra roles "$@"
+            --no-header --verbose -ra --durations=3 --durations-min=0.5 roles "$@"
     ) 2>&1 | (print_and_log "$_log")
     return "${PIPESTATUS[0]}"
 }

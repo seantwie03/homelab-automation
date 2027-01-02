@@ -1,5 +1,6 @@
 """Tests for the helpers of the capability tests, which themselves are not part of this run."""
 
+import os
 import subprocess
 import sys
 import time
@@ -9,11 +10,13 @@ import pytest
 
 from capabilities import (
     RoleVars,
+    authenticate_sudo,
     execute,
     list_host_roles,
     read_role_vars,
     refused,
     run,
+    run_as_root,
     this_playbook,
     user_environment,
 )
@@ -57,6 +60,11 @@ def test_a_value_with_jinja_is_refused(playbook: Path, name: str) -> None:
         role_vars[name]
 
 
+def test_a_value_with_jinja_can_be_read_unresolved(playbook: Path) -> None:
+    role_vars = read_role_vars(playbook.parent / "plain", playbook)
+    assert role_vars.unresolved("home") == "/home/{{ user }}"
+
+
 def test_role_vars_can_be_listed() -> None:
     assert dict(RoleVars({"a": 1})) == {"a": 1}
     assert len(RoleVars({"a": 1})) == 1
@@ -64,14 +72,19 @@ def test_role_vars_can_be_listed() -> None:
 
 def test_a_hosts_roles_include_dependencies() -> None:
     roles = list_host_roles(REPO / "odroidh3plus.yml")
-    # ansible_pull depends on podman, and no role there needs gaming.
-    assert {"ansible_pull", "podman", "retrogaming"} <= roles
+    # ansible_pull depends on podman, cli on nodejs, and nodejs on mise. No role
+    # there needs gaming.
+    assert {"ansible_pull", "podman", "nodejs", "mise", "retrogaming"} <= roles
     assert "gaming" not in roles
 
 
-def test_a_missing_playbook_is_an_error(tmp_path: Path) -> None:
-    with pytest.raises(pytest.UsageError, match=r"cannot list the roles of .*nothing\.yml"):
+def test_a_missing_playbook_or_role_is_an_error(tmp_path: Path) -> None:
+    with pytest.raises(pytest.UsageError, match=r"no playbook .*nothing\.yml"):
         list_host_roles(tmp_path / "nothing.yml")
+    playbook = tmp_path / "host.yml"
+    playbook.write_text("[{hosts: localhost, roles: [{role: absent}]}]\n")
+    with pytest.raises(pytest.UsageError, match="needs the role absent"):
+        list_host_roles(playbook)
 
 
 def test_run_returns_output_and_starts_at_home() -> None:
@@ -122,14 +135,10 @@ def test_only_the_hosts_roles_are_collected(tmp_path: Path) -> None:
     roles = tmp_path / "roles"
     for role in ("here", "elsewhere"):
         directory = roles / "apps" / role
-        (directory / "tasks").mkdir(parents=True)
-        (directory / "tasks/main.yml").write_text(
-            "- name: a task\n  ansible.builtin.debug:\n    msg: hello\n"
-        )
+        directory.mkdir(parents=True)
         (directory / "test_capabilities.py").write_text("def test_something() -> None: ...\n")
     for name in ("conftest.py", "capabilities.py"):
         (roles / name).write_text((REPO / "roles" / name).read_text())
-    (tmp_path / "ansible.cfg").write_text("[defaults]\nroles_path = roles/apps\n")
     (tmp_path / this_playbook().name).write_text("- hosts: localhost\n  roles:\n    - role: here\n")
     (tmp_path / "pytest.ini").write_text(
         "[pytest]\npythonpath = roles\naddopts = --import-mode=importlib\n"
@@ -144,3 +153,40 @@ def test_only_the_hosts_roles_are_collected(tmp_path: Path) -> None:
     assert "here/test_capabilities.py::test_something PASSED" in result.stdout, result
     assert "1 passed" in result.stdout
     assert "elsewhere" not in result.stdout
+
+
+@pytest.fixture
+def fake_sudo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Put a sudo on PATH that runs commands as the current user."""
+    program = tmp_path / "sudo"
+    program.write_text('#!/bin/bash\n[ "$1" = -n ] && shift\nexec "$@"\n')
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    return program
+
+
+@pytest.mark.usefixtures("fake_sudo")
+def test_run_as_root_returns_output_and_reports_failures() -> None:
+    assert authenticate_sudo() is None
+    assert run_as_root("pwd") == "/\n"
+    with pytest.raises(pytest.fail.Exception, match=r"\$ sudo echo no; false\nexit status 1\nno"):
+        run_as_root("echo no; false")
+    started = time.monotonic()
+    with pytest.raises(pytest.fail.Exception, match="sending signal KILL"):
+        run_as_root("sleep 30", timeout=0.2)
+    assert time.monotonic() - started < 10
+
+
+def test_root_is_not_available_without_a_password_or_terminal(fake_sudo: Path) -> None:
+    fake_sudo.write_text("#!/bin/bash\nexit 1\n")
+    # In a session of its own, which has no terminal.
+    script = "import capabilities; print(capabilities.authenticate_sudo())"
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        check=True,
+        capture_output=True,
+        text=True,
+        cwd=REPO / "roles",
+        start_new_session=True,
+    )
+    assert "no terminal to ask" in done.stdout

@@ -120,7 +120,9 @@ A capability test answers "can the user do X?", such as running a rootless conta
 
 - Add a test when a role gives the user something that can break although the playbook succeeds. Do not repeat what Ansible ensures, such as that a file exists or a service is enabled.
 - Use `run` for commands, and `refused` for what must be denied. Both run as the user, in their home directory. Give a command that may take longer than 30 seconds a `timeout`.
-- Take values from the `role_vars` fixture rather than repeating them. It refuses values with Jinja in them. When you change a role's variables, check its tests too.
+- A test that cannot do without root takes the `as_root` fixture, which runs a command with `sudo`. `h test` asks for the password once, and skips these tests when nobody can type it.
+- Keep a full run below 10 seconds on a workstation, except the first one on a new host. `h test` lists its slowest tests. When a run gets too slow, a new test has to replace a slower or less useful one.
+- Take values from the `role_vars` fixture rather than repeating them. It refuses values with Jinja in them, unless you ask for them with `unresolved`. When you change a role's variables, check its tests too.
 - A test may change the host only if it restores what it found, also when it fails. Decide for each test whether that is acceptable, since it also runs on real hosts.
 - Do not print secrets: every user can read the log.
 - Break the capability on purpose in a VM, and check that the test fails with a message that helps.

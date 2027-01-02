@@ -16,7 +16,8 @@ inactive mount unit is normal.
 The options of each share in `/etc/fstab` should include `softerr`, `timeo=50`,
 and `retrans=2`.
 
-The role's capability test mounts, reads, and unmounts each share as the user.
+The role's capability test mounts each share as the user, lists it, creates and
+deletes a file in it, and unmounts it.
 See "Capability Tests" in the `ansible_pull` role's `MONITORING.md` for its
 results.
 

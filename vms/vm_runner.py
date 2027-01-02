@@ -688,6 +688,11 @@ class VmSession:
         for unit in failed_units:
             print(f"failed unit: {unit}", flush=True)
 
+        # Nobody can type a password here for the few tests that use sudo.
+        rule = "sean ALL=(ALL) NOPASSWD: ALL"
+        self.runner.run(
+            self.ssh(f"umask 337; echo '{rule}' >/etc/sudoers.d/zz-capability-tests"),
+        )
         log = self.log_path("test")
         say(f"Running the capability tests. Output: {log}")
         login_shell = shlex.join(["bash", "-lc", shlex.join(["h", "test", *arguments])])

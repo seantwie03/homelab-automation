@@ -303,7 +303,7 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 
 - [x] After `kslauncher` Phase 2, update `kslauncher inventory` to default `ansible_user` to `ssh_users[0]` when `ssh_users` is non-empty (falling back to `root`) (2026-12-26).
 - [x] The idempotence check reads the second run's change count from Ansible's JSON output rather than scraping the recap (2026-12-27). Step 8e covers what it still lacks.
-- [x] Capability tests: pytest, with tests inside each role, decided 2027-01-01. They have their own plan, [`capability-test-plan.md`](capability-test-plan.md).
+- [x] Capability tests: pytest, with tests inside each role, decided 2027-01-01. They have their own plan, [`capability-test-plan.md`](docs/.archive/capability-test-plan.md).
 - [ ] Snapshot names and policy, such as `fresh-install`, `bootstrapped`, and `playbook-applied`. Testing reverts to a named snapshot first, unless told not to, so a test never passes because of something an earlier session left in the VM that the real host lacks.
 - [ ] Close the VM spike: move any remaining findings in `homelab-vm-spike/README.md` into this plan, keep its kickstarts and `collect-host-facts.sh` as starting material for `vms/`, and delete the directory.
 
@@ -331,7 +331,11 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8d. Runner second pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
-- [ ] Capability tests: see [`capability-test-plan.md`](capability-test-plan.md), which includes the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md). The hardware checks are in step 7b.
+- [x] Capability tests: done 2027-01-01, and all 24 pass on desktop22. [`capability-test-plan.md`](docs/.archive/capability-test-plan.md) is the plan, now archived, with ideas for more tests. It includes the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md). The hardware checks are in step 7b.
+- [ ] Run the capability tests on the other hosts, once each has pulled them: `h a 2 --test`.
+- [ ] After the next nightly run, check on each host that it was not stopped by "Local modifications exist".
+- [ ] Decide whether the capability tests also run after the nightly run. Step 6 of the archived plan has a proposal and the open questions.
+- [ ] `odroidh3plus-retroarch-vm`: `vm-test.py test` fails because the kernel rejects the key of the `xone_wired` module. `vms/kslauncher.toml` turns Secure Boot off for this reason, so the VM is probably older than that setting. Create it again.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
 
@@ -349,7 +353,7 @@ Problems found:
 - [ ] **Tests start from whatever the last one left.** `apply` reverts only with `--revert`, and tests on 2026-12-29 ran in a VM with leftovers from earlier ones, such as an installed `wofi`. Revert to a named snapshot by default, with an option to keep the VM's state (8a's snapshot policy).
 - [ ] **Cleanup tasks need an old state to clean up.** The `playbook-applied` snapshot, or one of a host before a change, can provide it. Decide how a test sets up what a real host has, such as old packages and links, and check that the setup worked: one test passed without testing anything because `dnf` had refused to install the old packages.
 - [ ] **The VMs do not match the desktops' Fedora release.** Every workstation VM installs Fedora 45, while desktop22 and desktop25 run 44, where packages and versions differ. `nwg-panel`, for example, exists only in 44. Either give those two Fedora 44 until step 7, or accept the difference and write it down.
-- [ ] **The snapshots are out of date.** On desktop25, `x1carbon18-kde-vm`'s `playbook-applied` is from 2026-12-28, before most of step 4, and the VM's current state is from the tests above. Revert it, apply the current playbook, and take the snapshot again. Decide how often to do that.
+- [ ] **The snapshots are out of date.** On desktop25, `x1carbon18-kde-vm`'s `playbook-applied` is from 2026-12-28, before most of step 4, and the VM's current state is from the tests above. Revert it, apply the current playbook, and take the snapshot again. Decide how often to do that. `desktop25-kde-vm`'s `playbook-applied` on desktop22 is too old as well: it lacks the Ansible collections, so the whole playbook fails until `--role ansible_pull` has run.
 
 Also decide or check:
 
@@ -361,7 +365,7 @@ Also decide or check:
 - [x] Add tests for the runner's own logic: which files `sync` sends, how results are parsed, and its exit codes. Done 2027-01-01.
 - [ ] New commands for `vm-test.py`, agreed 2026-12-31, and built in this order:
   - `run VM [--as sean|root|agent] -- COMMAND`, or `--script FILE`: starts the VM if needed, runs the command in it with a time limit, and passes on its exit status.
-  - `test VM`: failed systemd units, and the capability tests, as [`capability-test-plan.md`](capability-test-plan.md) describes. It replaces the `check VM` that was agreed here first. Done 2027-01-01.
+  - `test VM`: failed systemd units, and the capability tests, as [`capability-test-plan.md`](docs/.archive/capability-test-plan.md) describes. It replaces the `check VM` that was agreed here first. Done 2027-01-01.
   - `verify VM`: returns the VM to `playbook-applied`, applies the whole playbook twice, runs `test`, and shuts the VM down. It stops at the first failure and leaves the VM running. `verify --save` replaces the `playbook-applied` snapshot, only after everything passed.
   - `--stop` on any command shuts the VM down afterwards. `apply` without a revert prints a reminder that the VM was not reset.
   - Afterwards: `vms/README.md`, a short skill for agents (the one in 8d), and `AGENTS.md`, which names `verify` as the final check. Test with unit tests, and with changes that are broken on purpose in a VM.

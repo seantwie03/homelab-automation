@@ -87,6 +87,7 @@ h k console desktop25-kde-vm
 
 - **Arguments:** everything after the VM's name goes to pytest.
 - **`h` comes from the last `apply`,** and the tests from the working tree. After changing `h` itself, apply the `ansible_pull` role first.
+- **`sudo`:** before the tests, the runner lets `sean` use `sudo` in the VM without a password, since nobody can type it there.
 - **Exit status:** 3 if a test or a systemd unit failed.
 
 ## Testing ES-DE

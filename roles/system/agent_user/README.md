@@ -112,6 +112,8 @@ The agent user's home directory is a btrfs subvolume, so btrbk's snapshots of `/
 roles/system/agent_user/scripts/check-agent-user.sh
 ```
 
+It takes about 20 seconds. `h test` checks only that the agent user is refused the user's home directory, `sudo`, and this repository's `.git`.
+
 Run it as `user`, not as root. It tests, through `agent-run`, what the agent user can and cannot do: the isolation, editing and committing each other's files, running in a terminal, graphical programs, and stopping. Where something has to be refused, it also checks the reason, so that a missing program does not count. It also checks that libvirt's hook refuses a VM, and that the harnesses' hook refuses a `virsh` command, and that only `user` can define a storage pool. Without `kslauncher`, it prints a warning with the command that installs it. It skips libvirt, `/srv/nfs`, and X11 on a host without them. It works in temporary directories, which it removes, and exits with an error if a check fails.
 
 ## Role Variables
