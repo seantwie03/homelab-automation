@@ -1,6 +1,8 @@
 # Capability test plan
 
-Archived 2027-01-01. What was still open is in steps 8d and 8e of [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md), except the ideas for more tests, which are below.
+Archived 2027-01-01. What was still open, and the ideas for more tests, are in steps 8d and 8e of [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md).
+
+Changed 2027-01-02: the tests run on Fedora's pytest and not the one in `uv.lock`, so what this plan says about `uv`, its environment, and the `python` role on odroidh3plus no longer applies. The `ansible_pull` role's [README](../../roles/system/ansible_pull/README.md) describes the current design.
 
 Written 2027-01-01, and simplified the same day. It replaces the capability test items of steps 8a, 8d, and 8e in [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md).
 
@@ -171,31 +173,4 @@ Done:
 - [x] On odroidh3plus, `autologin`: `retrogaming` has a session on tty1.
 - [x] On odroidh3plus, `retrogaming`: that user can read the ROM, BIOS, save, and media directories, and write to the one for saves. Needs root.
 
-Not done:
-
-- [ ] `onepassword`: `op` finds the account, and the SSH agent offers a key. To decide: no role sets up the SSH agent, `.bashrc` starts another one, and no VM has an account, so this can only be written and tried on a real host.
-
-### If there is time left
-
-They are quick, but less likely to break, or less important. The times are for the commands alone, measured once on desktop22 as the agent user, 2027-01-01:
-
-- [ ] `cli`: `agg`, `pyroclear`, `resvg`, and `yazi` start. `locate` finds a file, and none below a `.git` directory. (0.1 s)
-- [ ] `emacs`: `align-tables` aligns a table, and exits with status 3 for one that is too wide. (0.1 s)
-- [ ] `fonts`: each font that Kitty, Emacs, and the desktop use is found. (0.1 s)
-- [ ] `gui`: the printing system answers, and Kitty and Wayscriber start. (0.1 s)
-- [ ] `python`: `ruff` and `ty` each report a mistake. (0.2 s)
-- [ ] `gui`: Chrome loads a page without a window. (0.3 s)
-- [ ] `antigravity`: it starts. (0.3 s)
-- [ ] `dnf`: `sean` can search packages without `sudo`. (0.4 s)
-- [ ] `rust`: `cargo` builds and runs a program. (0.5 s)
-- [ ] `ansible_pull`: the installed Ansible accepts this host's playbook. (0.6 s)
-- [ ] `podman`: a container resolves names, and writes to a mounted directory as `sean`. (0.5 s each)
-
-### Left out
-
-- **Too slow:** starting a VM, and what a VM can reach. Step 8f of the other plan checks the second by hand. Also Neovim in more languages and Eglot, at about a second each, every DNF repository, and a scan for Wi-Fi networks.
-- **Needs another user's account, and a screen or a login:** RetroArch as `retrogaming`, and Codex as `ai-health-monitor`.
-- **Needs something that is often missing:** `tailscale`, which is normally off, a Samba password, and a push to GitHub.
-- **Covered elsewhere:** the libvirt hook, by `check-agent-user.sh`. What `dnf_automatic` and `ai_health_monitor` do, by `MONITORING.md`.
-- **Unreliable:** whether Zoom finds its libraries. `ldd` reports a failure for an installation that may be fine.
-- **Unlikely to break by themselves:** a package from `rpm_fusion`, the bash completions, `h logs`, and the kernel modules for controllers.
+The ideas that were not done are in step 8d of [`post-bootc-spike-plan.md`](../../post-bootc-spike-plan.md).

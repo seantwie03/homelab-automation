@@ -64,7 +64,8 @@ replace-imports-with-any = ["libvirt"]
 
 [tool.pytest.ini_options]
 # The capability tests in roles/ are not among these, since they test the host
-# and not this repository. "h test" runs them.
+# and not this repository. "h test" runs them, with Fedora's pytest and not the
+# one above, and with the settings in roles/pytest.ini and not these.
 testpaths = ["checks/tests", "vms/tests"]
 # roles is last, since "conftest" means the one in vms/tests.
 pythonpath = ["callback_plugins", "checks", "vms", "vms/tests", "roles"]

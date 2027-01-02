@@ -1,4 +1,7 @@
-"""Runs the capability tests of this host's roles only. "h test" starts them."""
+"""Runs the capability tests of this host's roles only.
+
+"h test" starts them, with Fedora's pytest and not the one in uv.lock. See pytest.ini.
+"""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -31,7 +34,9 @@ def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
     # Once, before the first test, and only if a chosen test needs it.
-    needed = any("as_root" in getattr(item, "fixturenames", ()) for item in session.items)
+    needed = not session.config.option.collectonly and any(
+        "as_root" in getattr(item, "fixturenames", ()) for item in session.items
+    )
     session.config.stash[NO_ROOT] = authenticate_sudo() if needed else None
 
 

@@ -66,19 +66,19 @@ The checked-in [`docs/`](./docs) directory contains public homelab documentation
 
 The `ansible_pull` role installs a script called `h` (for "homelab") that wraps
 common automation tasks. With no subcommand, it shows
-`ansible-pull.service` status.
+`ansible-pull.service` status. The role's [README](./roles/system/ansible_pull/README.md) describes `h apply` and the capability tests.
 
 **Subcommands (`h <sub>`):**
 
-| Subcommand                    | Description                                                                                        |
-|-------------------------------|----------------------------------------------------------------------------------------------------|
-| `e` / `edit`                  | Open `$EDITOR` in `/opt/homelab-automation`                                                        |
-| `c` / `commit`                | `git add . && git commit -m <ISO timestamp> && git push`                                           |
-| `g` / `git [args]`            | Run any git command in the automation dir (default: `git status`)                                  |
-| `l` / `logs [n]`              | Open a summary and the last `n` ansible-pull logs (default: 1)                                     |
-| `r` / `run`                   | `sudo systemctl start ansible-pull.service`                                                        |
-| `t` / `test [playbook]`       | Run ansible-pull with `--force` (ignores dirty working dir); defaults to `$(hostname --short).yml` |
-| `j` / `job [enable\|disable]` | Enable/disable `ansible-pull.timer`; default shows timer status                                    |
+- `a` / `apply [n] [playbook] [--test]`: run a playbook `n` times from the working directory, by default this host's playbook once. `--test` then runs the capability tests.
+- `t` / `test [args]`: run the capability tests of this host's roles. Arguments go to pytest.
+- `l` / `logs [n]`: open a summary and the newest `n` logs (default: 1).
+- `r` / `run`: start `ansible-pull.service`.
+- `j` / `job [enable|disable]`: enable or disable `ansible-pull.timer`. By default, show its status.
+- `e` / `edit`: open `$EDITOR` in `/opt/homelab-automation`.
+- `c` / `commit`: stage everything, commit with a timestamp as the message, and push.
+- `g` / `git [args]`: run any Git command in the automation directory (default: `git status`).
+- `k` / `kslauncher [args]`: run `kslauncher` in `vms/` (default: `kslauncher ps`).
 
 ## YAML Code Formatting
 

@@ -37,14 +37,33 @@ A task that handles a secret needs `no_log: true`, or the secret is in the repor
 
 ## Capability Tests
 
-`h test` runs the `test_capabilities.py` of each role in this host's playbook, as the user who starts it. They check what that user can do, such as running a rootless container. Arguments go to pytest: `h test -k podman` runs the tests with that name.
+`h test` runs the `test_capabilities.py` of each role in this host's playbook, as the user who starts it. They check what that user can do, such as running a rootless container. Arguments go to pytest: `h test -k podman` runs the tests with that name, and `h test system/btrfs` those of one role.
 
-- **Needs:** `uv`, from the `python` role. The first run downloads pytest and Ansible into `~/.cache/homelab-automation`. The tests do not use the repository's `.venv`, which the agent user can change without Git showing it.
+- **pytest:** Fedora's, from the `python3-pytest` package, which this role installs. It is not the one in `pyproject.toml` and `uv.lock`; see below.
 - **Root:** a few tests use `sudo`, such as restoring a file from a snapshot. If one of them is among the chosen tests, `h test` asks for the password before the first test. Without a terminal or the right password, they are skipped.
 - **Time:** below 10 seconds on a workstation, except the first run on a new host, when Emacs and Neovim install their packages. The three slowest tests are listed at the end.
 - **Log:** `/var/log/ansible-pull/capability-tests-DATE.log`, or `capability-tests-partial-DATE.log` for a run with arguments, which may have left out tests. Every user can read it, so a test must not print secrets.
 
 `AGENTS.md` describes how to write a test.
+
+### Which pytest
+
+Two versions of pytest are used in this repository:
+
+- **Capability tests** run on Fedora's `/usr/bin/pytest`, with the system's Python and PyYAML, and the settings in `roles/pytest.ini`. Nothing in `pyproject.toml` or `uv.lock` applies, so a test can import only the standard library, pytest, PyYAML, and `capabilities`.
+- **Unit tests**, which `mise run check` runs, use the pytest in `uv.lock`, with the settings in `pyproject.toml`. They also cover `roles/conftest.py` and `roles/capabilities.py`, which therefore have to work with both versions.
+
+Fedora's version may be older, and differ between hosts on different Fedora releases. `rpm -q python3-pytest` shows it. Before using a recent pytest feature in a capability test, check that this version has it. The type checker does not notice, since it sees the one in `uv.lock`.
+
+The reason is that the tests should depend on as little as possible of what they test. With Fedora's package, they need neither mise, `uv`, nor a download, any of which may be what broke after an upgrade or a reinstall.
+
+### How it works
+
+- **Choosing tests:** `roles/conftest.py` reads the roles in `$(hostname --short).yml` and their dependencies in `meta/main.yml`, and ignores the tests of all other roles. Without a playbook for the host, it fails rather than running nothing. For the same reason, `h apply OTHER.yml --test` is refused: the tests would be those of this host's playbook.
+- **Variables:** the `role_vars` fixture combines the role's defaults, the play's variables, the role's `vars/main.yml`, and the variables beside the role in the playbook, in Ansible's order of precedence. It does not resolve Jinja, and refuses a value that contains it, since a test would otherwise use the template's text.
+- **Commands:** `run`, `refused`, and `as_root` in `roles/capabilities.py` stop a command after its time limit, and show its output when the test fails.
+- **`sudo`:** it remembers the password for one terminal and session, so commands for root run in the terminal's own session. All others get a session without a terminal, and cannot ask for anything.
+- **Bytecode:** Python's is kept in `~/.cache/homelab-automation`, and not in the repository, where the agent user could change it without Git showing it.
 
 ## Notification
 

@@ -1,5 +1,6 @@
 """What the user can do in a terminal."""
 
+import re
 import shlex
 from pathlib import Path
 
@@ -11,6 +12,13 @@ import os, pty, sys
 status = pty.spawn(["bash", "--login", "-i", "-c", "true"])
 sys.exit(os.waitstatus_to_exitcode(status))
 """
+
+# Such as a color, or a whole sequence that sets the window's title.
+TERMINAL_CONTROL = re.compile(
+    r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)"  # up to BEL or ST
+    r"|\x1b\[[0-?]*[ -/]*[@-~]"
+    r"|\x1b[ -/]*[0-~]"
+)
 
 # Waits for a type error, which proves that the server attached and found
 # TypeScript. On a new host, Neovim first installs its plugins and servers in the
@@ -46,12 +54,11 @@ vim.api.nvim_create_autocmd('VimEnter', { callback = vim.schedule_wrap(check) })
 
 def test_a_login_shell_starts_without_messages() -> None:
     output = run(f"python3 -c {shlex.quote(LOGIN_SHELL)}")
-    # Terminal control sequences, such as the one for the window title, are fine. So
-    # is what the first shell after a boot prints, when .bashrc starts an SSH agent.
+    # What the first shell after a boot prints, when .bashrc starts an SSH agent, is fine.
     messages = [
         line
-        for line in output.splitlines()
-        if line.strip() and "\x1b" not in line and not line.startswith("Agent pid ")
+        for line in TERMINAL_CONTROL.sub("", output).splitlines()
+        if line.strip() and not line.startswith("Agent pid ")
     ]
     assert not messages, output
 

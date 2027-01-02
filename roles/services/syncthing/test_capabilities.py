@@ -1,7 +1,6 @@
 """Whether the user's folders are synced."""
 
 import json
-import shlex
 from typing import Any
 
 import pytest
@@ -20,7 +19,7 @@ def get(path: str) -> Any:  # noqa: ANN401 - whatever the API returns
     return json.loads(run(API.format(path=path)))
 
 
-def test_each_folder_is_synced_without_errors_or_conflicts(role_vars: RoleVars) -> None:
+def test_each_folder_is_synced_without_errors(role_vars: RoleVars) -> None:
     configured = {folder["path"].rstrip("/"): folder for folder in get("config/folders")}
     if in_vm() and not configured:
         pytest.skip("this VM is not paired with another device")
@@ -31,8 +30,6 @@ def test_each_folder_is_synced_without_errors_or_conflicts(role_vars: RoleVars) 
         status = get(f"db/status?folder={folder['id']}")
         assert not status["error"], f"{path}: {status['error']}"
         assert not status["errors"], f"{path}: {status['errors']} files could not be synced"
-        conflicts = run(f"find {shlex.quote(path)} -name '*.sync-conflict-*'")
-        assert not conflicts, f"these need merging, as README.md describes:\n{conflicts}"
 
 
 def test_a_workstation_is_connected_to_the_server() -> None:

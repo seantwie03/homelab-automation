@@ -44,6 +44,8 @@ def test_a_file_can_be_restored_from_the_newest_home_snapshot(
 
 
 def test_the_user_can_write_to_each_subvolume(role_vars: RoleVars) -> None:
+    if not role_vars["btrfs_subvolumes"]:
+        pytest.skip("this host has no such subvolumes")
     for subvolume in role_vars["btrfs_subvolumes"]:
         run(f'set -e; file=$(mktemp {subvolume["path"]}/.capability-test.XXXXXX); rm "$file"')
 

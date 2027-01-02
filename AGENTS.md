@@ -116,7 +116,9 @@ and update any content made inaccurate by the change.
 
 ## Capability Tests
 
-A capability test answers "can the user do X?", such as running a rootless container. Each role's are in `test_capabilities.py`, beside its `README.md`, and a host runs those of the roles in its playbook. The helpers are in `roles/capabilities.py`.
+A capability test answers "can the user do X?", such as running a rootless container. Each role's are in `test_capabilities.py`, beside its `README.md`, and a host runs those of the roles in its playbook. The helpers are in `roles/capabilities.py`. "How it works" in the `ansible_pull` role's `README.md` explains the design.
+
+**They run on Fedora's pytest** (`python3-pytest`), with the settings in `roles/pytest.ini`, and not on the version or settings in `pyproject.toml` and `uv.lock`, which are for the unit tests. Import only the standard library, pytest, PyYAML, and `capabilities`, and use no pytest feature that Fedora's version lacks. Since the unit tests cover `roles/conftest.py` and `roles/capabilities.py`, these have to work with both versions.
 
 - Add a test when a role gives the user something that can break although the playbook succeeds. Do not repeat what Ansible ensures, such as that a file exists or a service is enabled.
 - Use `run` for commands, and `refused` for what must be denied. Both run as the user, in their home directory. Give a command that may take longer than 30 seconds a `timeout`.

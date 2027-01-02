@@ -4,6 +4,7 @@ Pins `uv`, `ruff`, and `ty` for every user in `/etc/mise/conf.d/python.toml` thr
 
 - `uv` manages Python itself: each project's interpreter, virtual environment, and dependencies, and the environment of a one-off script that declares its dependencies in a PEP 723 `# /// script` block, as `uv add --script` writes it.
 - `ruff` formats and lints, and `ty` type-checks, in any directory, so a one-off script needs no project. Neovim and Emacs run Mason's `ty` as their language server, so the editors behave the same on hosts without mise.
+- `pytest` is not among these tools, since it imports the code that it tests, and so needs that code's dependencies in its own environment. For a script without a project, run `uv run --with pytest --with DEPENDENCY pytest test_script.py`. The capability tests use Fedora's pytest instead, as the `ansible_pull` role's README explains.
 - Inside a Python project, run project-pinned tools and scripts with `uv run ...` or `mise run ...` rather than auto-activating `.venv` in interactive shells.
 
 A project's `mise.toml` can pin other versions of these tools. Python's own version comes from the project, through uv, not from mise.

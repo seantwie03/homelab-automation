@@ -29,12 +29,24 @@
         path: /etc/logrotate.d/ansible-pull
         state: absent
 
+    # This host had the python role only for the capability tests, which now use
+    # Fedora's pytest.
+    - name: former python role's tools are not pinned or completed
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/mise/conf.d/python.toml
+        - /usr/local/share/bash-completion/completions/uv
+        - /usr/local/share/bash-completion/completions/uvx
+        - /usr/local/share/bash-completion/completions/ruff
+        - /usr/local/share/bash-completion/completions/ty
+
   roles:
     - role: ansible_pull
     - role: dnf
     - role: dnf_automatic
     - role: btrfs
-    - role: python # For uv, which runs the capability tests
     - role: cli
     - role: claude_code
     - role: antigravity

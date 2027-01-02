@@ -11,14 +11,12 @@ import pytest
 from capabilities import (
     RoleVars,
     authenticate_sudo,
-    execute,
     list_host_roles,
     read_role_vars,
     refused,
     run,
     run_as_root,
     this_playbook,
-    user_environment,
 )
 
 pytestmark = pytest.mark.real_commands
@@ -104,7 +102,7 @@ def test_a_failure_shows_only_the_end_of_long_output() -> None:
 
 def test_run_stops_everything_after_its_time_limit() -> None:
     started = time.monotonic()
-    with pytest.raises(pytest.fail.Exception, match=r"still ran after 0\.3 s\nstarted"):
+    with pytest.raises(pytest.fail.Exception, match=r"started\n.*sending signal KILL"):
         run("echo started; sleep 20 & sleep 20", timeout=0.3)
     assert time.monotonic() - started < 10
 
@@ -117,19 +115,6 @@ def test_refused_needs_the_expected_reason() -> None:
         refused("no-such-program", "Permission denied")
 
 
-def test_commands_do_not_see_pytests_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    own_programs = f"{sys.prefix}/bin"
-    monkeypatch.setenv("PATH", f"{own_programs}:/usr/bin")
-    monkeypatch.setenv("VIRTUAL_ENV", sys.prefix)
-    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", sys.prefix)
-    monkeypatch.setenv("EDITOR", "nvim")
-    environment = user_environment()
-    assert environment["PATH"] == "/usr/bin"
-    assert environment["EDITOR"] == "nvim"
-    assert not {"VIRTUAL_ENV", "UV_PROJECT_ENVIRONMENT"} & environment.keys()
-    assert execute("echo $VIRTUAL_ENV", 5, None) == (0, "\n")
-
-
 def test_only_the_hosts_roles_are_collected(tmp_path: Path) -> None:
     """Run the real conftest.py on a small repository, with pytest in another process."""
     roles = tmp_path / "roles"
@@ -137,14 +122,11 @@ def test_only_the_hosts_roles_are_collected(tmp_path: Path) -> None:
         directory = roles / "apps" / role
         directory.mkdir(parents=True)
         (directory / "test_capabilities.py").write_text("def test_something() -> None: ...\n")
-    for name in ("conftest.py", "capabilities.py"):
+    for name in ("conftest.py", "capabilities.py", "pytest.ini"):
         (roles / name).write_text((REPO / "roles" / name).read_text())
     (tmp_path / this_playbook().name).write_text("- hosts: localhost\n  roles:\n    - role: here\n")
-    (tmp_path / "pytest.ini").write_text(
-        "[pytest]\npythonpath = roles\naddopts = --import-mode=importlib\n"
-    )
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-v", "roles"],
+        [sys.executable, "-m", "pytest", "roles"],
         cwd=tmp_path,
         capture_output=True,
         text=True,

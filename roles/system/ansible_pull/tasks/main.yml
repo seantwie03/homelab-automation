@@ -112,6 +112,15 @@
     name: jq
     state: present
 
+# Not the pytest in uv.lock, which only the repository's unit tests use. README.md
+# says why.
+- name: fedora's pytest and pyyaml are installed for the capability tests
+  ansible.builtin.package:
+    name:
+      - python3-pytest
+      - python3-pyyaml
+    state: present
+
 - name: systemd daemon is reloaded
   ansible.builtin.systemd:
     daemon_reload: true

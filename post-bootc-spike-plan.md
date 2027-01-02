@@ -331,13 +331,42 @@ Each homelab host (`x1carbon18`, `desktop22`, `desktop25`, `odroidh3plus`) gets 
 ### 8d. Runner second pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from the synced working tree, asserting zero changes on the second run via Ansible JSON output: `apply --check-idempotence` (2026-12-27).
-- [x] Capability tests: done 2027-01-01, and all 24 pass on desktop22. [`capability-test-plan.md`](docs/.archive/capability-test-plan.md) is the plan, now archived, with ideas for more tests. It includes the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md). The hardware checks are in step 7b.
+- [x] Capability tests: done 2027-01-01, and all 24 pass on desktop22. [`capability-test-plan.md`](docs/.archive/capability-test-plan.md) is the plan, now archived. Ideas for more tests are below. It includes the [spike's Phase 4 list](https://github.com/seantwie03/homelab-automation/blob/bootc-spike-2026/immutable/migration/README.md). The hardware checks are in step 7b.
 - [ ] Run the capability tests on the other hosts, once each has pulled them: `h a 2 --test`.
 - [ ] After the next nightly run, check on each host that it was not stopped by "Local modifications exist".
 - [ ] Decide whether the capability tests also run after the nightly run. Step 6 of the archived plan has a proposal and the open questions.
 - [ ] `odroidh3plus-retroarch-vm`: `vm-test.py test` fails because the kernel rejects the key of the `xone_wired` module. `vms/kslauncher.toml` turns Secure Boot off for this reason, so the VM is probably older than that setting. Create it again.
 - [ ] A baseline: each host's current playbook and the capability tests, run in its VM and snapshotted (`playbook-applied`), recorded before any role changes.
 - [ ] A skill for `kslauncher` + the `vms/` runner, replacing `test-bootc-image`, for both agents.
+
+#### Ideas for more capability tests
+
+The current tests are enough for now, decided 2027-01-01. Add one when something breaks without a test noticing, and keep `h t` below 10 seconds.
+
+- [ ] `onepassword`: `op` finds the account, and the SSH agent offers a key. To decide: no role sets up the SSH agent, `.bashrc` starts another one, and no VM has an account, so this can only be written and tried on a real host.
+
+The rest are quick, but less likely to break, or less important. The times are for the commands alone, measured once on desktop22 as the agent user, 2027-01-01:
+
+- [ ] `cli`: `agg`, `pyroclear`, `resvg`, and `yazi` start. `locate` finds a file, and none below a `.git` directory. (0.1 s)
+- [ ] `emacs`: `align-tables` aligns a table, and exits with status 3 for one that is too wide. (0.1 s)
+- [ ] `fonts`: each font that Kitty, Emacs, and the desktop use is found. (0.1 s)
+- [ ] `gui`: the printing system answers, and Kitty and Wayscriber start. (0.1 s)
+- [ ] `python`: `ruff` and `ty` each report a mistake. (0.2 s)
+- [ ] `gui`: Chrome loads a page without a window. (0.3 s)
+- [ ] `antigravity`: it starts. (0.3 s)
+- [ ] `dnf`: `sean` can search packages without `sudo`. (0.4 s)
+- [ ] `rust`: `cargo` builds and runs a program. (0.5 s)
+- [ ] `ansible_pull`: the installed Ansible accepts this host's playbook. (0.6 s)
+- [ ] `podman`: a container resolves names, and writes to a mounted directory as `sean`. (0.5 s each)
+
+**Left out:**
+
+- **Too slow:** starting a VM, and what a VM can reach. Step 8f checks the second by hand. Also Neovim in more languages and Eglot, at about a second each, every DNF repository, and a scan for Wi-Fi networks.
+- **Needs another user's account, and a screen or a login:** RetroArch as `retrogaming`, and Codex as `ai-health-monitor`.
+- **Needs something that is often missing:** `tailscale`, which is normally off, a Samba password, and a push to GitHub.
+- **Covered elsewhere:** the libvirt hook, by `check-agent-user.sh`. What `dnf_automatic` and `ai_health_monitor` do, by `MONITORING.md`.
+- **Unreliable:** whether Zoom finds its libraries. `ldd` reports a failure for an installation that may be fine.
+- **Unlikely to break by themselves:** a package from `rpm_fusion`, the bash completions, `h logs`, and the kernel modules for controllers.
 
 ### 8e. Revisit the first pass of the VM bootstrap and testing
 

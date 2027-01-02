@@ -879,7 +879,12 @@ When CHILDP is non-nil, make the new heading a child of the current one."
   (defun my/search-project-symbol-at-point ()
     "Search the current project for the symbol at point."
     (interactive)
-    (consult-ripgrep nil (thing-at-point 'symbol t))))
+    (consult-ripgrep nil (thing-at-point 'symbol t)))
+  :custom
+  ;; Complete text in buffers, such as @ mentions in agent-shell, through the
+  ;; Fido minibuffer, which filters while typing. The default *Completions*
+  ;; window does not, and can fill most of the frame.
+  (completion-in-region-function #'consult-completion-in-region))
 
 (use-package xref
   :ensure nil
@@ -1226,6 +1231,9 @@ When BEGIN and END are supplied, copy that range instead."
    '((untracked . show)
      (stashes . hide)))
   (magit-status-show-untracked-files 'all)
+  ;; Highlight the words that changed within a line, since paragraphs in Markdown
+  ;; and Org files are one line each.
+  (magit-diff-refine-hunk 'all)
   :preface
   (defun my/magit-status-fullframe ()
     "Open the current repository's Magit status using the full frame."
@@ -1455,6 +1463,9 @@ in the margin keeps indicators compact and visible at every window width."
     (evil-add-command-properties #'agent-shell-quote-region :jump t))
   :custom
   (agent-shell-activity-group-expand-by-default t)
+  ;; Show the output of every tool call, mainly to see the diffs of file edits.
+  ;; There is no setting for edits only.
+  (agent-shell-tool-use-expand-by-default t)
   :hook
   ((agent-shell-mode agent-shell-viewport-edit-mode
                      agent-shell-viewport-view-mode)

@@ -29,6 +29,7 @@ show_usage() {
     echo "                            Runs it n times (default: 1), and stops at the first run that fails."
     echo "                            With an n of 2 or more, it also fails if the last run changed something."
     echo "                            With --test, it then runs the capability tests, unless a run failed."
+    echo "                            --test works only with this host's own playbook."
     echo "                            Each run has a log and a report in ${AUTOMATION_LOG_DIR}."
     echo "  t, test [args]          - Runs the capability tests of this host's roles, as the current user"
     echo "                            Any arguments after t[est] are passed directly to pytest."
@@ -62,8 +63,9 @@ write_run_summary() {
 
     printf 'Log: %s\n' "$1"
     if [[ "${1##*/}" == capability-tests-* ]]; then
-        # pytest's last lines: each failed or skipped test, and the totals.
-        grep -E '^(FAILED|ERROR|SKIPPED) |^=+ .* in [0-9.]+s.* =+$' "$1"
+        # pytest's last lines: each failed or skipped test, an interruption, and the totals.
+        grep -E '^(FAILED|ERROR|SKIPPED) |^!+ .* !+$|^=+ .* in [0-9.]+s.* =+$' "$1" ||
+            echo "No result. pytest did not start, or was stopped before it finished."
         return
     fi
     if [ ! -f "$_report" ]; then
@@ -173,7 +175,6 @@ apply_playbook() {
 # Runs the capability tests, which are the roles' test_capabilities.py files.
 run_capability_tests() {
     local _name=capability-tests _color=no _log
-    local _cache="${XDG_CACHE_HOME:-$HOME/.cache}/homelab-automation"
 
     # A log of some of the tests must not be taken for one of all tests.
     if [ "$#" -gt 0 ]; then
@@ -185,15 +186,14 @@ run_capability_tests() {
     umask 022
     _log="${AUTOMATION_LOG_DIR}/${_name}-$(date --iso-8601=seconds).log"
 
-    # The agent user can write to the repository, and Git does not show changes to
-    # .venv and __pycache__. So this uses an environment and bytecode of its own.
-    # It starts in the home directory, where mise's uv needs no trusted mise.toml.
+    # Fedora's pytest, and not the one in uv.lock, so that the tests depend on little
+    # of what they test. Its settings are in roles/pytest.ini. The agent user can
+    # write to the repository, and Git does not show changes to __pycache__, so the
+    # bytecode is kept elsewhere.
     (
-        cd || exit 1
-        UV_PROJECT_ENVIRONMENT="$_cache/venv" PYTHONPYCACHEPREFIX="$_cache/pycache" \
-            uv run --quiet --locked --directory "$AUTOMATION_DIR" \
-            pytest -p no:cacheprovider --no-cov --color="$_color" \
-            --no-header --verbose -ra --durations=3 --durations-min=0.5 roles "$@"
+        cd "${AUTOMATION_DIR}/roles" || exit 1
+        PYTHONPYCACHEPREFIX="${XDG_CACHE_HOME:-$HOME/.cache}/homelab-automation/pycache" \
+            /usr/bin/pytest --color="$_color" "$@"
     ) 2>&1 | (print_and_log "$_log")
     return "${PIPESTATUS[0]}"
 }
@@ -276,6 +276,10 @@ case "$1" in
         fi
         if [ ! -f "${AUTOMATION_DIR}/${_playbook}" ]; then
             echo "Error: '${_playbook}' is not a positive number, or a playbook in ${AUTOMATION_DIR}." >&2
+            exit 1
+        fi
+        if [ -n "$_test" ] && [ "$_playbook" != "$(hostname --short).yml" ]; then
+            echo "Error: --test tests the roles of this host's own playbook, not those of '${_playbook}'." >&2
             exit 1
         fi
         apply_playbook "$_count" "$_playbook" || exit

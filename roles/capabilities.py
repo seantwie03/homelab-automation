@@ -1,11 +1,12 @@
-"""Helpers for the roles' capability tests, which check what the user can do on this host."""
+"""Helpers for the roles' capability tests, which check what the user can do on this host.
+
+"h test" runs them with Fedora's Python, pytest, and PyYAML, and not with the versions in
+uv.lock, which the unit tests of this file use. So it has to work with both.
+"""
 
 import os
 import re
-import signal
 import subprocess
-import sys
-from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any, NoReturn, override
 
@@ -15,8 +16,6 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 # Of a failed command. Programs put the reason at the end.
 MAX_OUTPUT_LINES = 60
-# What "uv run" and h set for pytest, and the user's own shell does not have.
-OWN_VARIABLES = re.compile(r"VIRTUAL_ENV|(UV|PYTHON|PYTEST)[A-Z_]*")
 
 
 def this_playbook() -> Path:
@@ -51,30 +50,19 @@ def list_host_roles(playbook: Path) -> set[str]:
 # Variables
 
 
-class RoleVars(Mapping[str, Any]):
+class RoleVars(dict[str, Any]):
     """A role's variables on this host. It does not resolve Jinja, and refuses such values."""
-
-    def __init__(self, values: Mapping[str, object]) -> None:
-        self._values = values
 
     @override
     def __getitem__(self, name: str) -> Any:
-        value = self._values[name]
+        value = super().__getitem__(name)
         if "{{" in str(value):
             raise ValueError(f"{name} contains Jinja, which capability tests do not resolve")
         return value
 
     def unresolved(self, name: str) -> Any:  # noqa: ANN401 - whatever the YAML has
         """Return a value that contains Jinja, for a test that uses only its other parts."""
-        return self._values[name]
-
-    @override
-    def __iter__(self) -> Iterator[str]:
-        return iter(self._values)
-
-    @override
-    def __len__(self) -> int:
-        return len(self._values)
+        return super().__getitem__(name)
 
 
 def read_yaml(path: Path) -> Any:  # noqa: ANN401 - whatever the YAML has
@@ -100,60 +88,25 @@ def read_role_vars(role: Path, playbook: Path) -> RoleVars:
 # Commands
 
 
-def user_environment() -> dict[str, str]:
-    """Return the environment without what was added to run pytest."""
-    own_programs = str(Path(sys.prefix) / "bin")
-    environment = {
-        name: value for name, value in os.environ.items() if not OWN_VARIABLES.fullmatch(name)
-    }
-    path = environment.get("PATH", os.defpath).split(os.pathsep)
-    environment["PATH"] = os.pathsep.join(entry for entry in path if entry != own_programs)
-    return environment
-
-
 def execute(
     command: str, timeout: float, cwd: Path | None, *, as_root: bool = False
 ) -> tuple[int, str]:
     """Run a shell command, and return its exit status and all output."""
-    arguments = ["bash", "-c", command]
-    if as_root:
-        # Only root can stop root's processes, so timeout does it. The limit below
-        # comes later, and is for a sudo that hangs.
-        arguments = [
-            "sudo",
-            "-n",
-            "timeout",
-            "--verbose",
-            "--signal=KILL",
-            str(timeout),
-            *arguments,
-        ]
-        timeout += 5
-    with subprocess.Popen(
-        arguments,
+    # timeout also stops what the command started, and can stop root's processes.
+    limited = ["timeout", "--verbose", "--signal=KILL", str(timeout), "bash", "-c", command]
+    done = subprocess.run(
+        ["sudo", "-n", *limited] if as_root else limited,
         cwd=cwd or Path.home(),
-        env=user_environment(),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
         errors="replace",
+        check=False,
         # sudo remembers the password for one terminal and session.
         start_new_session=not as_root,
-    ) as process:
-        timed_out = False
-        try:
-            output, _ = process.communicate(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            # Also what the command started, which would keep the pipe open.
-            if as_root:
-                fail(command, f"sudo still ran after {timeout:g} s", "")
-            os.killpg(process.pid, signal.SIGKILL)
-            output, _ = process.communicate()
-        if timed_out:
-            fail(command, f"still ran after {timeout:g} s", output)
-    return process.returncode, output
+    )
+    return done.returncode, done.stdout
 
 
 def fail(command: str, problem: str, output: str) -> NoReturn:
